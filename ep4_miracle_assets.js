@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.16.1';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.21.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -61,7 +61,7 @@ function buildBufferGeoFromTriangles(verts) {
 //    - FULL_DAY_SECONDS: 1일 전체 길이(초) / DAY_RATIO: 0.60 (낮 60% : 밤 40%)
 // -------------------------------------------------------------------------
 const EP4_DAY_NIGHT_CONFIG = {
-  FULL_DAY_SECONDS: 1800,           // 30분(1,800초) 전체 1일 순환
+  FULL_DAY_SECONDS: 1800,           // 30분(1,800초) 전체 1일 순환 (싱글플레이 전용)
   DAY_END: 20 / 30,                 // 0.0000 ~ 0.6667 (20분 낮)
   SUNSET_END: 22 / 30,              // 0.6667 ~ 0.7333 (2분 일몰)
   NIGHT_END: 28 / 30,               // 0.7333 ~ 0.9333 (6분 밤)
@@ -83,6 +83,42 @@ const EP4_DAY_NIGHT_CONFIG = {
   POINT_SHADOW_MAP_MOBILE: 256
 };
 window.EP4_DAY_NIGHT_CONFIG = EP4_DAY_NIGHT_CONFIG;
+
+// [멀티플레이어 전용 공용 낮/밤 주기] 낮 7분(420s) + 일몰 1분(60s) + 밤 6분(360s) + 일출 1분(60s) = 총 15분(900초)
+const EP4_MP_DAY_NIGHT_CONFIG = {
+  FULL_DAY_SECONDS: 900,
+  DAY_SECONDS: 420,
+  SUNSET_SECONDS: 60,
+  NIGHT_SECONDS: 360,
+  SUNRISE_SECONDS: 60
+};
+window.EP4_MP_DAY_NIGHT_CONFIG = EP4_MP_DAY_NIGHT_CONFIG;
+
+function getEp4MpSyncedTimeInfo(nowMsOverride) {
+  const mp = window.MiracleMultiplayer;
+  const offset = (mp && mp._hasServerTimeOffset && Number.isFinite(mp._serverTimeOffsetMs)) ? mp._serverTimeOffsetMs : 0;
+  const serverNowMs = (typeof nowMsOverride === 'number' ? nowMsOverride : Date.now()) + offset;
+  const fullMs = EP4_MP_DAY_NIGHT_CONFIG.FULL_DAY_SECONDS * 1000;
+  const sec = (((serverNowMs % fullMs) + fullMs) % fullMs) / 1000;
+  const rawRatio = sec / EP4_MP_DAY_NIGHT_CONFIG.FULL_DAY_SECONDS;
+
+  const dEnd = EP4_MP_DAY_NIGHT_CONFIG.DAY_SECONDS;
+  const sEnd = dEnd + EP4_MP_DAY_NIGHT_CONFIG.SUNSET_SECONDS;
+  const nEnd = sEnd + EP4_MP_DAY_NIGHT_CONFIG.NIGHT_SECONDS;
+  const fSec = EP4_MP_DAY_NIGHT_CONFIG.FULL_DAY_SECONDS;
+
+  let canonicalTime = 0.28;
+  if (sec < dEnd) {
+    canonicalTime = (sec / dEnd) * EP4_DAY_NIGHT_CONFIG.DAY_END;
+  } else if (sec < sEnd) {
+    canonicalTime = EP4_DAY_NIGHT_CONFIG.DAY_END + ((sec - dEnd) / (sEnd - dEnd)) * (EP4_DAY_NIGHT_CONFIG.SUNSET_END - EP4_DAY_NIGHT_CONFIG.DAY_END);
+  } else if (sec < nEnd) {
+    canonicalTime = EP4_DAY_NIGHT_CONFIG.SUNSET_END + ((sec - sEnd) / (nEnd - sEnd)) * (EP4_DAY_NIGHT_CONFIG.NIGHT_END - EP4_DAY_NIGHT_CONFIG.SUNSET_END);
+  } else {
+    canonicalTime = EP4_DAY_NIGHT_CONFIG.NIGHT_END + ((sec - nEnd) / Math.max(1, fSec - nEnd)) * (1.0 - EP4_DAY_NIGHT_CONFIG.NIGHT_END);
+  }
+  return { canonicalTime: Math.max(0, Math.min(0.9999, canonicalTime)), rawRatio, sec };
+}
 
 // 20분(낮) -> 2분(일몰) -> 6분(밤) -> 2분(일출) 하늘·안개·구름 색상 키프레임
 const EP4_SKY_KEYFRAMES = [
@@ -201,6 +237,14 @@ const MiracleDayNight = {
   pointShadowFillPool: [],
   activeShadowFires: [],
   _hudSyncTimer: 0,
+  _qaTimeOverride: false,
+  mpCycleRatio: 0,
+  isMpTimeLocked() {
+    return Boolean(window.isMiracleMultiplayerMode);
+  },
+  getMpSyncedTimeInfo(nowMsOverride) {
+    return getEp4MpSyncedTimeInfo(nowMsOverride);
+  },
   isNight() {
     return (this.time >= EP4_DAY_NIGHT_CONFIG.SUNSET_END - 0.008 && this.time <= EP4_DAY_NIGHT_CONFIG.NIGHT_END + 0.012) || this.nightFactor > 0.35;
   },
@@ -232,7 +276,12 @@ const MiracleDayNight = {
   getNightFactor() {
     return computeEp4TimeFactors(this.time).nightFactor;
   },
-  setTime(newTime) {
+  setTime(newTime, opts) {
+    const force = Boolean(opts && opts.force);
+    if (window.isMiracleMultiplayerMode && !force) {
+      return this.getPhaseInfo();
+    }
+    if (opts && opts.qaOverride) this._qaTimeOverride = true;
     this.time = ((Number(newTime) || 0) % 1 + 1) % 1;
     const f = computeEp4TimeFactors(this.time);
     this.nightFactor = f.nightFactor;
@@ -243,20 +292,33 @@ const MiracleDayNight = {
       updateMiracleDynamicSun(0, typeof performance !== 'undefined' ? performance.now() : 0);
     }
     if (typeof window.syncMiracleTimeHUD === 'function') window.syncMiracleTimeHUD();
-  },
-  jumpToPhase(phase) {
-    const map = { morning: 0.9667, sunrise: 0.9667, dawn: 0.9667, noon: 0.28, day: 0.28, sunset: 0.70, night: 0.83 };
-    this.setTime(map[phase] !== undefined ? map[phase] : 0.28);
     return this.getPhaseInfo();
   },
-  cyclePhase() {
-    const t = ((this.time % 1) + 1) % 1;
-    if (t < EP4_DAY_NIGHT_CONFIG.DAY_END - 0.02) return this.jumpToPhase('sunset');
-    if (t < EP4_DAY_NIGHT_CONFIG.SUNSET_END - 0.01) return this.jumpToPhase('night');
-    if (t < EP4_DAY_NIGHT_CONFIG.NIGHT_END - 0.01) return this.jumpToPhase('sunrise');
-    return this.jumpToPhase('day');
+  jumpToPhase(phase, opts) {
+    const force = Boolean(opts && opts.force);
+    if (window.isMiracleMultiplayerMode && !force) {
+      return this.getPhaseInfo();
+    }
+    const map = { morning: 0.9667, sunrise: 0.9667, dawn: 0.9667, noon: 0.28, day: 0.28, sunset: 0.70, night: 0.83 };
+    this.setTime(map[phase] !== undefined ? map[phase] : 0.28, opts);
+    return this.getPhaseInfo();
   },
-  cycleSpeed(step = 1) {
+  cyclePhase(opts) {
+    const force = Boolean(opts && opts.force);
+    if (window.isMiracleMultiplayerMode && !force) {
+      return this.getPhaseInfo();
+    }
+    const t = ((this.time % 1) + 1) % 1;
+    if (t < EP4_DAY_NIGHT_CONFIG.DAY_END - 0.02) return this.jumpToPhase('sunset', opts);
+    if (t < EP4_DAY_NIGHT_CONFIG.SUNSET_END - 0.01) return this.jumpToPhase('night', opts);
+    if (t < EP4_DAY_NIGHT_CONFIG.NIGHT_END - 0.01) return this.jumpToPhase('sunrise', opts);
+    return this.jumpToPhase('day', opts);
+  },
+  cycleSpeed(step = 1, opts) {
+    const force = Boolean(opts && opts.force);
+    if (window.isMiracleMultiplayerMode && !force) {
+      return 1;
+    }
     const presets = EP4_DAY_NIGHT_CONFIG.SPEED_PRESETS;
     const curVal = this.paused ? 1 : this.speedMultiplier;
     let idx = presets.indexOf(curVal);
@@ -1350,7 +1412,13 @@ function updateMiracleDynamicSun(rawDt, now) {
     const stMini = (typeof miracleActiveMiniState !== 'undefined') ? miracleActiveMiniState : null;
     const isScriptedSunset = (sub === 'main1_galilee' && stMini && stMini.phase === 'sunset_to_night');
     const freezeTime = Boolean(isOpenWorld && MiracleDayNight.freezeForNightMission);
-    if (!MiracleDayNight.paused && !freezeTime && !isScriptedSunset && MiracleDayNight.speedMultiplier > 0 && dt > 0) {
+    if (window.isMiracleMultiplayerMode && !MiracleDayNight._qaTimeOverride) {
+      const mpSync = getEp4MpSyncedTimeInfo();
+      MiracleDayNight.time = mpSync.canonicalTime;
+      MiracleDayNight.mpCycleRatio = mpSync.rawRatio;
+      MiracleDayNight.speedMultiplier = 1;
+      MiracleDayNight.paused = false;
+    } else if (!MiracleDayNight.paused && !freezeTime && !isScriptedSunset && MiracleDayNight.speedMultiplier > 0 && dt > 0) {
       MiracleDayNight.time = (MiracleDayNight.time + (dt * MiracleDayNight.speedMultiplier) / EP4_DAY_NIGHT_CONFIG.FULL_DAY_SECONDS) % 1.0;
     }
 
@@ -7902,6 +7970,12 @@ class CharacterAnimator {
       target.torsoYaw = 0;
       target.torsoRoll = 0;
       target.torsoBobY = 0;
+    } else if (window.isMiracleMultiplayerMode && window.__ep4PlayerHoldingNightLamp && this.emoteTimer <= 0 && wChop < 0.2) {
+      // [온라인 멀티플레이 밤 전용] 오른손 등잔을 앞으로 살짝 들어 주위를 비추는 자연스러운 자세
+      target.rArmX = THREE.MathUtils.lerp(target.rArmX, -0.56, 0.78);
+      target.rArmZ = THREE.MathUtils.lerp(target.rArmZ, -0.06, 0.78);
+      target.rElbowX = THREE.MathUtils.lerp(target.rElbowX, -0.34, 0.78);
+      target.rWristX = THREE.MathUtils.lerp(target.rWristX, 0.22, 0.78);
     }
 
     // [보조 물리] 망토 · 스카프 · 배낭 바람 & 관성 반동

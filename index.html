@@ -1250,6 +1250,13 @@
     .miracle-time-ctrl.is-night.is-expanded {
       border-color: rgba(147, 197, 253, 0.92);
     }
+    .miracle-time-ctrl.is-mp-locked,
+    .miracle-time-ctrl.is-mp-locked .miracle-time-toggle {
+      cursor: default;
+    }
+    .miracle-time-ctrl.is-mp-locked .miracle-time-tray {
+      display: none !important;
+    }
     .miracle-time-toggle {
       position: relative;
       width: calc(var(--tc-size) - 3px);
@@ -2618,7 +2625,7 @@
                   onclick="if(typeof openGameChangelogModal==='function') openGameChangelogModal();"
                   title="업데이트 기록 보기"
                   class="absolute left-0 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-amber-900/10 hover:bg-amber-900/20 text-amber-900/80 hover:text-amber-950 font-jua text-[10px] sm:text-[11px] leading-none transition-colors cursor-pointer">
-            v3.16.1
+            v3.21.0
           </button>
           <p class="opening-footer font-jua text-amber-900/75 tracking-wide">
             광릉내 재림교회 어린이부
@@ -3027,7 +3034,7 @@
   </div>
 
   <!-- =================================================================== -->
-  <!-- [공통] 게임 버전 정보 & 전체 업데이트 기록 모달 (v3.16.1) -->
+  <!-- [공통] 게임 버전 정보 & 전체 업데이트 기록 모달 (v3.21.0) -->
   <!-- =================================================================== -->
   <div id="changelog-modal"
        onclick="if(event.target===this && typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
@@ -3037,7 +3044,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.16.1</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.21.0</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -3047,14 +3054,91 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.16.1) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.21.0) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.16.1)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.21.0)</h3>
 
           <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-jua text-amber-950 text-sm">[v3.16.1]</span>
+              <span class="font-jua text-amber-950 text-sm">[v3.21.0]</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 공방 자동 입장 · 2층 옥상 등반 · 야간 게시판 음영 &amp; 손등잔 · 잔치 이웃 초청 · 마을 평가제 · 밭 씨앗/2분 성장 · 하늘 빛기둥 위치 확인</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>마을살림 공방 자동 열기 &amp; 씨앗 판매</b>: 공방 반경 <code>2.2m</code> 진입 시 창이 자동 열리고 닫은 뒤 재열림을 방지하며, <code>🌱 씨앗 구매</code> 탭(<code>1개 🪙3</code> · <code>3개 묶음 🪙8</code> · 무자본 무료 지원)이 추가되었습니다.</li>
+              <li><b>2층 옥상 보행 &amp; 연결 다리</b>: 상점 거리 2층 다락방 옥상, 인접 옥상 연결 목재 다리, 6단 사다리 계단 및 <code>반석 위의 집</code> 2층 다락방 옥상 계단을 밟고 자유롭게 오갈 수 있습니다.</li>
+              <li><b>야간 게시판 음영 &amp; 개인 등잔 휴대</b>: 벽면 게시판·성전 터 안내판이 밤에는 자연스럽게 어두워지며, 밤(<code>nightFactor &gt; 0.12</code>)에는 모든 플레이어가 오른손에 빛나는 고대 등잔을 들고 이동합니다.</li>
+              <li><b>잔치집 이웃 초청(<code>🪙20</code> · 낮 전용 · 추가 초청) &amp; 우리 마을 평가(<code>0~100점</code>)</b>: 잔치집 9단계 완공 후 낮 동안 이웃들을 초청할 수 있고(밤 자동 귀가), <code>잔치 이웃 초청</code> · <code>주기적 성전 헌금</code> · <code>상점 재고 유지</code> 기반 5등급 마을 평가를 실시간 공유합니다.</li>
+              <li><b>우물 연동 밭 2분 자연 성장 &amp; <code>🔭 위치 확인</code> 빛기둥</b>: 공방 씨앗 심기 → 우물 물주기 후 <code>2분</code> 동안 24그루 밀이 노랗게 익어 수확하며, 텔레포트 버튼 대신 카메라 회전 + <code>55m</code> 수직 빛기둥으로 건물 방향을 안내합니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.20.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 상점 판매 마을일지 기록 복구 · 상점 건물 반투명 투과 · 멀티플레이어 낮·밤 시간 동기화(7:1:6:1)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>NPC 상점 구매 및 마을일지 기록 교정</b>: 다른 대원이 납품한 재고도 정상 판매·달란트 적립 및 마을 일지 실시간 소식(최대 40건)과 벽면 게시판에 즉시 기록되며, 손님 NPC 8명 이름표(가시거리 <code>4.5m</code> 유지)를 점검했습니다.</li>
+              <li><b>마을일지 문구 정리</b>: 「나의 섬김」 탭 상단 기록 제목에서 불필요한 부가 수식 문구를 삭제해 <code>🙌 [이름]님의 섬김 기록</code>으로 깔끔하게 정리했습니다.</li>
+              <li><b>상점 거리 · 신규 건물 시야 가림 반투명화</b>: 상점 4곳·마을살림 공방·추후 상점·석조 가옥·아치문·천막·벽면 게시판·반석 위의 집 및 잔치집 외벽까지 카메라 시선을 가릴 때 석재/천막 질감을 유지한 채 자동 반투명화됩니다.</li>
+              <li><b>멀티플레이어 낮·밤 시간대 공동 동기화(낮 7분 · 일몰 1분 · 밤 6분 · 일출 1분)</b>: 서버 시각 기준 15분 순환 주기로 전원이 같은 낮과 밤을 공유하며, 멀티플레이어 중에는 시간 슬라이더·배속·단축키 수동 조절이 잠깁니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.19.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 「마을살림 공방」 개장 · 마을일지 현황 전용 전환 · 잔치집 9단계 증축 &amp; 공동건물 실내 가구 6단계</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>전용 상점 「마을살림 공방」 개장 (<code>(8.3, -11.2)</code>)</b>: 상점 거리 동측 빈 가옥을 로우 폴리 목공·도자기 공방으로 개조하여, 공방 앞 장인에게서 <code>마을 꾸미기</code> · <code>잔치집 증축</code> · <code>실내 가구</code>를 3개 탭으로 구입할 수 있습니다.</li>
+              <li><b>마을 일지 현황 전용화 &amp; 성전 앞 현장 헌금</b>: 마을 일지(협동 탭)에서는 건축·꾸미기·성전 진행도와 텔레포트 이동만 제공하며, 꾸미기 구입은 <b>마을살림 공방</b>에서, 성전 헌금은 <b>성전 앞 헌금함</b>에서 직접 진행합니다.</li>
+              <li><b>반석 위의 집 앞마당 잔치집 9단계 증축 (<code>🪙125</code>)</b>: 반석 위의 집 완공 후 <code>벽 1 → 벽 2 → 돌담/대문 → 천막 3기 → 돗자리·방석 → 잔치 밥상 → 포도주 대야/항아리 → 문 밖 흰 물항아리 6개·놋대야·수건 → 밤 전용 화로/니치 등불</code> 순서로 앞마당을 완성할 수 있습니다.</li>
+              <li><b>반석 위의 집 1·2층 실내 가구 6단계 꾸미기 (<code>🪙70</code>)</b>: 기존 기본 가구를 비우고 <code>1층 양탄자 → 1층 긴 식탁·벤치 → 1층 토기 선반·항아리 → 1층 밤 전용 청동 등잔대·악기 → 2층 다락방 말씀 책상·책장 → 2층 테라스 벤치·화분</code>을 공방에서 구입해 채울 수 있습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.18.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 로우 폴리 단계별 마을 꾸미기 &amp; 은혜의 거목 랜드마크(6단계)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>마을 화로 1개씩 설치(<code>🪙7</code> × 6기) &amp; 밤 전용 점등</b>: 상점 거리 청동 화로를 1기씩 순서대로 세우며, 낮에는 꺼져 있고 밤 시간대(<code>nightFactor &gt; 0.12</code>)에만 따뜻하게 불꽃과 조명이 켜집니다.</li>
+              <li><b>테라코타 화분 꽃길 1개씩 설치(<code>🪙5</code> × 8기)</b>: 로우 폴리 테라코타 점토 화분 위에 맵 외곽 1세기 이스라엘 식물 에셋(붉은 아네모네 · 보랏빛 우슬초)을 올려 한 개씩 꾸밀 수 있습니다.</li>
+              <li><b>분수·기존 파티장 제거 및 로우 폴리 거목 랜드마크 6단계 구축</b>: 남쪽 아치 밖 광장에 <code>1단 돌벤치(10🪙) → 2단 돌벤치(10🪙) → 고대 거목(20🪙 · 1.2초 성장 연출) → 천막 1·2·3(각 10🪙)</code> 순서로 건설할 수 있으며, 1·2단 돌벤치는 실제 계단을 밟고 올라갈 수 있습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.17.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 거대 계단식 예루살렘 성전산(3,000달란트 · 30공정) &amp; 분할 헌금 보기 창 &amp; 돌바닥 발 접지 교정</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>헌금 금액 선택 모달(<code>+10/+50/+100/+150/+300/전액</code>)</b>: 성전 헌금함 및 마을 일지에서 원하는 금액 보기를 눌러 누적한 뒤 봉헌할 수 있도록 개선했습니다.</li>
+              <li><b>계단으로 오르는 거대 성전산 + 3,000달란트 30공정 점진 건축</b>: 쌍둥이 대형 계단(10단)으로 올라가 외곽 뜰·안뜰 성벽·니카노르 계단을 거쳐 순백·황금 대성전 앞까지 직접 등반할 수 있게 확장했으며, 첫 10달란트부터 100달란트마다 30단계로 조금씩 올라갑니다.</li>
+              <li><b>상점 거리 돌바닥 높이 교정</b>: 다각형 돌바닥 상단이 지면보다 <code>+0.12m</code> 솟아 캐릭터 발이 빠지던 현상을 <code>+0.008m</code> 수준으로 낮춰 신발 바닥이 돌 위에 정확히 서도록 수정했습니다.</li>
+              <li><b>신규 건축물·거대 성전산 NPC/동물/화로 안전 재배치</b>: 신규 상점 거리·확장 예루살렘 성전산·분수 광장 부지와 겹치던 배회 주민 6명·당나귀 3마리·성전 화로 2기를 외곽 광장/순례길로 안전 재배치하고 온라인 전용 건물 경계 보행 AI 차단을 적용했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.16.2]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 벽면 이중 나무 게시판(과업·소식 분리) &amp; 둥근 모서리 3D 돌벽돌</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>중앙 게시판 철거 · 아치문/골목 외벽 나무 게시판 6기 배치</b>: 독립형 중앙 게시판을 없애고, 경사 목재 판자 지붕 · 백회칠 가로 판자 · 양피지 두루마리 · 2단 둥근 석재 기단 · 항아리/바구니 소품으로 구성된 벽면 게시판을 북쪽 아치 양옆과 중간 골목 밖 서·동 외벽에 총 3쌍 설치했습니다.</li>
+              <li><b>공동 과업 · 현재 마을 소식 2종 분리 게시</b>: 좌·북쪽 판에는 <code>📋 마을 공동 과업</code>(건축·상점·성전·꾸미기 진행도), 우·남쪽 판에는 <code>💬 현재 마을 소식</code>(실명 주민 거래/건축 기록)을 분리 표시하고 각 모달과 연결했습니다.</li>
+              <li><b>건물 벽돌 모서리 라운딩</b>: 모든 건물 외벽·아치문·게시판 기단 석재 블록에 둥근 사각 단면 + 베벨 모서리를 적용해 자연스러운 손다듬이 석회암 입체감을 살렸습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.16.1]</span>
             </div>
             <p class="font-bold text-slate-800">EP4 온라인 1세기 상점 거리 3D 비정형 돌벽돌 텍스처 · 천막/막대 벽 고정 · 다각형 돌바닥 재질 적용</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
@@ -3367,9 +3451,9 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.16.1 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.21.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.16.1';
+    window.GAME_VERSION = '3.21.0';
     window.GAME_BUILD_DATE = '2026-11-29';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
@@ -3393,23 +3477,23 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.16.1"></script>
-  <script src="core.js?v=3.16.1"></script>
-  <script src="ep1_noah.js?v=3.16.1"></script>
-  <script src="ep2_exodus.js?v=3.16.1"></script>
-  <script src="ep3_david_base.js?v=3.16.1"></script>
-  <script src="ep3_david_st1_2.js?v=3.16.1"></script>
-  <script src="ep3_david_st3_end.js?v=3.16.1"></script>
-  <script src="ep4_miracle_base.js?v=3.16.1"></script>
-  <script src="ep4_miracle_assets.js?v=3.16.1"></script>
-  <script src="ep4_miracle_world.js?v=3.16.1"></script>
-  <script src="ep4_miracle_stages.js?v=3.16.1"></script>
-  <script src="ep4_multiplayer.js?v=3.16.1"></script>
-  <script src="ep4_mp_village.js?v=3.16.1"></script>
+  <script src="game_catalog.js?v=3.21.0"></script>
+  <script src="core.js?v=3.21.0"></script>
+  <script src="ep1_noah.js?v=3.21.0"></script>
+  <script src="ep2_exodus.js?v=3.21.0"></script>
+  <script src="ep3_david_base.js?v=3.21.0"></script>
+  <script src="ep3_david_st1_2.js?v=3.21.0"></script>
+  <script src="ep3_david_st3_end.js?v=3.21.0"></script>
+  <script src="ep4_miracle_base.js?v=3.21.0"></script>
+  <script src="ep4_miracle_assets.js?v=3.21.0"></script>
+  <script src="ep4_miracle_world.js?v=3.21.0"></script>
+  <script src="ep4_miracle_stages.js?v=3.21.0"></script>
+  <script src="ep4_multiplayer.js?v=3.21.0"></script>
+  <script src="ep4_mp_village.js?v=3.21.0"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.16.1';
+      const EXPECTED = window.GAME_VERSION || '3.21.0';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
         'catalog', 'core', 'ep1_noah', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',

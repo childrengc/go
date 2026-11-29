@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.16.1';
+window.__GAME_BUILD_VERSIONS__.core = '3.21.0';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -6326,9 +6326,10 @@ let _wallFadeFrameTick = 0;
 function _getFadedVersionOfMat(origMat) {
   if (!origMat || !origMat.color) return null;
   const sideVal = origMat.side !== undefined ? origMat.side : THREE.FrontSide;
-  const key = origMat.color.getHexString() + '_' + (origMat.flatShading ? '1' : '0') + '_' + (origMat.vertexColors ? '1' : '0') + '_' + sideVal;
+  const mapId = origMat.map ? origMat.map.id : '0';
+  const key = origMat.color.getHexString() + '_' + (origMat.flatShading ? '1' : '0') + '_' + (origMat.vertexColors ? '1' : '0') + '_' + sideVal + '_' + mapId;
   if (!_wallFadeMatCache[key]) {
-    const m = new THREE.MeshPhongMaterial({
+    const mOpts = {
       color: origMat.color.getHex(),
       flatShading: Boolean(origMat.flatShading),
       vertexColors: Boolean(origMat.vertexColors),
@@ -6338,7 +6339,9 @@ function _getFadedVersionOfMat(origMat) {
       transparent: true,
       opacity: 0.24,
       depthWrite: false
-    });
+    };
+    if (origMat.map) mOpts.map = origMat.map;
+    const m = new THREE.MeshPhongMaterial(mOpts);
     m.userData = { _cached: true };
     _wallFadeMatCache[key] = m;
   }
@@ -6360,7 +6363,7 @@ function updateWallTransparency() {
   fadedMaterials = [];
   if (wallMeshes.length === 0 || window.globalCameraViewMode === 'fps') return;
 
-  // 플레이어 주변 24m 이내 벽면만 레이캐스트 대상에 포함해 모바일 CPU 부하 대폭 절감
+  // 플레이어 주변 25m + 메쉬 반경 이내 벽면만 레이캐스트 대상에 포함해 대형 병합 건물도 누락 없이 투과
   const nearWalls = [];
   const px = playerPos.x, pz = playerPos.z;
   const isNoahEndingStage = (currentEpisode === 'noah' && currentStage === 4);
@@ -6369,9 +6372,23 @@ function updateWallTransparency() {
     const wm = wallMeshes[i];
     if (!wm || !wm.visible || !wm.parent) continue;
     if (isNoahEndingStage && wm.userData && wm.userData.isNoahEndingArk) continue;
-    wm.getWorldPosition(_tmpWPos);
+    let wRadius = 0;
+    if (wm.geometry) {
+      if (!wm.geometry.boundingSphere && typeof wm.geometry.computeBoundingSphere === 'function') {
+        wm.geometry.computeBoundingSphere();
+      }
+      if (wm.geometry.boundingSphere) {
+        _tmpWPos.copy(wm.geometry.boundingSphere.center).applyMatrix4(wm.matrixWorld);
+        wRadius = wm.geometry.boundingSphere.radius || 0;
+      } else {
+        wm.getWorldPosition(_tmpWPos);
+      }
+    } else {
+      wm.getWorldPosition(_tmpWPos);
+    }
+    const maxReach = 25.0 + wRadius;
     const dx = _tmpWPos.x - px, dz = _tmpWPos.z - pz;
-    if (dx * dx + dz * dz < 625) nearWalls.push(wm);
+    if (dx * dx + dz * dz < maxReach * maxReach) nearWalls.push(wm);
   }
   if (nearWalls.length === 0) return;
 

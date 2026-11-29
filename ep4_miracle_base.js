@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.16.1';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.21.0';
 window.EP4_VOICE_VOLUME = 0.75;
 
 // =========================================================================
@@ -4985,6 +4985,7 @@ function createWideBedrockFormation(cx, cz) {
     const ang = (i / 18) * Math.PI * 2 + 0.18;
     // 서쪽(-X) 및 남쪽(+Z) 계단 진입구 비워두기
     if (Math.abs(Math.cos(ang) + 1) < 0.20 || Math.abs(Math.sin(ang) - 1) < 0.20) continue;
+    if (isMpWalkable && Math.sin(ang) > 0.55) continue; // 온라인 잔치집 앞마당(z > 22.5) 침범 바위 생략
     const radX = 9.4 + (i % 3) * 1.05;
     const radZ = 8.2 + ((i + 1) % 3) * 0.95;
     const boulder = createLowPolyMesh(
@@ -6867,7 +6868,7 @@ window.resetMiracleTimeAutoCollapse = function () {
 };
 
 window.setMiracleTimeExpanded = function (open) {
-  const nextExpanded = Boolean(open);
+  const nextExpanded = window.isMiracleMultiplayerMode ? false : Boolean(open);
   _miracleTimeUiState.expanded = nextExpanded;
   const ctrl = document.getElementById('miracle-time-ctrl');
   const toggleBtn = document.getElementById('miracle-time-toggle-btn');
@@ -6892,6 +6893,12 @@ window.setMiracleTimeExpanded = function (open) {
   }
 };
 
+function showMpTimeLockedToast() {
+  if (typeof showToast === 'function') {
+    showToast('🌐 멀티플레이어에서는 모든 친구의 낮·밤 시간이 자동으로 동기화돼요! (낮 7분 · 일몰 1분 · 밤 6분 · 일출 1분)');
+  }
+}
+
 function initMiracleTimeController() {
   if (_miracleTimeUiState.bound) return;
   const ctrl = document.getElementById('miracle-time-ctrl');
@@ -6906,6 +6913,12 @@ function initMiracleTimeController() {
   });
   toggleBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (window.isMiracleMultiplayerMode) {
+      if (typeof playSfx === 'function') playSfx('wrong');
+      window.setMiracleTimeExpanded(false);
+      showMpTimeLockedToast();
+      return;
+    }
     if (typeof playSfx === 'function') playSfx('switch');
     window.setMiracleTimeExpanded(!_miracleTimeUiState.expanded);
   });
@@ -6915,6 +6928,12 @@ function initMiracleTimeController() {
   });
   speedBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if (window.isMiracleMultiplayerMode) {
+      if (typeof playSfx === 'function') playSfx('wrong');
+      window.setMiracleTimeExpanded(false);
+      showMpTimeLockedToast();
+      return;
+    }
     if (typeof playSfx === 'function') playSfx('switch');
     if (window.MiracleDayNight) {
       window.MiracleDayNight.cycleSpeed(1);
@@ -6925,6 +6944,13 @@ function initMiracleTimeController() {
   const applyTrackClientX = (clientX) => {
     const dn = window.MiracleDayNight;
     if (!dn) return;
+    if (window.isMiracleMultiplayerMode) {
+      if (!_miracleTimeUiState.dragWarned) {
+        _miracleTimeUiState.dragWarned = true;
+        showMpTimeLockedToast();
+      }
+      return;
+    }
     if (dn.stageControlled || dn.freezeForNightMission) {
       if (!_miracleTimeUiState.dragWarned) {
         _miracleTimeUiState.dragWarned = true;
@@ -7012,26 +7038,41 @@ window.syncMiracleTimeHUD = function () {
     positionMiracleLeftHudBelowTopBar();
   }
 
+  const isMpLocked = Boolean(window.isMiracleMultiplayerMode);
+  ctrl.classList.toggle('is-mp-locked', isMpLocked);
+  if (isMpLocked && _miracleTimeUiState.expanded) {
+    window.setMiracleTimeExpanded(false);
+  }
+  const toggleBtn = document.getElementById('miracle-time-toggle-btn');
+  if (toggleBtn) {
+    toggleBtn.title = isMpLocked
+      ? '🌐 멀티플레이어 공동 시간 동기화 중 (낮 7분 · 일몰 1분 · 밤 6분 · 일출 1분)'
+      : '하루 시간 조절 열기/접기';
+  }
+
   const t = ((Number(window.MiracleDayNight.time) || 0) % 1 + 1) % 1;
-  const tPct = Math.max(0, Math.min(100, t * 100));
+  const ringT = (isMpLocked && typeof window.MiracleDayNight.mpCycleRatio === 'number')
+    ? ((window.MiracleDayNight.mpCycleRatio % 1 + 1) % 1)
+    : t;
+  const tPct = Math.max(0, Math.min(100, ringT * 100));
   const isNight = (typeof window.MiracleDayNight.isNight === 'function') ? window.MiracleDayNight.isNight() : false;
   ctrl.classList.toggle('is-night', Boolean(isNight));
 
   if (ringArc) {
     const c = _miracleTimeUiState.ringCircumference;
     ringArc.style.strokeDasharray = c.toFixed(2);
-    ringArc.style.strokeDashoffset = (c * (1 - t)).toFixed(2);
+    ringArc.style.strokeDashoffset = (c * (1 - ringT)).toFixed(2);
   }
   if (thumb) {
     thumb.style.left = `${tPct.toFixed(1)}%`;
   }
 
-  const sp = window.MiracleDayNight.paused ? 0 : (window.MiracleDayNight.speedMultiplier || 1);
+  const sp = isMpLocked ? 1 : (window.MiracleDayNight.paused ? 0 : (window.MiracleDayNight.speedMultiplier || 1));
   if (speedVal) {
     speedVal.textContent = `${sp}x`;
   }
   if (miniSpeed) {
-    if (sp > 1) {
+    if (!isMpLocked && sp > 1) {
       miniSpeed.textContent = `${sp}x`;
       miniSpeed.classList.remove('hidden');
     } else {
@@ -7049,6 +7090,14 @@ if (!window.__ep4DayNightKeysBound) {
     if (!window.MiracleDayNight) return;
 
     const sub = (typeof miracleSubMode !== 'undefined') ? miracleSubMode : '';
+    const isTimeShortcut = (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey)
+      || e.code === 'BracketLeft'
+      || e.code === 'BracketRight'
+      || (e.shiftKey && (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3' || e.code === 'Digit4'));
+    if (isTimeShortcut && window.isMiracleMultiplayerMode) {
+      showMpTimeLockedToast();
+      return;
+    }
     if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey) {
       const info = window.MiracleDayNight.cyclePhase();
       if (typeof showToast === 'function') showToast(`${info.icon} 시간대 전환: ${info.label} (${info.percent}%)`);
