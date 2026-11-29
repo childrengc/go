@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.14.1';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.16.0';
 window.EP4_VOICE_VOLUME = 0.75;
 
 // =========================================================================
@@ -3858,11 +3858,20 @@ function addCapernaumParalyticHouse(cx, cz) {
   const houseGrp = new THREE.Group();
   const staticGrp = new THREE.Group();
 
+  const holeLocalX = doorX + 0.08;
+  const holeLocalZ = 0.15;
+  const holeW = 2.00;
+  const holeD = 2.30;
+  const hxMin = holeLocalX - holeW * 0.5;
+  const hxMax = holeLocalX + holeW * 0.5;
+  const hzMin = holeLocalZ - holeD * 0.5;
+  const hzMax = holeLocalZ + holeD * 0.5;
+
   // 기초석 & 실내 바닥 + 따뜻한 실내 카펫
   const foundationPlinth = createLowPolyMesh(new THREE.BoxGeometry(w + 0.14, 1.4, d + 0.14), trimCol, 0, -0.68, 0, false);
   const interiorFloor = createLowPolyMesh(createOrganicBoxGeo(w - 0.35, 0.18, d - 0.35, seed + 1, 0.02, 0.99, 1), '#d6c19e', 0, 0.08, 0, false);
-  const interiorRug = createLowPolyMesh(new THREE.BoxGeometry(4.4, 0.05, 3.2), '#9a3412', doorX + 0.25, 0.19, -0.45, false);
-  const interiorRugIn = createLowPolyMesh(new THREE.BoxGeometry(3.6, 0.06, 2.5), '#d97706', doorX + 0.25, 0.195, -0.45, false);
+  const interiorRug = createLowPolyMesh(new THREE.BoxGeometry(4.4, 0.05, 3.4), '#9a3412', holeLocalX + 0.05, 0.19, -0.25, false);
+  const interiorRugIn = createLowPolyMesh(new THREE.BoxGeometry(3.6, 0.06, 2.7), '#d97706', holeLocalX + 0.05, 0.195, -0.25, false);
   staticGrp.add(foundationPlinth, interiorFloor, interiorRug, interiorRugIn);
 
   // 북/서/동 3면 외벽 (내부가 비어 있어 열린 문 너머로 실내가 보임!)
@@ -3914,16 +3923,32 @@ function addCapernaumParalyticHouse(cx, cz) {
     staticGrp.add(lampShelf, lampBowl, lampGlow);
   });
 
-  // 지붕 슬래브 + 상단 띠장 + 옥상 파라펫 난간 (동쪽 계단 입구만 개방, 기존 가버나움 집과 동일!)
-  const roofSlab = createLowPolyMesh(createOrganicBoxGeo(w - 0.24, 0.22, d - 0.24, seed + 20, 0.03, 1.0, 2), trimCol, 0, h + 0.04, 0, true);
-  const beltCourse = createLowPolyMesh(createOrganicBoxGeo(w + 0.34, 0.24, d + 0.34, seed + 21, 0.04, 1.0, 2), trimCol, 0, h - 0.06, 0, true);
+  // 지붕 슬래브(중앙 2.0x2.3 개방 구멍 제외 4분할 영구 슬래브) + 외곽 테두리 띠장 + 옥상 파라펫 난간
+  const slabXMin = -(w - 0.24) * 0.5;
+  const slabXMax =  (w - 0.24) * 0.5;
+  const slabZMin = -(d - 0.24) * 0.5;
+  const slabZMax =  (d - 0.24) * 0.5;
+  const roofNorthD = hzMin - slabZMin;
+  const roofSouthD = slabZMax - hzMax;
+  const roofWestW  = hxMin - slabXMin;
+  const roofEastW  = slabXMax - hxMax;
+  const roofSlabN = createLowPolyMesh(createOrganicBoxGeo(w - 0.24, 0.22, roofNorthD, seed + 20, 0.02, 1.0, 2), trimCol, 0, h + 0.04, (slabZMin + hzMin) * 0.5, true);
+  const roofSlabS = createLowPolyMesh(createOrganicBoxGeo(w - 0.24, 0.22, roofSouthD, seed + 120, 0.02, 1.0, 2), trimCol, 0, h + 0.04, (hzMax + slabZMax) * 0.5, true);
+  const roofSlabW = createLowPolyMesh(createOrganicBoxGeo(roofWestW, 0.22, holeD, seed + 121, 0.02, 1.0, 2), trimCol, (slabXMin + hxMin) * 0.5, h + 0.04, holeLocalZ, true);
+  const roofSlabE = createLowPolyMesh(createOrganicBoxGeo(roofEastW, 0.22, holeD, seed + 122, 0.02, 1.0, 2), trimCol, (hxMax + slabXMax) * 0.5, h + 0.04, holeLocalZ, true);
+
+  const corniceN = createLowPolyMesh(createOrganicBoxGeo(w + 0.34, 0.24, 0.72, seed + 21, 0.03, 1.0, 2), trimCol, 0, h - 0.06, -d * 0.5 + 0.19, true);
+  const corniceS = createLowPolyMesh(createOrganicBoxGeo(w + 0.34, 0.24, 0.72, seed + 123, 0.03, 1.0, 2), trimCol, 0, h - 0.06,  d * 0.5 - 0.19, true);
+  const corniceW = createLowPolyMesh(createOrganicBoxGeo(0.72, 0.24, d - 1.10, seed + 124, 0.03, 1.0, 2), trimCol, -w * 0.5 + 0.19, h - 0.06, 0, true);
+  const corniceE = createLowPolyMesh(createOrganicBoxGeo(0.72, 0.24, d - 1.10, seed + 125, 0.03, 1.0, 2), trimCol,  w * 0.5 - 0.19, h - 0.06, 0, true);
+
   const pH = 0.72, pT = 0.38;
   const paraBack = createLowPolyMesh(createOrganicBoxGeo(w + 0.10, pH, pT, seed + 22, 0.06, 0.94, 2), wallCol, 0, h + pH * 0.5, -d * 0.5 + pT * 0.5, true);
   const paraFront = createLowPolyMesh(createOrganicBoxGeo(w + 0.10, pH, pT, seed + 23, 0.06, 0.94, 2), wallCol, 0, h + pH * 0.5,  d * 0.5 - pT * 0.5, true);
   const paraLeft = createLowPolyMesh(createOrganicBoxGeo(pT, pH, d, seed + 24, 0.06, 0.94, 2), wallCol, -w * 0.5 + pT * 0.5, h + pH * 0.5, 0, true);
   const closedLen = d * 0.52;
   const paraRightPart = createLowPolyMesh(createOrganicBoxGeo(pT, pH, closedLen, seed + 25, 0.06, 0.94, 2), wallCol, w * 0.5 - pT * 0.5, h + pH * 0.5, d * 0.5 - closedLen * 0.5, true);
-  staticGrp.add(roofSlab, beltCourse, paraBack, paraFront, paraLeft, paraRightPart);
+  staticGrp.add(roofSlabN, roofSlabS, roofSlabW, roofSlabE, corniceN, corniceS, corniceW, corniceE, paraBack, paraFront, paraLeft, paraRightPart);
 
   // 외벽 비정형 돌출 벽돌 (열린 정면 출입구 영역을 피해 배치)
   [
@@ -3976,8 +4001,8 @@ function addCapernaumParalyticHouse(cx, cz) {
     rafter.position.set(bx, h - 0.35, d * 0.5 + 0.14);
     staticGrp.add(rafter);
   }
-  // 옥상 서쪽 모서리에 건조 돗자리 (옥상 중앙 중풍병자 지붕 뚫기 지점을 비워둠)
-  const matRoof = createLowPolyMesh(createOrganicBoxGeo(1.9, 0.09, 1.5, seed + 66, 0.06, 0.98, 1), linenSpec.trim, -2.55, h + 0.17, -1.65, false);
+  // 옥상 북서쪽 구석 건조 돗자리 (지붕 뚫기 구멍·작업 공간과 겹치지 않게 배치)
+  const matRoof = createLowPolyMesh(createOrganicBoxGeo(1.45, 0.09, 1.25, seed + 66, 0.05, 0.98, 1), linenSpec.trim, -3.05, h + 0.17, -2.05, false);
   staticGrp.add(matRoof);
 
   // 동쪽(+X) 외부 돌계단 (옥상 연결, 기존 가버나움 집과 동일!)
@@ -4014,9 +4039,76 @@ function addCapernaumParalyticHouse(cx, cz) {
   mergeStaticLowPolyGroupToVertexColor(staticGrp, { registerWall: true, castShadow: true });
   houseGrp.add(staticGrp);
 
-  // [실내 장면] 열린 문 너머로 보이는 예수님과 말씀을 듣는 사람들!
+  // [지붕 뜯기 전용] 2분할 파괴 가능 옥상 덮개 (1번 북측 / 2번 남측) + 파손 테두리 · 햇살 기둥
+  const buildRoofHatchHalf = (lx, lz, hw, hd, sOff) => {
+    const hg = new THREE.Group();
+    hg.position.set(lx, h + 0.04, lz);
+    const mudSlab = createLowPolyMesh(createOrganicBoxGeo(hw, 0.20, hd, seed + sOff, 0.025, 0.99, 1), '#c49a64', 0, 0, 0, true);
+    hg.add(mudSlab);
+    // 천장 아래에서 보이는 3개 서까래 & 흙 지붕 널판
+    [-hd * 0.30, 0, hd * 0.30].forEach(rz => {
+      const beam = createLowPolyMesh(new THREE.BoxGeometry(hw - 0.06, 0.10, 0.13), woodCol, 0, -0.10, rz, false);
+      hg.add(beam);
+    });
+    const tile1 = createLowPolyMesh(createOrganicBoxGeo(hw * 0.44, 0.05, hd * 0.72, seed + sOff + 3, 0.03, 0.98, 1), '#b88b54', -hw * 0.22, 0.105, 0, false);
+    const tile2 = createLowPolyMesh(createOrganicBoxGeo(hw * 0.42, 0.05, hd * 0.68, seed + sOff + 4, 0.03, 0.98, 1), '#d1a872',  hw * 0.22, 0.105, 0, false);
+    hg.add(tile1, tile2);
+
+    const crackGrp = new THREE.Group();
+    crackGrp.visible = false;
+    const c1 = createLowPolyMesh(new THREE.BoxGeometry(hw * 0.78, 0.04, 0.09), '#3b2414', 0, 0.125, 0, false);
+    c1.rotation.y = 0.28;
+    const c2 = createLowPolyMesh(new THREE.BoxGeometry(0.09, 0.04, hd * 0.78), '#3b2414', 0.12, 0.125, 0, false);
+    c2.rotation.y = -0.35;
+    crackGrp.add(c1, c2);
+    hg.add(crackGrp);
+    hg.userData = { crackGrp, baseY: h + 0.04 };
+    houseGrp.add(hg);
+    return hg;
+  };
+  const spot1Z = holeLocalZ - holeD * 0.25;
+  const spot2Z = holeLocalZ + holeD * 0.25;
+  const roofHatchSpot1 = buildRoofHatchHalf(holeLocalX, spot1Z, holeW + 0.04, holeD * 0.5 + 0.02, 140);
+  const roofHatchSpot2 = buildRoofHatchHalf(holeLocalX, spot2Z, holeW + 0.04, holeD * 0.5 + 0.02, 150);
+  const roofHatches = [roofHatchSpot1, roofHatchSpot2];
+
+  // 부서진 지붕 테두리(부러진 서까래 끝단 + 흙/석재 파편 + 아래로 비치는 햇살 기둥)
+  const brokenRimGrp = new THREE.Group();
+  brokenRimGrp.visible = false;
+  for (let i = 0; i < 4; i++) {
+    const bz = hzMin + ((i + 0.5) / 4) * holeD;
+    const stubL = createLowPolyMesh(new THREE.BoxGeometry(0.28, 0.09, 0.11), woodCol, hxMin + 0.05, h - 0.02, bz, false);
+    stubL.rotation.z = -0.18;
+    const stubR = createLowPolyMesh(new THREE.BoxGeometry(0.28, 0.09, 0.11), woodCol, hxMax - 0.05, h - 0.02, bz, false);
+    stubR.rotation.z = 0.18;
+    brokenRimGrp.add(stubL, stubR);
+  }
+  const rimOffsets = [
+    [hxMin - 0.10, hzMin + 0.3], [hxMin - 0.08, hzMin + 1.15], [hxMin - 0.10, hzMax - 0.28],
+    [hxMax + 0.10, hzMin + 0.35], [hxMax + 0.08, hzMin + 1.25], [hxMax + 0.10, hzMax - 0.3],
+    [holeLocalX - 0.48, hzMin - 0.08], [holeLocalX + 0.45, hzMin - 0.08],
+    [holeLocalX - 0.45, hzMax + 0.08], [holeLocalX + 0.48, hzMax + 0.08]
+  ];
+  rimOffsets.forEach(([rx, rz], idx) => {
+    const chunk = createLowPolyMesh(new THREE.DodecahedronGeometry(0.14 + (idx % 3) * 0.03, 0), (idx % 2 === 0) ? '#b89462' : '#8c5e34', rx, h + 0.15, rz, false);
+    chunk.scale.set(1.25, 0.52, 1.10);
+    brokenRimGrp.add(chunk);
+  });
+  const sunShaftMat = new THREE.MeshBasicMaterial({
+    color: 0xfef08a,
+    transparent: true,
+    opacity: 0.14,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const sunShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.32, h - 0.24, 10, 1, true), sunShaftMat);
+  sunShaft.position.set(holeLocalX, h * 0.5 + 0.10, holeLocalZ);
+  brokenRimGrp.add(sunShaft);
+  houseGrp.add(brokenRimGrp);
+
+  // [실내 장면] 열린 문 너머로 보이는 예수님과 말씀을 듣는 사람들 (중앙 구멍·출입구 동선 확보)
   const insideJesus = createLowPolyPersonMesh('jesus', 0);
-  insideJesus.position.set(doorX + 0.08, 0.18, -1.62);
+  insideJesus.position.set(holeLocalX, 0.18, -1.78);
   insideJesus.rotation.y = 0; // 남쪽 열린 문을 향해 말씀을 전하심
   if (insideJesus.userData && insideJesus.userData.rArm) {
     insideJesus.userData.rArm.rotation.x = -0.78;
@@ -4027,17 +4119,16 @@ function addCapernaumParalyticHouse(cx, cz) {
   }
   houseGrp.add(insideJesus);
 
-  // 예수님 주변에 둘러선/앉은 실내 청중 6명 + 문 앞쪽 바깥에서 안을 들여다보는 사람 2명
+  // 예수님 주변에 둘러선 실내 청중 6명(동·서 벽쪽으로 넓게 배치해 중앙 들것·예수님·카메라 시선축 100% 개방) + 문 앞쪽 바깥 좌우 주민 2명
   const listeners = [
-    { preset: 'disciple',   x: doorX - 1.55, z: -0.75, rotY:  1.15, scale: 0.92 },
-    { preset: 'villager_f', x: doorX + 1.55, z: -0.80, rotY: -1.15, scale: 0.90 },
-    { preset: 'pharisee',   x: doorX + 1.95, z:  0.45, rotY: -2.05, scale: 0.94 },
-    { preset: 'villager_m', x: doorX - 1.75, z:  0.65, rotY:  2.10, scale: 0.92 },
-    { preset: 'child_boy',  x: doorX - 0.88, z:  0.95, rotY:  2.65, scale: 0.85 },
-    { preset: 'villager_f', x: doorX + 1.02, z:  1.05, rotY: -2.60, scale: 0.90 },
-    // 문 앞 바깥 좌우에서 안을 들여다보는 주민들 (열린 문 시야 중앙은 비워둠!)
-    { preset: 'villager_m', x: doorX - 1.50, z:  d * 0.5 + 0.95, rotY:  2.55, scale: 0.94 },
-    { preset: 'villager_f', x: doorX + 1.48, z:  d * 0.5 + 0.98, rotY: -2.55, scale: 0.92 }
+    { preset: 'disciple',   x: holeLocalX - 2.15, z: -1.15, rotY:  1.05, scale: 0.92 },
+    { preset: 'villager_f', x: holeLocalX + 3.25, z: -1.35, rotY: -1.15, scale: 0.90 },
+    { preset: 'pharisee',   x: holeLocalX + 3.45, z: -0.05, rotY: -1.75, scale: 0.94 },
+    { preset: 'villager_m', x: holeLocalX - 2.15, z:  0.45, rotY:  2.05, scale: 0.92 },
+    { preset: 'child_boy',  x: holeLocalX - 1.95, z:  1.65, rotY:  2.45, scale: 0.85 },
+    { preset: 'villager_f', x: holeLocalX + 3.30, z:  1.55, rotY: -2.45, scale: 0.90 },
+    { preset: 'villager_m', x: doorX - 1.70, z: d * 0.5 + 1.05, rotY:  2.55, scale: 0.94 },
+    { preset: 'villager_f', x: doorX + 1.70, z: d * 0.5 + 1.05, rotY: -2.55, scale: 0.92 }
   ];
   const insideCrowd = [];
   listeners.forEach((l, i) => {
@@ -4052,7 +4143,7 @@ function addCapernaumParalyticHouse(cx, cz) {
   houseGrp.position.set(cx, by, cz);
   worldGroup.add(houseGrp);
 
-  // 옥상 플랫폼 & 난간 물리 충돌 (기존 가버나움 집과 동일하게 계단으로 옥상에 올라갈 수 있고 정면 문으로는 뚫고 들어가지 않음)
+  // 옥상 플랫폼 & 난간 물리 충돌 + 구멍 개방 시 추락 방지 안전 가드
   const effHalfW = w * 0.5 + 0.22;
   const effHalfD = d * 0.5 + 0.22;
   platforms.push({
@@ -4070,6 +4161,12 @@ function addCapernaumParalyticHouse(cx, cz) {
     { minX: cx + w * 0.5 - pT * 0.5 - halfT, maxX: cx + w * 0.5 - pT * 0.5 + halfT, minZ: cz + d * 0.5 - closedLen - halfT, maxZ: cz + d * 0.5 + halfT, topY: by + h + 0.78, passUnderY: by + h - 0.55, wallOnly: true }
   );
 
+  const holeGuardPlatforms = [
+    { minX: cx + hxMin + 0.08, maxX: cx + hxMax - 0.08, minZ: cz + hzMin + 0.08, maxZ: cz + holeLocalZ - 0.04, topY: -999, passUnderY: by + h - 0.55, wallOnly: true },
+    { minX: cx + hxMin + 0.08, maxX: cx + hxMax - 0.08, minZ: cz + holeLocalZ + 0.04, maxZ: cz + hzMax - 0.08, topY: -999, passUnderY: by + h - 0.55, wallOnly: true }
+  ];
+  platforms.push(holeGuardPlatforms[0], holeGuardPlatforms[1]);
+
   if (Array.isArray(window.miracleBuildingBounds)) {
     window.miracleBuildingBounds.push({
       minX: cx - effHalfW - 2.4,
@@ -4080,12 +4177,92 @@ function addCapernaumParalyticHouse(cx, cz) {
     });
   }
 
+  const spotOpened = [false, false];
+  const syncBrokenRimVisibility = () => {
+    const anyOpen = spotOpened[0] || spotOpened[1];
+    const allOpen = spotOpened[0] && spotOpened[1];
+    brokenRimGrp.visible = anyOpen;
+    sunShaft.visible = allOpen;
+  };
+  const setSpotDamage = (idx, hits, maxHits = 3) => {
+    const hatch = roofHatches[idx];
+    if (!hatch) return;
+    const ratio = maxHits > 0 ? Math.min(1, Math.max(0, hits / maxHits)) : 0;
+    const u = hatch.userData || {};
+    hatch.position.y = (u.baseY || (h + 0.04)) - ratio * 0.05;
+    hatch.rotation.z = ratio * (idx === 0 ? -0.06 : 0.06);
+    if (u.crackGrp) {
+      u.crackGrp.visible = hits > 0;
+      const sc = 0.75 + ratio * 0.45;
+      u.crackGrp.scale.set(sc, 1, sc);
+    }
+  };
+  const setSpotOpened = (idx, opened) => {
+    const isOpen = Boolean(opened);
+    spotOpened[idx] = isOpen;
+    const hatch = roofHatches[idx];
+    if (hatch) {
+      hatch.visible = !isOpen;
+      if (!isOpen) setSpotDamage(idx, 0, 3);
+    }
+    if (holeGuardPlatforms[idx]) {
+      holeGuardPlatforms[idx].topY = isOpen ? (by + h + 0.78) : -999;
+    }
+    syncBrokenRimVisibility();
+  };
+  const setRoofOpened = (opened) => {
+    setSpotOpened(0, opened);
+    setSpotOpened(1, opened);
+  };
+  const resetInsideJesusPose = () => {
+    if (insideJesus) {
+      insideJesus.rotation.set(0, 0, 0);
+      const ju = insideJesus.userData || {};
+      if (ju.head) ju.head.rotation.set(0, 0, 0);
+      if (ju.rArm) ju.rArm.rotation.set(-0.78, 0, -0.18);
+      if (ju.lArm) ju.lArm.rotation.set(-0.32, 0, 0);
+      if (ju.lElbow) ju.lElbow.rotation.set(0, 0, 0);
+      if (ju.rElbow) ju.rElbow.rotation.set(0, 0, 0);
+      if (ju.torsoPivot) ju.torsoPivot.rotation.set(0, 0, 0);
+    }
+    insideCrowd.forEach((p, idx) => {
+      if (!p) return;
+      p.visible = true;
+      const l = listeners[idx];
+      if (l) p.rotation.y = l.rotY;
+      if (p.userData && p.userData.head) p.userData.head.rotation.set(0, 0, 0);
+    });
+  };
+
   return {
     group: houseGrp,
+    cx, cz,
+    baseY: by,
+    houseW: w,
+    houseH: h,
+    houseD: d,
     insideJesus,
     insideCrowd,
+    interiorFloorY: by + 0.18,
     roofTopY: by + h + 0.05,
+    doorX,
     doorWorldPos: new THREE.Vector3(cx + doorX, by, cz + d * 0.5 + 1.2),
+    holeLocalX,
+    holeLocalZ,
+    holeW,
+    holeD,
+    holeWorldPos: new THREE.Vector3(cx + holeLocalX, by + h + 0.05, cz + holeLocalZ),
+    hammerSpots: [
+      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot1Z, label: '1번 지붕' },
+      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot2Z, label: '2번 지붕' }
+    ],
+    roofHatches,
+    brokenRimGrp,
+    setSpotDamage,
+    setSpotOpened,
+    setRoofOpened,
+    isRoofOpened: () => Boolean(spotOpened[0] && spotOpened[1]),
+    resetInsideJesusPose,
     stairBounds: {
       minX: cx + stairLocalX - stairW * 0.5 - 0.55,
       maxX: cx + stairLocalX + stairW * 0.5 + 0.55,
@@ -5912,6 +6089,22 @@ function ensureMiracleCustomUI() {
         </button>
       </div>
 
+      <!-- [중풍병자 옥상 지붕 뜯기 전용] 점프 버튼 바로 위 수동 망치질 버튼 & 실내 컷신 대사 자막 -->
+      <div id="miracle-paralytic-hammer-wrap" class="hidden fixed bottom-[6.4rem] sm:bottom-[6.75rem] right-2 sm:right-4 z-30 pointer-events-auto">
+        <button id="miracle-paralytic-hammer-btn" type="button"
+                onpointerdown="event.preventDefault(); event.stopPropagation(); window.__paralyticHammerPtrAt=Date.now(); if (typeof window.triggerMiracleParalyticHammer === 'function') window.triggerMiracleParalyticHammer();"
+                onclick="if(Date.now()-(window.__paralyticHammerPtrAt||0)<350)return; if (typeof window.triggerMiracleParalyticHammer === 'function') window.triggerMiracleParalyticHammer();"
+                class="mc-btn px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 border-4 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl select-none whitespace-nowrap">
+          🔨 1번 지붕 망치질! (0/3)
+        </button>
+      </div>
+      <div id="miracle-paralytic-speech-box" style="z-index: 30;" class="hidden fixed bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 w-[92%] max-w-[480px] pointer-events-auto bg-slate-900/92 border-2 border-amber-300 rounded-2xl px-4 py-3 text-white shadow-2xl backdrop-blur-sm">
+        <div class="flex items-center gap-2 mb-1">
+          <span id="miracle-paralytic-speaker" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-jua text-xs">✨ 예수님</span>
+        </div>
+        <p id="miracle-paralytic-speech-text" class="font-jua text-sm sm:text-base text-amber-50 leading-relaxed"></p>
+      </div>
+
       <!-- [부활 이후 갈릴리 바닷가 아침식사 전용] 낚시(힘 조절 투척 + 랜덤 입질 게이지) & 모닥불 생선 굽기 UI -->
       <div id="miracle-breakfast-ui" class="hidden fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[92%] max-w-[348px] bg-slate-900/90 border-2 border-amber-300 rounded-2xl p-3 text-white shadow-2xl backdrop-blur-sm flex flex-col gap-2">
         <div class="bf-left-col flex flex-col gap-1.5 min-w-0">
@@ -6077,6 +6270,10 @@ function ensureMiracleCustomUI() {
       document.body.appendChild(mel);
     }
   });
+  const hammerWrap = document.getElementById('miracle-paralytic-hammer-wrap');
+  if (hammerWrap && typeof window.dockParalyticHammerWrapNearJump === 'function') {
+    window.dockParalyticHammerWrapNearJump(hammerWrap);
+  }
   return uiRoot;
 }
 

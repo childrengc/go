@@ -4,7 +4,7 @@
 // - 스테이지 3(십자가 사건): 넓어진 골고다 언덕 정상 고원과 세 십자가 등장 연출 적용
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_stages = '3.14.1';
+window.__GAME_BUILD_VERSIONS__.ep4_stages = '3.16.0';
 
 // 스테이지 1 완만한 곡선 해안선 X 계산기 (중앙 선착장 x≈20에서 북/남 양쪽으로 갈수록 뒤쪽(+X)으로 부드럽게 만곡)
 function getGalileeStage1ShoreX(wz) {
@@ -532,7 +532,7 @@ function ensureMiracleStage1UI() {
         </div>
         <button id="ms1-hold-btn" type="button" style="touch-action:none;"
           class="mc-btn w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 active:scale-95 text-white font-jua text-base sm:text-lg shadow-lg border-2 border-yellow-200">
-          ✊ 빠르게 연타해서 그물 붙잡기! (터치 / Space)
+          ✊ 빠르게 연타해서 그물 붙잡기!
         </button>
       </div>
 
@@ -551,7 +551,7 @@ function ensureMiracleStage1UI() {
         </div>
         <button id="ms1-coop-btn" type="button" style="touch-action:none;"
           class="mc-btn w-full py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 active:scale-95 text-slate-950 font-jua text-base sm:text-lg shadow-lg border-2 border-emerald-100">
-          🕸️ 다 함께 연타로 그물 끌어올리기! (터치 / Space)
+          🕸️ 다 함께 연타로 그물 끌어올리기!
         </button>
       </div>
 
@@ -5427,6 +5427,113 @@ function createCarryableWoodenCross(scale = 1.0) {
 // 4. [메인 스테이지 3] 십자가 사건: 예루살렘 남쪽 마을·성전 + 시야 차단 중앙 건물 너머 1세기 이스라엘 광장
 //    + 로마 군인들과 함께 오르는 사방 경사 3D 골고다 언덕과 세 십자가
 // -------------------------------------------------------------------------
+function createStage3TerrainSurfaceSampler(meshes, fallbackFn, bounds = { minX: -30, maxX: 30, minZ: -64, maxZ: 38 }) {
+  const tris = [];
+  const cellSize = 4.0;
+  const grid = new Map();
+  const minX = bounds.minX;
+  const maxX = bounds.maxX;
+  const minZ = bounds.minZ;
+  const maxZ = bounds.maxZ;
+  const vA = new THREE.Vector3();
+  const vB = new THREE.Vector3();
+  const vC = new THREE.Vector3();
+  const e1 = new THREE.Vector3();
+  const e2 = new THREE.Vector3();
+  const nrm = new THREE.Vector3();
+
+  const addTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => {
+    const tMinX = Math.min(ax, bx, cx);
+    const tMaxX = Math.max(ax, bx, cx);
+    const tMinZ = Math.min(az, bz, cz);
+    const tMaxZ = Math.max(az, bz, cz);
+    if (tMaxX < minX || tMinX > maxX || tMaxZ < minZ || tMinZ > maxZ) return;
+
+    const denom = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(denom) < 1e-7) return;
+
+    const idx = tris.length;
+    tris.push({ ax, ay, az, bx, by, bz, cx, cy, cz, denom, tMinX, tMaxX, tMinZ, tMaxZ });
+
+    const c0 = Math.floor(tMinX / cellSize);
+    const c1 = Math.floor(tMaxX / cellSize);
+    const r0 = Math.floor(tMinZ / cellSize);
+    const r1 = Math.floor(tMaxZ / cellSize);
+    for (let ix = c0; ix <= c1; ix++) {
+      for (let iz = r0; iz <= r1; iz++) {
+        const key = `${ix},${iz}`;
+        let bucket = grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          grid.set(key, bucket);
+        }
+        bucket.push(idx);
+      }
+    }
+  };
+
+  (meshes || []).forEach(root => {
+    if (!root || typeof root.traverse !== 'function') return;
+    root.updateMatrixWorld(true);
+    root.traverse(obj => {
+      if (!obj || !obj.isMesh || !obj.geometry || !obj.geometry.attributes || !obj.geometry.attributes.position) return;
+      const geo = obj.geometry;
+      const pos = geo.attributes.position;
+      const index = geo.index;
+      const mw = obj.matrixWorld;
+      const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3);
+      for (let t = 0; t < triCount; t++) {
+        const i0 = index ? index.getX(t * 3) : t * 3;
+        const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2;
+        vA.set(pos.getX(i0), pos.getY(i0), pos.getZ(i0)).applyMatrix4(mw);
+        vB.set(pos.getX(i1), pos.getY(i1), pos.getZ(i1)).applyMatrix4(mw);
+        vC.set(pos.getX(i2), pos.getY(i2), pos.getZ(i2)).applyMatrix4(mw);
+        e1.subVectors(vB, vA);
+        e2.subVectors(vC, vA);
+        nrm.crossVectors(e1, e2);
+        const len = nrm.length();
+        if (len < 1e-6 || Math.abs(nrm.y) / len < 0.35) continue;
+        addTri(vA.x, vA.y, vA.z, vB.x, vB.y, vB.z, vC.x, vC.y, vC.z);
+      }
+    });
+  });
+
+  const sampleY = (x, z) => {
+    const key = `${Math.floor(x / cellSize)},${Math.floor(z / cellSize)}`;
+    const bucket = grid.get(key);
+    let bestY = -Infinity;
+    if (bucket) {
+      const eps = -1e-4;
+      for (let i = 0; i < bucket.length; i++) {
+        const t = tris[bucket[i]];
+        if (x < t.tMinX - 1e-4 || x > t.tMaxX + 1e-4 || z < t.tMinZ - 1e-4 || z > t.tMaxZ + 1e-4) continue;
+        const w1 = ((t.bz - t.cz) * (x - t.cx) + (t.cx - t.bx) * (z - t.cz)) / t.denom;
+        if (w1 < eps) continue;
+        const w2 = ((t.cz - t.az) * (x - t.cx) + (t.ax - t.cx) * (z - t.cz)) / t.denom;
+        if (w2 < eps) continue;
+        const w3 = 1 - w1 - w2;
+        if (w3 < eps) continue;
+        const y = w1 * t.ay + w2 * t.by + w3 * t.cy;
+        if (y > bestY) bestY = y;
+      }
+    }
+    if (bestY > -Infinity) return bestY;
+    return typeof fallbackFn === 'function' ? fallbackFn(x, z) : 0;
+  };
+
+  const sampleSlopeAlong = (x, z, dirX, dirZ, span = 0.42) => {
+    const dLen = Math.hypot(dirX, dirZ) || 1;
+    const nx = dirX / dLen;
+    const nz = dirZ / dLen;
+    const yFront = sampleY(x + nx * span, z + nz * span);
+    const yBack = sampleY(x - nx * span, z - nz * span);
+    return Math.atan2(yFront - yBack, span * 2);
+  };
+
+  return { sampleY, sampleSlopeAlong, triangleCount: tris.length };
+}
+
 function buildMiracleMainStage3Cross() {
   clearWorld();
   resetMiracleBoatRockingTransform();
@@ -5453,6 +5560,7 @@ function buildMiracleMainStage3Cross() {
     jesusMesh: null,
     jesusLabel: null,
     crossProp: null,
+    playerCrossMesh: null,
     escortSoldiers: [],
     skyClouds: [],
     campfires: [],
@@ -5460,6 +5568,19 @@ function buildMiracleMainStage3Cross() {
     goalPos: new THREE.Vector3(0, getMiracleGroundHeight(0, -50, 3), -50),
     goalLabel: null,
     summitCrossesGrp: null,
+    terrainSampler: null,
+    carryPose: {
+      initialized: false,
+      walkPhase: 0,
+      moveBlend: 0,
+      groundOffsetY: 0,
+      prevX: 0,
+      prevZ: 29.5,
+      lLegX: 0, rLegX: 0, lKneeX: 0, rKneeX: 0, lAnkleX: 0, rAnkleX: 0,
+      lArmX: 0, rArmX: 0, lArmZ: 0, rArmZ: 0, lElbowX: 0, rElbowX: 0, lWristX: 0, rWristX: 0,
+      torsoPitch: 0, torsoYaw: 0, torsoRoll: 0, torsoBobY: 0,
+      headX: 0, headY: 0, capeX: 0.04
+    },
     stumbleCheckpoints: [-22.0, -32.5, -42.0],
     stumbleIdx: 0,
     stumbleState: 'none', // 'none' | 'falling' | 'down'
@@ -5495,6 +5616,7 @@ function buildMiracleMainStage3Cross() {
         }
       }, 0.62)
     : new THREE.Mesh(new THREE.PlaneGeometry(176, 192, 52, 58), new THREE.MeshPhongMaterial({ color: '#d6ccc2', flatShading: true, shininess: 0, specular: 0x000000 }));
+  roadMesh.userData._isGroundSurface = true;
   worldGroup.add(roadMesh);
 
   // 남쪽 예루살렘 거리 + 중앙 차단 건물 뒤로 펼쳐지는 넓은 1세기 이스라엘 석조 광장(z ∈ [-12.5, +3.5]) 포장!
@@ -5509,6 +5631,12 @@ function buildMiracleMainStage3Cross() {
       910
     );
   }
+
+  // 실제 렌더링된 지형 삼각형 + 광장 석재 포장을 2D 공간 격자에 색인하여 경사면 발·무릎 잠김 방지
+  const s3SurfaceMeshes = (worldGroup && Array.isArray(worldGroup.children))
+    ? worldGroup.children.filter(ch => ch && ch.userData && ch.userData._isGroundSurface)
+    : [roadMesh];
+  miracleActiveMiniState.terrainSampler = createStage3TerrainSurfaceSampler(s3SurfaceMeshes, s3HeightFn);
 
   // 1세기 이스라엘 광장 건축 디테일 (바닥 밀착 팔각 석조 테두리 + 동·서 열주(기둥) 회랑 + 석조 벤치·수반·항아리)
   const plazaDecorGrp = new THREE.Group();
@@ -5775,6 +5903,11 @@ function buildMiracleMainStage3Cross() {
   const jGrp = new THREE.Group();
   const jesusBodyPivot = new THREE.Group();
   const jesusMesh = createLowPolyPersonMesh('jesus', 0);
+  if (typeof window.createJesusCrownOfThornsGroup === 'function' && jesusMesh.userData && jesusMesh.userData.head) {
+    const crown = window.createJesusCrownOfThornsGroup();
+    jesusMesh.userData.head.add(crown);
+    jesusMesh.userData.crownOfThorns = crown;
+  }
   const crossMesh = createCarryableWoodenCross(1.0);
   jesusBodyPivot.add(jesusMesh, crossMesh);
 
@@ -5876,11 +6009,15 @@ function buildMiracleMainStage3Cross() {
 function attachCrossToPlayerBack() {
   if (!carriedBlockGroup) return;
   while (carriedBlockGroup.children.length > 0) carriedBlockGroup.remove(carriedBlockGroup.children[0]);
-  // carriedBlockGroup은 heroGrp 기준 (0, 1.22, -0.36)에 위치 -> 보정하여 createCarryableWoodenCross를 등 뒤에 완벽 밀착!
+  // carriedBlockGroup은 torsoPivotContent 기준 (0, 1.22, -0.36)에 위치 -> 보정하여 허리 숙임 시에도 등·어깨에 자연 밀착!
   const crossGrp = createCarryableWoodenCross(0.96);
   crossGrp.userData.isCarriedCross = true;
-  crossGrp.position.set(0, -1.22, 0.36);
+  crossGrp.position.set(0, -1.24, 0.33);
+  crossGrp.rotation.x = 0.04;
   carriedBlockGroup.add(crossGrp);
+  if (typeof miracleActiveMiniState !== 'undefined' && miracleActiveMiniState) {
+    miracleActiveMiniState.playerCrossMesh = crossGrp;
+  }
 }
 
 // 스테이지 3에서 십자가를 들어 올리는 모션·세우기 연출 중 또는 무게에 넘어져 다시 일어날 때까지 이동 잠금 연동
@@ -6018,6 +6155,15 @@ function beginCrossPickupAnimation(st) {
   const nextJX = Math.max(-21, Math.min(21, jPos.x + 1.5));
   const nextJZ = jPos.z - 0.35;
   st.pickupTargetJesusPos = new THREE.Vector3(nextJX, getMiracleGroundHeight(nextJX, nextJZ, 3), nextJZ);
+  window.__ep4SkipArmAnimThisFrame = true;
+  window.__ep4SkipBodyScaleThisFrame = true;
+  if (st.carryPose) {
+    st.carryPose.initialized = false;
+    st.carryPose.walkPhase = 0;
+    st.carryPose.moveBlend = 0;
+    st.carryPose.prevX = playerPos.x;
+    st.carryPose.prevZ = playerPos.z;
+  }
 
   if (st.crossProp) st.crossProp.visible = false;
   if (st.handoffCrossProp && worldGroup) {
@@ -6068,9 +6214,290 @@ function completeCrossPickupToCarry(st) {
   if (st.jesusLabel) st.jesusLabel.innerHTML = '✨ 함께 걸으시는 예수님';
   if (st.goalRing) st.goalRing.visible = true;
   attachCrossToPlayerBack();
+  window.__ep4SkipArmAnimThisFrame = true;
+  window.__ep4SkipBodyScaleThisFrame = true;
+  if (st.carryPose) {
+    st.carryPose.prevX = playerPos.x;
+    st.carryPose.prevZ = playerPos.z;
+    st.carryPose.moveBlend = 0;
+  }
   startStageBgm(3);
   playSfx('rescue');
   updateStageHUD();
+}
+
+const _s3ProbeTmp = (typeof THREE !== 'undefined') ? new THREE.Vector3() : null;
+
+function resetStage3PlayerRig() {
+  if (typeof playerGroup !== 'undefined' && playerGroup) {
+    playerGroup.rotation.x = 0;
+    playerGroup.rotation.z = 0;
+    const bs = playerGroup.userData && playerGroup.userData.baseScale;
+    if (bs) playerGroup.scale.copy(bs);
+    else playerGroup.scale.set(1, 1, 1);
+  }
+  if (typeof playerLimbs !== 'undefined' && playerLimbs) {
+    if (playerLimbs.stanceRoot) {
+      playerLimbs.stanceRoot.position.set(0, 0, 0);
+      playerLimbs.stanceRoot.rotation.set(0, 0, 0);
+    }
+    if (playerLimbs.torsoPivot) {
+      playerLimbs.torsoPivot.rotation.set(0, 0, 0);
+      playerLimbs.torsoPivot.position.y = 0.96;
+    }
+    if (playerLimbs.head) playerLimbs.head.rotation.set(0, 0, 0);
+    if (playerLimbs.capePivot) playerLimbs.capePivot.rotation.x = 0.04;
+    if (playerLimbs.lLeg) playerLimbs.lLeg.rotation.set(0, 0, 0);
+    if (playerLimbs.rLeg) playerLimbs.rLeg.rotation.set(0, 0, 0);
+    if (playerLimbs.lKnee) playerLimbs.lKnee.rotation.set(0, 0, 0);
+    if (playerLimbs.rKnee) playerLimbs.rKnee.rotation.set(0, 0, 0);
+    if (playerLimbs.lAnkle) playerLimbs.lAnkle.rotation.set(0, 0, 0);
+    if (playerLimbs.rAnkle) playerLimbs.rAnkle.rotation.set(0, 0, 0);
+    if (playerLimbs.lArm) playerLimbs.lArm.rotation.set(0, 0, 0);
+    if (playerLimbs.rArm) playerLimbs.rArm.rotation.set(0, 0, 0);
+    if (playerLimbs.lElbow) playerLimbs.lElbow.rotation.set(0, 0, 0);
+    if (playerLimbs.rElbow) playerLimbs.rElbow.rotation.set(0, 0, 0);
+    if (playerLimbs.lWrist) playerLimbs.lWrist.rotation.set(0, 0, 0);
+    if (playerLimbs.rWrist) playerLimbs.rWrist.rotation.set(0, 0, 0);
+  }
+  if (typeof miracleActiveMiniState !== 'undefined' && miracleActiveMiniState) {
+    miracleActiveMiniState.playerCrossMesh = null;
+    if (miracleActiveMiniState.carryPose) {
+      miracleActiveMiniState.carryPose.groundOffsetY = 0;
+      miracleActiveMiniState.carryPose.initialized = false;
+    }
+  }
+}
+
+function applyStage3GroundClearance(st, dt, opts = {}) {
+  if (!playerGroup || !playerLimbs || !_s3ProbeTmp) return;
+  const sampler = st && st.terrainSampler;
+  if (!sampler || typeof sampler.sampleY !== 'function') return;
+
+  const limbs = playerLimbs;
+  const rootNode = limbs.stanceRoot || playerGroup;
+  const useStanceRoot = Boolean(limbs.stanceRoot);
+  if (!useStanceRoot) return;
+
+  const cp = st.carryPose || (st.carryPose = { groundOffsetY: 0 });
+  const prevOffset = Number.isFinite(cp.groundOffsetY) ? cp.groundOffsetY : 0;
+
+  playerGroup.position.copy(playerPos);
+  playerGroup.rotation.set(0, playerFacing, 0);
+  rootNode.position.y = 0;
+  playerGroup.updateMatrixWorld(true);
+
+  let minClearance = Infinity;
+  const probe = (node, lx, ly, lz, margin) => {
+    if (!node) return;
+    _s3ProbeTmp.set(lx, ly, lz);
+    node.localToWorld(_s3ProbeTmp);
+    const groundY = sampler.sampleY(_s3ProbeTmp.x, _s3ProbeTmp.z);
+    const c = _s3ProbeTmp.y - groundY - margin;
+    if (c < minClearance) minClearance = c;
+  };
+
+  // 양발(뒤꿈치·앞코) + 양무릎 하단 접지/잠김 프로브
+  probe(limbs.lAnkle, 0, -0.088, -0.065, 0.012);
+  probe(limbs.lAnkle, 0, -0.088,  0.230, 0.012);
+  probe(limbs.rAnkle, 0, -0.088, -0.065, 0.012);
+  probe(limbs.rAnkle, 0, -0.088,  0.230, 0.012);
+  probe(limbs.lKnee,  0, -0.064,  0.040, 0.012);
+  probe(limbs.rKnee,  0, -0.064,  0.040, 0.012);
+
+  if (opts.includeBodyAndCross) {
+    // 앞쪽 짚는 양손 + 튜닉 앞자락 + 가슴 + 십자가 하단 끝점 잠김 방지
+    probe(limbs.lGrip || limbs.lWrist, 0, -0.05, 0.01, 0.024);
+    probe(limbs.rGrip || limbs.rWrist, 0, -0.05, 0.01, 0.024);
+    probe(rootNode, 0, 0.44, 0.28, 0.022);
+    probe(limbs.torsoPivot, 0, 0.42, 0.22, 0.022);
+    if (st.playerCrossMesh) {
+      probe(st.playerCrossMesh, 0, 0.08, -0.64, 0.024);
+    }
+  }
+
+  if (!Number.isFinite(minClearance)) return;
+  const scaleY = (playerGroup.scale && playerGroup.scale.y) ? playerGroup.scale.y : 1;
+  let desiredOffset = -minClearance / scaleY;
+  if (!opts.allowDrop) {
+    desiredOffset = Math.max(0, desiredOffset);
+  }
+  desiredOffset = THREE.MathUtils.clamp(desiredOffset, -0.52, 0.45);
+
+  const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
+  // 관통 방지(상승 방향)는 즉시 반영, 하강 안착은 부드럽게 댐핑
+  let nextOffset;
+  if (desiredOffset >= prevOffset) {
+    nextOffset = desiredOffset;
+  } else {
+    nextOffset = THREE.MathUtils.damp(prevOffset, desiredOffset, opts.dropDamp || 18, safeDt);
+  }
+  cp.groundOffsetY = nextOffset;
+  rootNode.position.y = nextOffset;
+}
+
+function applyStage3CrossCarryPose(st, dt, fallAmt, isStumbling) {
+  if (!playerGroup || !playerLimbs) return;
+  const limbs = playerLimbs;
+  const cp = st.carryPose || (st.carryPose = {});
+  const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
+
+  playerGroup.rotation.x = 0;
+  playerGroup.rotation.z = 0;
+  const bs = (limbs.baseScale) || (playerGroup.userData && playerGroup.userData.baseScale);
+  if (bs) playerGroup.scale.copy(bs);
+  else playerGroup.scale.set(1, 1, 1);
+
+  const sampler = st.terrainSampler;
+  const fx = Math.sin(playerFacing);
+  const fz = Math.cos(playerFacing);
+  const slopeAngle = (sampler && typeof sampler.sampleSlopeAlong === 'function')
+    ? sampler.sampleSlopeAlong(playerPos.x, playerPos.z, fx, fz, 0.42)
+    : 0;
+
+  const prevX = (typeof cp.prevX === 'number') ? cp.prevX : playerPos.x;
+  const prevZ = (typeof cp.prevZ === 'number') ? cp.prevZ : playerPos.z;
+  const movedDist = Math.hypot(playerPos.x - prevX, playerPos.z - prevZ);
+  cp.prevX = playerPos.x;
+  cp.prevZ = playerPos.z;
+
+  const instSpeed = (safeDt > 1e-4) ? (movedDist / safeDt) : 0;
+  const isActivelyMoving = !isStumbling && instSpeed > 0.14;
+  cp.moveBlend = THREE.MathUtils.damp(cp.moveBlend || 0, isActivelyMoving ? 1 : 0, isActivelyMoving ? 14 : 10, safeDt);
+  if (isActivelyMoving) {
+    cp.walkPhase = (cp.walkPhase || 0) + safeDt * Math.max(1.2, Math.min(2.4, instSpeed)) * 2.15;
+  }
+
+  const mb = cp.moveBlend || 0;
+  const wp = cp.walkPhase || 0;
+  const s = Math.sin(wp);
+  const c = Math.cos(wp);
+
+  // 1) 십자가 운반 기본 자세: 허리(torsoPivot)를 앞으로 깊게 숙이고 무릎을 살짝 굽혀 힘겹게 오름
+  const slopeLean = THREE.MathUtils.clamp(slopeAngle * 0.45, 0, 0.14);
+  const carryTorsoPitch = 0.56 + slopeLean + Math.abs(s) * 0.055 * mb;
+  const carryTorsoYaw   = s * 0.045 * mb;
+  const carryTorsoRoll  = c * 0.045 * mb;
+  const carryTorsoBobY  = -Math.abs(s) * 0.015 * mb;
+  const carryHeadX      = -0.24 + Math.abs(s) * 0.03 * mb;
+  const carryHeadY      = -carryTorsoYaw * 0.6;
+  const carryCapeX      = 0.18;
+
+  const carryLArmX  = 2.58 + Math.sin(wp * 2) * 0.03 * mb;
+  const carryRArmX  = 2.58 - Math.sin(wp * 2) * 0.03 * mb;
+  const carryLArmZ  = -0.22;
+  const carryRArmZ  =  0.22;
+  const carryElbowX = -0.38;
+  const carryWristX =  0.12;
+
+  const baseHip = -0.14;
+  const baseKnee = 0.28;
+  const carryLLegX  = THREE.MathUtils.clamp(baseHip + s * 0.36 * mb, -0.50, 0.22);
+  const carryRLegX  = THREE.MathUtils.clamp(baseHip - s * 0.36 * mb, -0.50, 0.22);
+  const carryLKneeX = baseKnee + Math.max(0, Math.sin(wp + 0.65)) * 0.44 * mb;
+  const carryRKneeX = baseKnee + Math.max(0, -Math.sin(wp + 0.65)) * 0.44 * mb;
+  const slopeFootPitch = -THREE.MathUtils.clamp(slopeAngle, -0.32, 0.34);
+  const carryLAnkleX = THREE.MathUtils.clamp(slopeFootPitch - (carryLLegX + carryLKneeX) * 0.82, -0.58, 0.45);
+  const carryRAnkleX = THREE.MathUtils.clamp(slopeFootPitch - (carryRLegX + carryRKneeX) * 0.82, -0.58, 0.45);
+
+  let tLLegX = carryLLegX, tRLegX = carryRLegX;
+  let tLKneeX = carryLKneeX, tRKneeX = carryRKneeX;
+  let tLAnkleX = carryLAnkleX, tRAnkleX = carryRAnkleX;
+  let tLArmX = carryLArmX, tRArmX = carryRArmX;
+  let tLArmZ = carryLArmZ, tRArmZ = carryRArmZ;
+  let tLElbowX = carryElbowX, tRElbowX = carryElbowX;
+  let tLWristX = carryWristX, tRWristX = carryWristX;
+  let tTorsoPitch = carryTorsoPitch, tTorsoYaw = carryTorsoYaw, tTorsoRoll = carryTorsoRoll, tTorsoBobY = carryTorsoBobY;
+  let tHeadX = carryHeadX, tHeadY = carryHeadY, tCapeX = carryCapeX;
+
+  // 2) 넘어짐(앞으로 무릎 꿇고 쓰러질 듯한 자세): 스태거드 양무릎 꿇기 + 깊은 전방 숙임 + 전방 지면 지지 (의복 관통 0%)
+  if (isStumbling) {
+    const rawF = THREE.MathUtils.clamp(fallAmt, 0, 1);
+    const f = rawF * rawF * (3 - 2 * rawF);
+    const shudder = (st.stumbleState === 'down') ? Math.sin((st.stumbleHoldTime || 0) * 6.5) * 0.022 * f : 0;
+    const midArcFlare = Math.sin(f * Math.PI) * 0.22;
+
+    tLLegX   = THREE.MathUtils.lerp(carryLLegX, -0.34, f);
+    tRLegX   = THREE.MathUtils.lerp(carryRLegX,  0.04, f);
+    tLKneeX  = THREE.MathUtils.lerp(carryLKneeX, 1.68, f);
+    tRKneeX  = THREE.MathUtils.lerp(carryRKneeX, 1.70, f);
+    tLAnkleX = THREE.MathUtils.lerp(carryLAnkleX, 0.28, f);
+    tRAnkleX = THREE.MathUtils.lerp(carryRAnkleX, 0.30, f);
+
+    tTorsoPitch = THREE.MathUtils.lerp(carryTorsoPitch, 0.98 + THREE.MathUtils.clamp(slopeAngle * 0.25, 0, 0.08), f) + shudder;
+    tTorsoRoll  = THREE.MathUtils.lerp(carryTorsoRoll, -0.07, f);
+    tTorsoYaw   = THREE.MathUtils.lerp(carryTorsoYaw, 0.05, f);
+    tTorsoBobY  = THREE.MathUtils.lerp(carryTorsoBobY, 0, f);
+    tHeadX      = THREE.MathUtils.lerp(carryHeadX, 0.16, f);
+    tHeadY      = THREE.MathUtils.lerp(carryHeadY, -0.04, f);
+    tCapeX      = THREE.MathUtils.lerp(carryCapeX, 0.15, f);
+
+    tLArmX   = THREE.MathUtils.lerp(carryLArmX, -0.92, f);
+    tRArmX   = THREE.MathUtils.lerp(carryRArmX, -0.96, f);
+    tLArmZ   = THREE.MathUtils.lerp(carryLArmZ, -0.15, f) - midArcFlare;
+    tRArmZ   = THREE.MathUtils.lerp(carryRArmZ,  0.15, f) + midArcFlare;
+    tLElbowX = THREE.MathUtils.lerp(carryElbowX, -0.22, f);
+    tRElbowX = THREE.MathUtils.lerp(carryElbowX, -0.24, f);
+    tLWristX = THREE.MathUtils.lerp(carryWristX, -0.45, f);
+    tRWristX = THREE.MathUtils.lerp(carryWristX, -0.45, f);
+  }
+
+  const dampRate = isStumbling ? 24 : 18;
+  if (!cp.initialized) {
+    cp.initialized = true;
+    cp.lLegX = tLLegX; cp.rLegX = tRLegX;
+    cp.lKneeX = tLKneeX; cp.rKneeX = tRKneeX;
+    cp.lAnkleX = tLAnkleX; cp.rAnkleX = tRAnkleX;
+    cp.lArmX = tLArmX; cp.rArmX = tRArmX;
+    cp.lArmZ = tLArmZ; cp.rArmZ = tRArmZ;
+    cp.lElbowX = tLElbowX; cp.rElbowX = tRElbowX;
+    cp.lWristX = tLWristX; cp.rWristX = tRWristX;
+    cp.torsoPitch = tTorsoPitch; cp.torsoYaw = tTorsoYaw; cp.torsoRoll = tTorsoRoll; cp.torsoBobY = tTorsoBobY;
+    cp.headX = tHeadX; cp.headY = tHeadY; cp.capeX = tCapeX;
+  } else {
+    cp.lLegX = THREE.MathUtils.damp(cp.lLegX, tLLegX, dampRate, safeDt);
+    cp.rLegX = THREE.MathUtils.damp(cp.rLegX, tRLegX, dampRate, safeDt);
+    cp.lKneeX = THREE.MathUtils.damp(cp.lKneeX, tLKneeX, dampRate, safeDt);
+    cp.rKneeX = THREE.MathUtils.damp(cp.rKneeX, tRKneeX, dampRate, safeDt);
+    cp.lAnkleX = THREE.MathUtils.damp(cp.lAnkleX, tLAnkleX, dampRate, safeDt);
+    cp.rAnkleX = THREE.MathUtils.damp(cp.rAnkleX, tRAnkleX, dampRate, safeDt);
+    cp.lArmX = THREE.MathUtils.damp(cp.lArmX, tLArmX, dampRate, safeDt);
+    cp.rArmX = THREE.MathUtils.damp(cp.rArmX, tRArmX, dampRate, safeDt);
+    cp.lArmZ = THREE.MathUtils.damp(cp.lArmZ, tLArmZ, dampRate, safeDt);
+    cp.rArmZ = THREE.MathUtils.damp(cp.rArmZ, tRArmZ, dampRate, safeDt);
+    cp.lElbowX = THREE.MathUtils.damp(cp.lElbowX, tLElbowX, dampRate, safeDt);
+    cp.rElbowX = THREE.MathUtils.damp(cp.rElbowX, tRElbowX, dampRate, safeDt);
+    cp.lWristX = THREE.MathUtils.damp(cp.lWristX, tLWristX, dampRate, safeDt);
+    cp.rWristX = THREE.MathUtils.damp(cp.rWristX, tRWristX, dampRate, safeDt);
+    cp.torsoPitch = THREE.MathUtils.damp(cp.torsoPitch, tTorsoPitch, dampRate, safeDt);
+    cp.torsoYaw = THREE.MathUtils.damp(cp.torsoYaw, tTorsoYaw, dampRate, safeDt);
+    cp.torsoRoll = THREE.MathUtils.damp(cp.torsoRoll, tTorsoRoll, dampRate, safeDt);
+    cp.torsoBobY = THREE.MathUtils.damp(cp.torsoBobY, tTorsoBobY, dampRate, safeDt);
+    cp.headX = THREE.MathUtils.damp(cp.headX, tHeadX, dampRate, safeDt);
+    cp.headY = THREE.MathUtils.damp(cp.headY, tHeadY, dampRate, safeDt);
+    cp.capeX = THREE.MathUtils.damp(cp.capeX, tCapeX, dampRate, safeDt);
+  }
+
+  if (limbs.lLeg) limbs.lLeg.rotation.x = cp.lLegX;
+  if (limbs.rLeg) limbs.rLeg.rotation.x = cp.rLegX;
+  if (limbs.lKnee) limbs.lKnee.rotation.x = cp.lKneeX;
+  if (limbs.rKnee) limbs.rKnee.rotation.x = cp.rKneeX;
+  if (limbs.lAnkle) limbs.lAnkle.rotation.x = cp.lAnkleX;
+  if (limbs.rAnkle) limbs.rAnkle.rotation.x = cp.rAnkleX;
+  if (limbs.lArm) { limbs.lArm.rotation.x = cp.lArmX; limbs.lArm.rotation.z = cp.lArmZ; }
+  if (limbs.rArm) { limbs.rArm.rotation.x = cp.rArmX; limbs.rArm.rotation.z = cp.rArmZ; }
+  if (limbs.lElbow) limbs.lElbow.rotation.x = cp.lElbowX;
+  if (limbs.rElbow) limbs.rElbow.rotation.x = cp.rElbowX;
+  if (limbs.lWrist) limbs.lWrist.rotation.x = cp.lWristX;
+  if (limbs.rWrist) limbs.rWrist.rotation.x = cp.rWristX;
+  if (limbs.torsoPivot) {
+    limbs.torsoPivot.rotation.set(cp.torsoPitch, cp.torsoYaw, cp.torsoRoll);
+    limbs.torsoPivot.position.y = 0.96 + cp.torsoBobY;
+  }
+  if (limbs.head) limbs.head.rotation.set(cp.headX, cp.headY, 0);
+  if (limbs.capePivot) limbs.capePivot.rotation.x = cp.capeX;
+
+  applyStage3GroundClearance(st, safeDt, { allowDrop: true, includeBodyAndCross: true, dropDamp: isStumbling ? 22 : 18 });
 }
 
 function updateMiracleMainStage3Frame(dt, now) {
@@ -6270,8 +6697,10 @@ function updateMiracleMainStage3Frame(dt, now) {
         beginCrossPickupAnimation(st);
       }
     }
-  } else if (st.phase === 'pickup_cross') {
-    // [십자가 들어 올리는 모션] 예수님 자리로 다가온 플레이어가 몸을 숙여 십자가를 넘겨받아 어깨에 메고, 예수님은 옆으로 비켜섬
+    } else if (st.phase === 'pickup_cross') {
+    // [십자가 들어 올리는 모션] 예수님 자리로 다가온 플레이어가 허리를 앞으로 숙여 십자가를 넘겨받아 어깨에 메고, 예수님은 옆으로 비켜섬
+    window.__ep4SkipArmAnimThisFrame = true;
+    window.__ep4SkipBodyScaleThisFrame = true;
     if (!st.pickupStartSfxPlayed) {
       st.pickupStartSfxPlayed = true;
       playSfx('build');
@@ -6286,6 +6715,14 @@ function updateMiracleMainStage3Frame(dt, now) {
     const jStart = st.pickupStartJesusPos || (st.jesusMesh ? st.jesusMesh.position : playerPos);
     const jTarget = st.pickupTargetJesusPos || jStart;
 
+    if (playerGroup) {
+      playerGroup.rotation.x = 0;
+      playerGroup.rotation.z = 0;
+      const bs = (playerLimbs && playerLimbs.baseScale) || (playerGroup.userData && playerGroup.userData.baseScale);
+      if (bs) playerGroup.scale.copy(bs);
+      else playerGroup.scale.set(1, 1, 1);
+    }
+
     if (p < 0.42) {
       const t1 = sm(p / 0.42);
       playerPos.x = THREE.MathUtils.lerp(pStart.x, pTarget.x, t1);
@@ -6297,19 +6734,35 @@ function updateMiracleMainStage3Frame(dt, now) {
       if (playerGroup) {
         playerGroup.position.copy(playerPos);
         playerGroup.rotation.y = playerFacing;
-        playerGroup.rotation.x = 0.46 * t1;
-        playerGroup.scale.set(1, 1.0 - 0.14 * t1, 1);
       }
       if (playerLimbs) {
+        if (playerLimbs.torsoPivot) {
+          playerLimbs.torsoPivot.rotation.set(0.72 * t1, 0, 0);
+          playerLimbs.torsoPivot.position.y = 0.96 - 0.02 * t1;
+        }
+        if (playerLimbs.head) playerLimbs.head.rotation.set(0.15 * t1, 0, 0);
+        if (playerLimbs.capePivot) playerLimbs.capePivot.rotation.x = 0.16 * t1;
         if (playerLimbs.lLeg && playerLimbs.rLeg) {
-          playerLimbs.lLeg.rotation.x = 0.30 * t1;
+          playerLimbs.lLeg.rotation.x = -0.22 * t1;
           playerLimbs.rLeg.rotation.x = -0.22 * t1;
         }
+        if (playerLimbs.lKnee && playerLimbs.rKnee) {
+          playerLimbs.lKnee.rotation.x = 0.44 * t1;
+          playerLimbs.rKnee.rotation.x = 0.44 * t1;
+        }
+        if (playerLimbs.lAnkle && playerLimbs.rAnkle) {
+          playerLimbs.lAnkle.rotation.x = -0.22 * t1;
+          playerLimbs.rAnkle.rotation.x = -0.22 * t1;
+        }
         if (playerLimbs.lArm && playerLimbs.rArm) {
-          playerLimbs.lArm.rotation.x = 1.35 * t1;
-          playerLimbs.rArm.rotation.x = 1.35 * t1;
-          playerLimbs.lArm.rotation.z =  0.10 * t1;
-          playerLimbs.rArm.rotation.z = -0.10 * t1;
+          playerLimbs.lArm.rotation.x = -0.95 * t1;
+          playerLimbs.rArm.rotation.x = -0.95 * t1;
+          playerLimbs.lArm.rotation.z = -0.14 * t1;
+          playerLimbs.rArm.rotation.z =  0.14 * t1;
+        }
+        if (playerLimbs.lElbow && playerLimbs.rElbow) {
+          playerLimbs.lElbow.rotation.x = -0.35 * t1;
+          playerLimbs.rElbow.rotation.x = -0.35 * t1;
         }
       }
       if (st.jesusMesh) {
@@ -6349,19 +6802,36 @@ function updateMiracleMainStage3Frame(dt, now) {
       if (playerGroup) {
         playerGroup.position.copy(playerPos);
         playerGroup.rotation.y = playerFacing;
-        playerGroup.rotation.x = THREE.MathUtils.lerp(0.46, 0.14, t2);
-        playerGroup.scale.set(1, THREE.MathUtils.lerp(0.86, 1.0, t2), 1);
       }
       if (playerLimbs) {
+        if (playerLimbs.torsoPivot) {
+          playerLimbs.torsoPivot.rotation.set(THREE.MathUtils.lerp(0.72, 0.56, t2), 0, 0);
+          playerLimbs.torsoPivot.position.y = 0.96 - 0.02 * (1 - t2);
+        }
+        if (playerLimbs.head) playerLimbs.head.rotation.set(THREE.MathUtils.lerp(0.15, -0.24, t2), 0, 0);
+        if (playerLimbs.capePivot) playerLimbs.capePivot.rotation.x = THREE.MathUtils.lerp(0.16, 0.18, t2);
         if (playerLimbs.lLeg && playerLimbs.rLeg) {
-          playerLimbs.lLeg.rotation.x = 0.30 * (1 - t2);
-          playerLimbs.rLeg.rotation.x = -0.22 * (1 - t2);
+          playerLimbs.lLeg.rotation.x = THREE.MathUtils.lerp(-0.22, -0.14, t2);
+          playerLimbs.rLeg.rotation.x = THREE.MathUtils.lerp(-0.22, -0.14, t2);
+        }
+        if (playerLimbs.lKnee && playerLimbs.rKnee) {
+          playerLimbs.lKnee.rotation.x = THREE.MathUtils.lerp(0.44, 0.28, t2);
+          playerLimbs.rKnee.rotation.x = THREE.MathUtils.lerp(0.44, 0.28, t2);
+        }
+        if (playerLimbs.lAnkle && playerLimbs.rAnkle) {
+          playerLimbs.lAnkle.rotation.x = THREE.MathUtils.lerp(-0.22, -0.12, t2);
+          playerLimbs.rAnkle.rotation.x = THREE.MathUtils.lerp(-0.22, -0.12, t2);
         }
         if (playerLimbs.lArm && playerLimbs.rArm) {
-          playerLimbs.lArm.rotation.x = THREE.MathUtils.lerp(1.35, 2.40, t2);
-          playerLimbs.rArm.rotation.x = THREE.MathUtils.lerp(1.35, 2.40, t2);
-          playerLimbs.lArm.rotation.z = THREE.MathUtils.lerp(0.10, 0.22, t2);
-          playerLimbs.rArm.rotation.z = THREE.MathUtils.lerp(-0.10, -0.22, t2);
+          const swingArc = Math.sin(t2 * Math.PI) * 0.22;
+          playerLimbs.lArm.rotation.x = THREE.MathUtils.lerp(-0.95, 2.58, t2);
+          playerLimbs.rArm.rotation.x = THREE.MathUtils.lerp(-0.95, 2.58, t2);
+          playerLimbs.lArm.rotation.z = THREE.MathUtils.lerp(-0.14, -0.22, t2) - swingArc;
+          playerLimbs.rArm.rotation.z = THREE.MathUtils.lerp( 0.14,  0.22, t2) + swingArc;
+        }
+        if (playerLimbs.lElbow && playerLimbs.rElbow) {
+          playerLimbs.lElbow.rotation.x = THREE.MathUtils.lerp(-0.35, -0.38, t2);
+          playerLimbs.rElbow.rotation.x = THREE.MathUtils.lerp(-0.35, -0.38, t2);
         }
       }
       if (st.jesusMesh) {
@@ -6396,6 +6866,8 @@ function updateMiracleMainStage3Frame(dt, now) {
       }
     }
 
+    applyStage3GroundClearance(st, dt, { allowDrop: true, includeBodyAndCross: false, dropDamp: 18 });
+
     // 호송 로마 군인들은 제자리에서 대기하며 출발 준비 (절대 뒤로 이동하지 않음!)
     if (Array.isArray(st.escortSoldiers)) {
       st.escortSoldiers.forEach(sol => {
@@ -6411,6 +6883,8 @@ function updateMiracleMainStage3Frame(dt, now) {
       completeCrossPickupToCarry(st);
     }
   } else if (st.phase === 'carry') {
+    window.__ep4SkipArmAnimThisFrame = true;
+    window.__ep4SkipBodyScaleThisFrame = true;
     nextGuidePos = st.goalPos;
 
     if (
@@ -6442,8 +6916,9 @@ function updateMiracleMainStage3Frame(dt, now) {
       }
     }
 
+    let fallAmt = 0;
     if (st.stumbleState !== 'none') {
-      let fallAmt = 1.0;
+      fallAmt = 1.0;
 
       if (st.stumbleState === 'falling') {
         st.stumbleFallAmt = Math.min(1.0, (st.stumbleFallAmt || 0) + dt / 0.44);
@@ -6469,7 +6944,7 @@ function updateMiracleMainStage3Frame(dt, now) {
           st.standUpEffort = Math.max(0, (st.standUpEffort || 0) - dt * 0.65);
         }
 
-        fallAmt = Math.max(0, 1.0 - (st.standUpEffort || 0)) + (hasDirInput ? 0 : Math.sin(st.stumbleHoldTime * 2.8) * 0.018);
+        fallAmt = Math.max(0, 1.0 - (st.standUpEffort || 0));
 
         if ((st.standUpEffort || 0) >= 1.0) {
           st.stumbleState = 'none';
@@ -6483,40 +6958,12 @@ function updateMiracleMainStage3Frame(dt, now) {
         }
       }
 
-      if (st.stumbleState !== 'none') {
-        if (playerGroup) {
-          playerGroup.rotation.x = fallAmt * 0.74;
-          playerGroup.scale.set(1, 1.0 - fallAmt * 0.28, 1);
-        }
-        if (playerLimbs && playerLimbs.lLeg && playerLimbs.rLeg) {
-          playerLimbs.lLeg.rotation.x = fallAmt * 1.1;
-          playerLimbs.rLeg.rotation.x = -fallAmt * 0.65;
-        }
-        if (playerLimbs && playerLimbs.lArm && playerLimbs.rArm) {
-          playerLimbs.lArm.rotation.x = THREE.MathUtils.lerp(2.40, -1.15, Math.min(1, fallAmt));
-          playerLimbs.rArm.rotation.x = THREE.MathUtils.lerp(2.40, -1.15, Math.min(1, fallAmt));
-          playerLimbs.lArm.rotation.z = 0.28 * (1 - Math.min(1, fallAmt));
-          playerLimbs.rArm.rotation.z = -0.28 * (1 - Math.min(1, fallAmt));
-        }
-        if (st.jesusPersonMesh && st.jesusPersonMesh.userData && st.jesusPersonMesh.userData.lArm) {
-          st.jesusPersonMesh.userData.lArm.rotation.x = -1.1;
-        }
-      } else if (playerGroup) {
-        playerGroup.rotation.x = 0.14;
-        playerGroup.scale.set(1, 1, 1);
-      }
-    } else {
-      if (playerGroup) {
-        playerGroup.rotation.x = 0.14;
-        playerGroup.scale.set(1, 1, 1);
-      }
-      if (playerLimbs && playerLimbs.lArm && playerLimbs.rArm) {
-        playerLimbs.lArm.rotation.x = 2.40;
-        playerLimbs.rArm.rotation.x = 2.40;
-        playerLimbs.lArm.rotation.z =  0.22;
-        playerLimbs.rArm.rotation.z = -0.22;
+      if (st.stumbleState !== 'none' && st.jesusPersonMesh && st.jesusPersonMesh.userData && st.jesusPersonMesh.userData.lArm) {
+        st.jesusPersonMesh.userData.lArm.rotation.x = -1.1;
       }
     }
+
+    applyStage3CrossCarryPose(st, dt, fallAmt, st.stumbleState !== 'none');
 
     const prevZCarry = (typeof st.prevCarryPlayerZ === 'number') ? st.prevCarryPlayerZ : playerPos.z;
     if (typeof st.furthestCarryZ !== 'number') st.furthestCarryZ = playerPos.z;
@@ -6597,16 +7044,9 @@ function updateMiracleMainStage3Frame(dt, now) {
       st.raiseUprightSfxPlayed = false;
       st.stumbleState = 'none';
       st.stumbleTimer = 0;
-      if (playerGroup) {
-        playerGroup.rotation.x = 0;
-        playerGroup.scale.set(1, 1, 1);
-      }
-      if (playerLimbs && playerLimbs.lArm && playerLimbs.rArm) {
-        playerLimbs.lArm.rotation.x = 0;
-        playerLimbs.rArm.rotation.x = 0;
-        playerLimbs.lArm.rotation.z = 0;
-        playerLimbs.rArm.rotation.z = 0;
-      }
+      window.__ep4SkipArmAnimThisFrame = false;
+      window.__ep4SkipBodyScaleThisFrame = false;
+      resetStage3PlayerRig();
       if (carriedBlockGroup) {
         while (carriedBlockGroup.children.length > 0) carriedBlockGroup.remove(carriedBlockGroup.children[0]);
       }
@@ -6701,6 +7141,10 @@ function updateMiracleMainStage3Frame(dt, now) {
       openStageClearModal(3);
       return;
     }
+  }
+
+  if (st.phase === 'find_jesus' || st.phase === 'approach_jesus' || st.phase === 'raise_cross') {
+    applyStage3GroundClearance(st, dt, { allowDrop: isGrounded, includeBodyAndCross: false, dropDamp: 18 });
   }
 
   if (nextGuidePos && guideArrowGroup && guideArrowGroup.visible) {
@@ -8411,6 +8855,7 @@ REGISTER_EPISODE('miracle', {
       if (miracleAscensionState._endPollTimer) { clearInterval(miracleAscensionState._endPollTimer); miracleAscensionState._endPollTimer = null; }
     }
     _isEnteringMiracleStage = false;
+    resetStage3PlayerRig();
     if (typeof playerGroup !== 'undefined' && playerGroup) {
       playerGroup.rotation.x = 0;
       playerGroup.rotation.z = 0;

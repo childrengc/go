@@ -2618,7 +2618,7 @@
                   onclick="if(typeof openGameChangelogModal==='function') openGameChangelogModal();"
                   title="업데이트 기록 보기"
                   class="absolute left-0 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-amber-900/10 hover:bg-amber-900/20 text-amber-900/80 hover:text-amber-950 font-jua text-[10px] sm:text-[11px] leading-none transition-colors cursor-pointer">
-            v3.14.1
+            v3.16.0
           </button>
           <p class="opening-footer font-jua text-amber-900/75 tracking-wide">
             광릉내 재림교회 어린이부
@@ -3027,7 +3027,7 @@
   </div>
 
   <!-- =================================================================== -->
-  <!-- [공통] 게임 버전 정보 & 전체 업데이트 기록 모달 (v3.14.1) -->
+  <!-- [공통] 게임 버전 정보 & 전체 업데이트 기록 모달 (v3.16.0) -->
   <!-- =================================================================== -->
   <div id="changelog-modal"
        onclick="if(event.target===this && typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
@@ -3037,7 +3037,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.14.1</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.16.0</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -3047,14 +3047,59 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.14.1) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.16.0) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.14.1)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.16.0)</h3>
 
           <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-jua text-amber-950 text-sm">[v3.14.1]</span>
+              <span class="font-jua text-amber-950 text-sm">[v3.16.0]</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 1세기 유대 상점 거리 전면 개편 · 반원형 석조 아치 · 비정형 고대 석축 · 2층 테라스 보행 · 1세기 실명 NPC</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>1세기 유대 석조 상점 거리 조성</b>: 4종 상점(양젖·생선·곡물·옷)을 비정형 고대 석축 벽면(`bumpMap` + 3D 요철), 경사 황마 천막, 실내 상인·진열대, 벽부착 상징 명판, 지붕 캡슐안내문으로 리디자인하고 추후 개장 상점 4채와 2층 석조 가옥 8채를 함께 배치했습니다(자원 협동 건축 유지).</li>
+              <li><b>반원형 아치 · 연접 2층 · 외부 계단 · 돌바닥 그림자</b>: 북/남 입구에 <code>ExtrudeGeometry</code> 반원형 석조 아치문 2기를 세우고, 연접한 2층 상점 블록·벽 부착 가로 차양 천막·외부 9단 돌계단 4기·2층 앞쪽 테라스 자유 통행 및 비정형 돌바닥 위 건물/천막 그림자 투영을 구현했습니다.</li>
+              <li><b>게시판 앞 스폰 · NPC 8명 순차 구매 &amp; 근접 이름표</b>: 북쪽 아치 앞 중앙 게시판 정면(<code>0, -35.2</code>) 스폰 및 입장 가이드를 적용하고, 마르다·나사로 등 1세기 실명 NPC 8명이 1명씩 순차 구매하도록 개선했으며 근접(<code>4.5m</code>) 시 <code>🙂 이름</code>만 깔끔히 표시합니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.15.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">모바일 버튼 · 온라인 접속 안정화 · 갈릴리 낚시 미니게임 · 양 목장/빛기둥 개선</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>모바일 조작 정비</b>: 중풍병자 망치질과 온라인 채집 버튼을 점프 버튼 위로 배치하고 단축키 문구 제거 및 채집·목장 근접 거리를 축소했습니다.</li>
+              <li><b>온라인 접속 안정화 &amp; 연출</b>: 푸시/폴링/마을 3채널 분리, 타임아웃·서버 시각·<code>seq</code> 동기화로 인원 누락/깜빡임을 해결하고, <code>여기로!</code> 하늘 빛기둥과 양털 부피 조절·쓰다듬기 모션, 선착장 낚시 미니게임을 적용했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.15.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 스테이지 3 예수님 가시 면류관 · 오픈월드 중풍병자 미션 전면 리뉴얼</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>가시 면류관 &amp; 중풍병자·들것</b>: 스테이지 3 예수님 가시 면류관을 추가하고, 갈대 매트 들것에 누운 중풍병자 전용 캐릭터를 새로 제작했습니다.</li>
+              <li><b>수동 옥상 망치질 · 4단계 치유 컷신 · 천장 영구 개방</b>: 옥상 2곳에서 친구들과 직접 망치질해 지붕을 뚫고, 들것 하강→예수님 시선 및 죄 사함 선포(<code>"당신은 용서 받았습니다. 이제 죄가 없습니다."</code>)→일어나 걸어나가는 컷신(청중 시선 가림 자동 보정)과 미션 후 뚫린 지붕 영구 유지를 구현했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.14.2]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 스테이지 3 십자가 운반·무릎 꿇기·지형 접지 보정 · 온라인 운동화 일체화</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>십자가 운반 &amp; 전방 무릎 꿇기</b>: 골고다 오르막에서 허리를 앞으로 숙여 운반하고, 쓰러짐 시 앞으로 무릎을 꿇어 의복 관통 없이 버틴 뒤 다시 일어나는 자세를 적용했습니다.</li>
+              <li><b>11점 경사 접지 솔버 &amp; 일체형 운동화</b>: 경사면 위 발·무릎·십자가 지면 관통을 막고, 온라인 대원 운동화의 밑창·갑피·토캡을 틈 없이 통합했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.14.1]</span>
             </div>
             <p class="font-bold text-slate-800">EP4 스테이지 3(십자가의 길) 오픈월드 마커 평지 정비 · 운반 중 점프 잠금 · 예수님 이름표 상향</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
@@ -3310,10 +3355,10 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.14.1 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.16.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.14.1';
-    window.GAME_BUILD_DATE = '2026-11-28';
+    window.GAME_VERSION = '3.16.0';
+    window.GAME_BUILD_DATE = '2026-11-29';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
       if (m) m.classList.remove('hidden');
@@ -3336,23 +3381,23 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.14.1"></script>
-  <script src="core.js?v=3.14.1"></script>
-  <script src="ep1_noah.js?v=3.14.1"></script>
-  <script src="ep2_exodus.js?v=3.14.1"></script>
-  <script src="ep3_david_base.js?v=3.14.1"></script>
-  <script src="ep3_david_st1_2.js?v=3.14.1"></script>
-  <script src="ep3_david_st3_end.js?v=3.14.1"></script>
-  <script src="ep4_miracle_base.js?v=3.14.1"></script>
-  <script src="ep4_miracle_assets.js?v=3.14.1"></script>
-  <script src="ep4_miracle_world.js?v=3.14.1"></script>
-  <script src="ep4_miracle_stages.js?v=3.14.1"></script>
-  <script src="ep4_multiplayer.js?v=3.14.1"></script>
-  <script src="ep4_mp_village.js?v=3.14.1"></script>
+  <script src="game_catalog.js?v=3.16.0"></script>
+  <script src="core.js?v=3.16.0"></script>
+  <script src="ep1_noah.js?v=3.16.0"></script>
+  <script src="ep2_exodus.js?v=3.16.0"></script>
+  <script src="ep3_david_base.js?v=3.16.0"></script>
+  <script src="ep3_david_st1_2.js?v=3.16.0"></script>
+  <script src="ep3_david_st3_end.js?v=3.16.0"></script>
+  <script src="ep4_miracle_base.js?v=3.16.0"></script>
+  <script src="ep4_miracle_assets.js?v=3.16.0"></script>
+  <script src="ep4_miracle_world.js?v=3.16.0"></script>
+  <script src="ep4_miracle_stages.js?v=3.16.0"></script>
+  <script src="ep4_multiplayer.js?v=3.16.0"></script>
+  <script src="ep4_mp_village.js?v=3.16.0"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.14.1';
+      const EXPECTED = window.GAME_VERSION || '3.16.0';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
         'catalog', 'core', 'ep1_noah', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',

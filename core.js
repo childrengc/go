@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.14.1';
+window.__GAME_BUILD_VERSIONS__.core = '3.16.0';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -5618,6 +5618,7 @@ function applyCoreCameraByMode() {
   if (typeof davidThroneEnding !== 'undefined' && davidThroneEnding.seated && !davidThroneEnding.modalShown) return;
   if (typeof miracleAscensionState !== 'undefined' && miracleAscensionState.active) return;
   if (typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneCameraActive) return;
+  if (window.MiracleMpVillage && window.MiracleMpVillage.mpFishing && window.MiracleMpVillage.mpFishing.active) return;
 
   const sinY = Math.sin(cameraYaw);
   const cosY = Math.cos(cameraYaw);

@@ -18,7 +18,32 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.14.1)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.16.0)
+
+### [v3.16.0] - 2026-11-29 (`Minor` · 개발 폴더 전용)
+- **에피소드 4 온라인 1세기 유대 상점 거리 조성 · 반원형 석조 아치 · 비정형 고대 석축 · 2층 테라스 자유 보행 · 실명 NPC (`ep4_mp_village.js`, `ep4_multiplayer.js`, `ep4_miracle_world.js`)**:
+  - **4종 상점 리디자인 & 자원 협동 건축 유지**: `양젖 가게`, `생선 가게`, `곡물 가게`, `옷가게`를 비정형 석축 건물 + 앞쪽 경사 황마 천막 + 안쪽 3단 선반/카운터/상인 NPC/상품으로 개편하고, 돌출 간판 대신 벽부착 상징 명판(`_createWallEmblemPlaque`)과 지붕 위 캡슐안내문(`createWorldLabel`)으로 정리했습니다 (`woodReq: 8, stoneReq: 6` 및 Stage 0~3 단계 유지).
+  - **좁은 1세기 상점 거리 · 추후 상점 4채 & 가옥 8채 · 2층 연접 블록**: 상점 열을 `x = ±8.3`으로 좁히고 `FUTURE_SHOP_SLOTS` 4채(`올리브유`, `빵·과일`, `토기`, `향신료`)와 `DECORATIVE_STREET_BUILDINGS` 8채를 2층 연접 블록(서북·동북·서남·동남 각 3동 연결)으로 세웠으며, 상공 천막 4기 양끝을 양쪽 건물 벽면에 직결했습니다.
+  - **반원형 석조 아치문 & 비정형 고대 석축**: 북측(`z = -27.2`)·남측(`z = +17.6`) 입구에 `THREE.Shape` + `ExtrudeGeometry` 일체형 반원형 아치(`6.2m` 폭 · `13개` 홍예석 · 중앙 쐐기돌)를 구축하고, `_getJudeanBrickMaterial`을 7단 파형 코스·2단 끼움돌·12점 다각형 자연 석재 + `bumpMap`(`bumpScale: 0.22`) · 3D 돌출 요철(`_addSculptedStoneRelief`)로 개편했습니다.
+  - **2층 외부 돌계단 4기 · 2층 앞쪽 전면 통행 · 돌바닥 그림자**: 횡단 골목 외벽 4곳에 9단 돌계단을 추가하고, 전열 2층 건물에서 무한 높이 `colliders`를 제거해 1층은 차단하되 2층에서는 앞쪽 테라스(`1.88m` 폭) 전 구간을 자유롭게 걸어 다닐 수 있도록 수정했습니다. 비정형 돌바닥 메쉬에 `receiveShadow = true`와 `_isGroundSurface = true`를 부여해 건물·천막·계단 그림자가 바닥 위에 선명히 투영됩니다.
+  - **북쪽 아치 중앙 게시판 이동 · 입장 스폰 & 가이드 · NPC 8명 근접 이름표**: `BULLETIN_POS`를 북쪽 아치 앞 `(0, -31.8)`로 이동하고 입장 시 `(0, -35.2)`에서 게시판·아치문을 마주 보며 시작하도록 스폰과 안내 토스트를 개편했습니다. `VILLAGER_CUSTOMERS` 8명(마르다, 나사로 등)이 `12~15초` 간격으로 1명씩 순차 구매해 `[마을주민 '마르다'가 ...]`로 기록되며, 머리 위 캡슐 이름표는 `마을주민`을 뺀 `🙂 이름` 형태로 `4.5m` 이내 동일 층 근접 시에만 표시됩니다.
+
+### [v3.15.1] - 2026-11-29 (`Patch` · 개발 폴더 전용)
+- **조작 버튼 · 온라인 접속 안정화 · 낚시/양 목장 개편 · 하늘 빛기둥 (`ep4_multiplayer.js`, `ep4_mp_village.js`, `ep4_miracle_world.js`, `ep4_miracle_assets.js`, `ep4_miracle_base.js`, `ep4_miracle_stages.js`, `core.js`)**:
+  - **모바일 엄지 조작 & 단축키 문구 제거**: 중풍병자 망치질(`#miracle-paralytic-hammer-wrap`)과 온라인 채집(`#mp-harvest-btn-wrap`) 버튼을 `#action-zone` 내 점프 버튼 바로 위로 이동하고, 모든 UI 버튼·힌트에서 스페이스바/키보드 단축키 안내 문구를 삭제했습니다.
+  - **온라인 접속 불안정 원인 분석 & 3채널 안정화 패치**: 플레이어 푸시(`0.50s` + 3s 백그라운드 하트비트)·플레이어 폴링(`0.55s`)·마을 폴링(`3.0s`) 분리, `_fetchWithTimeout`(`AbortController`), Firebase 서버 타임스탬프 오프셋(`_serverTimeOffsetMs`) + 단조 증가 `seq` 기반 생존 판정, `28s` 만료 가드 및 `pagehide` `DELETE` 적용으로 인원 수 요동과 깜빡임을 해소했습니다.
+  - **감정표현 하늘 빛기둥 · 양털/양젖 개선 · 선착장 낚시 이식**: `'📍 여기로!'` 사용 시 `42m` 하늘 빛기둥(`spawnHereLightPillar`)이 솟아오르고, 양털 깎기 시 몸통 중앙 `woolGroup` 피벗만 확대/축소되어 목과 몸통이 분리되지 않으며, 양 돌보기 시 `'pet_sheep'` 쓰다듬기 모션을 재생합니다. 채집 근접 판정 반경을 축소하고 갈릴리 선착장에 오픈월드 낚시 미니게임(`mpFishing`)을 이식했습니다.
+
+### [v3.15.0] - 2026-11-28 (`Minor` · 개발 폴더 전용)
+- **EP4 스테이지 3 예수님 가시 면류관 · 오픈월드 중풍병자 미션 전면 리뉴얼 (`ep4_miracle_assets.js`, `ep4_miracle_stages.js`, `ep4_miracle_base.js`, `ep4_miracle_world.js`)**:
+  - **예수님 가시 면류관**: 스테이지 3 전용 예수님 두상에 2겹 줄기 링과 15개 가시로 구성된 가시 면류관(`createJesusCrownOfThornsGroup`)을 추가했습니다.
+  - **중풍병자 캐릭터 & 갈대 매트 들것**: 5면 턴어라운드 레퍼런스를 반영해 전용 `paralytic` 캐릭터와 바스켓위브 매트·목재 들것(`createParalyticStretcherMesh`)을 신규 구현했습니다.
+  - **수동 옥상 2지점 망치질 & 4단계 치유 컷신**: 옥상에서 플레이어와 친구 4명이 목수 망치로 직접 2곳을 뜯어낸 뒤 들것 하강 → 예수님 시선 → 죄 사함 선포(`"당신은 용서 받았습니다. 이제 죄가 없습니다."`) → 기뻐하며 일어나 걸어 나가는 컷신으로 진행되며, 청중 시선 가림 자동 보정(`keepParalyticIndoorSightlineClear`)과 미션 완료·재접속 후 천장 개방 영구 유지를 구현했습니다.
+
+### [v3.14.2] - 2026-11-28 (`Patch` · 개발 폴더 전용)
+- **EP4 스테이지 3 십자가 운반·무릎 꿇기·지형 접지 솔버 · 온라인 운동화 일체화 (`ep4_miracle_stages.js`, `ep4_miracle_assets.js`)**:
+  - **전방 허리 숙임 & 무릎 꿇기**: `applyStage3CrossCarryPose` 및 `getHeroTunicBodiceGeo` 연장 링으로 십자가 운반 자세를 교정하고, 넘어짐 시 뒤로 젖혀지지 않고 앞으로 무릎을 꿇어 의복 관통 없이 버틴 뒤 일어나는 연출을 구현했습니다.
+  - **경사 지면 11점 접지 솔버 & 일체형 운동화**: `createStage3TerrainSurfaceSampler` + `applyStage3GroundClearance`로 경사면 발·무릎·십자가 지면 관통을 차단하고, `CLUB_SNEAKER_PROFILE` 기반 아웃솔·컵솔·갑피·러버 토캡 일체형 운동화(`world minY = 0.000`)를 적용했습니다.
 
 ### [v3.14.1] - 2026-11-28 (`Patch`)
 - **EP4 스테이지 3(십자가의 길) 오픈월드 마커 · 점프 · 말풍선 시인성 개선 (`ep4_miracle_world.js`, `ep4_miracle_stages.js`, `ep4_miracle_base.js`, `core.js`)**:

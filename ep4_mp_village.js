@@ -5,7 +5,7 @@
 // - 2단계: 갈릴리 낚시 · 우물 연동 5단계 농사 · 양떼 목장 · 상점 납품/NPC 손님 판매(달란트) · 5단계 성전 건축 · 마을 꾸미기 4종
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
+window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
 
 (function () {
   const MAX_NEWS_ITEMS = 20;
@@ -40,11 +40,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       kind: 'shop',
       name: '양젖 가게',
       icon: '🥛',
+      signSymbol: 'milk',
       desc: '신선한 양젖과 치즈를 나누는 마을 첫 번째 가게',
-      pos: { x: -15.5, z: -22.0 },
-      teleportPos: { x: -9.5, z: -22.0 },
+      pos: { x: -8.3, z: -17.6 },
+      teleportPos: { x: -3.4, z: -17.6 },
       yaw: Math.PI * 0.5,
-      deliverRadius: 6.4,
+      deliverRadius: 6.2,
       woodReq: 8,
       stoneReq: 6,
       stages: 3,
@@ -63,11 +64,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       kind: 'shop',
       name: '생선 가게',
       icon: '🐟',
+      signSymbol: 'fish',
       desc: '갈릴리 바다의 싱싱한 물고기를 나누는 가게',
-      pos: { x: 15.5, z: -20.5 },
-      teleportPos: { x: 9.5, z: -20.5 },
+      pos: { x: 8.3, z: -17.6 },
+      teleportPos: { x: 3.4, z: -17.6 },
       yaw: -Math.PI * 0.5,
-      deliverRadius: 6.4,
+      deliverRadius: 6.2,
       woodReq: 8,
       stoneReq: 6,
       stages: 3,
@@ -86,11 +88,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       kind: 'shop',
       name: '곡물 가게',
       icon: '🌾',
+      signSymbol: 'grain',
       desc: '정성껏 키운 황금 밀과 따뜻한 빵을 나누는 가게',
-      pos: { x: -15.5, z: 10.5 },
-      teleportPos: { x: -9.5, z: 10.5 },
+      pos: { x: -8.3, z: 8.0 },
+      teleportPos: { x: -3.4, z: 8.0 },
       yaw: Math.PI * 0.5,
-      deliverRadius: 6.4,
+      deliverRadius: 6.2,
       woodReq: 8,
       stoneReq: 6,
       stages: 3,
@@ -109,11 +112,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       kind: 'shop',
       name: '옷가게',
       icon: '👕',
+      signSymbol: 'cloth',
       desc: '포근한 양털로 고운 옷을 지어 입히는 가게',
-      pos: { x: 15.5, z: 10.5 },
-      teleportPos: { x: 9.5, z: 10.5 },
+      pos: { x: 8.3, z: 8.0 },
+      teleportPos: { x: 3.4, z: 8.0 },
       yaw: -Math.PI * 0.5,
-      deliverRadius: 6.4,
+      deliverRadius: 6.2,
       woodReq: 8,
       stoneReq: 6,
       stages: 3,
@@ -128,9 +132,67 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
     }
   };
 
+  // 추후 확장 상점 4종(3칸 연접 2층 복합 블록 내 빈틈없이 결합, 추후 자원 건축으로 전환 가능)
+  const FUTURE_SHOP_SLOTS = [
+    {
+      id: 'future_oil', kind: 'shop', active: false, name: '올리브유 가게', icon: '🫒', signSymbol: 'oil',
+      pos: { x: -8.3, z: -11.2 }, teleportPos: { x: -3.4, z: -11.2 }, yaw: Math.PI * 0.5,
+      deliverRadius: 6.2, woodReq: 8, stoneReq: 6, stages: 3, awningTone: 0
+    },
+    {
+      id: 'future_bakery', kind: 'shop', active: false, name: '빵·과일 가게', icon: '🥖', signSymbol: 'bakery',
+      pos: { x: 8.3, z: 1.6 }, teleportPos: { x: 3.4, z: 1.6 }, yaw: -Math.PI * 0.5,
+      deliverRadius: 6.2, woodReq: 8, stoneReq: 6, stages: 3, awningTone: 1
+    },
+    {
+      id: 'future_pottery', kind: 'shop', active: false, name: '토기 공방', icon: '🏺', signSymbol: 'pottery',
+      pos: { x: -8.3, z: 14.4 }, teleportPos: { x: -3.4, z: 14.4 }, yaw: Math.PI * 0.5,
+      deliverRadius: 6.2, woodReq: 8, stoneReq: 6, stages: 3, awningTone: 2
+    },
+    {
+      id: 'future_spice', kind: 'shop', active: false, name: '향신료 가게', icon: '🌿', signSymbol: 'spice',
+      pos: { x: 8.3, z: 14.4 }, teleportPos: { x: 3.4, z: 14.4 }, yaw: -Math.PI * 0.5,
+      deliverRadius: 6.2, woodReq: 8, stoneReq: 6, stages: 3, awningTone: 3
+    }
+  ];
+
+  // 기능 없는 1세기 2층 연접 석조 가옥(전열 4채 블록 완성 + 후열 배경 스카이라인 4채)
+  const DECORATIVE_STREET_BUILDINGS = [
+    { x: -8.3, z: -24.0, yaw:  Math.PI * 0.5, w: 6.4, h: 4.1, d: 5.0, twoStory: true, variant: 0, ladder: true },
+    { x:  8.3, z: -24.0, yaw: -Math.PI * 0.5, w: 6.4, h: 4.1, d: 5.0, twoStory: true, variant: 1, ladder: false },
+    { x:  8.3, z: -11.2, yaw: -Math.PI * 0.5, w: 6.4, h: 4.1, d: 5.0, twoStory: true, variant: 2, ladder: true },
+    { x: -8.3, z:   1.6, yaw:  Math.PI * 0.5, w: 6.4, h: 4.1, d: 5.0, twoStory: true, variant: 0, ladder: false },
+    { x: -19.5, z: -20.5, yaw:  Math.PI * 0.5, w: 6.2, h: 4.8, d: 4.8, twoStory: true, variant: 1, ladder: false, backRow: true },
+    { x:  19.5, z: -20.5, yaw: -Math.PI * 0.5, w: 6.2, h: 4.7, d: 4.8, twoStory: true, variant: 2, ladder: false, backRow: true },
+    { x: -19.5, z:  11.5, yaw:  Math.PI * 0.5, w: 6.2, h: 4.6, d: 4.8, twoStory: true, variant: 0, ladder: true,  backRow: true },
+    { x:  19.5, z:  10.5, yaw: -Math.PI * 0.5, w: 6.2, h: 4.6, d: 4.8, twoStory: true, variant: 1, ladder: false, backRow: true }
+  ];
+
+  // 1세기 유대 마을 실명 주민 손님 NPC 명단 (좁은 골목 보행 기준 좌표)
+  const VILLAGER_CUSTOMERS = [
+    { name: '마르다',   preset: 'woman',    idx: 5,  hx: -2.0, hz: -19.0 },
+    { name: '나사로',   preset: 'villager', idx: 11, hx:  2.0, hz: -15.5 },
+    { name: '요안나',   preset: 'female_1', idx: 3,  hx: -1.9, hz:  -5.5 },
+    { name: '바디매오', preset: 'villager', idx: 14, hx:  2.1, hz:   2.5 },
+    { name: '수산나',   preset: 'woman',    idx: 9,  hx: -2.0, hz:   7.5 },
+    { name: '글로바',   preset: 'villager', idx: 16, hx:  2.0, hz:  12.0 },
+    { name: '살로메',   preset: 'female_1', idx: 6,  hx: -2.1, hz: -24.0 },
+    { name: '시몬',     preset: 'child',    idx: 2,  hx:  1.9, hz: -23.0 }
+  ];
+
+  function _withSubjectParticle(name) {
+    const s = String(name || '').trim();
+    if (!s) return '가';
+    const ch = s.charCodeAt(s.length - 1);
+    if (ch >= 0xAC00 && ch <= 0xD7A3) {
+      return ((ch - 0xAC00) % 28 !== 0) ? '이' : '가';
+    }
+    return '가';
+  }
+
   const PROJECT_ORDER = ['rock_house', 'shop_milk', 'shop_fish', 'shop_grain', 'shop_cloth'];
   const SHOPS_ORDER = ['shop_milk', 'shop_fish', 'shop_grain', 'shop_cloth'];
-  const BULLETIN_POS = { x: 0.0, z: -6.0, teleportPos: { x: 0.0, z: -10.5 } };
+  const BULLETIN_POS = { x: 0.0, z: -31.8, teleportPos: { x: 0.0, z: -35.2 } };
 
   const GOODS_META = {
     milk:  { id: 'milk',  shopId: 'shop_milk',  name: '양젖',   icon: '🥛', price: 15, maxCarry: 8 },
@@ -213,8 +275,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       name: '따뜻한 마을 화로 거리',
       icon: '🔥',
       cost: 30,
-      desc: '밤에도 마을 길을 환하고 따뜻하게 비추는 청동 화로 6기',
-      teleportPos: { x: 0.0, z: -16.0 },
+      desc: '밤에도 마을 골목을 환하고 따뜻하게 비추는 청동 화로 6기',
+      teleportPos: { x: 0.0, z: -22.0 },
       verseRef: '마태복음 5장 14~16절',
       verseText: '"너희는 세상의 빛이라 산 위에 있는 동네가 숨겨지지 못할 것이요 이같이 너희 빛이 사람 앞에 비치게 하여 그들로 너희 착한 행실을 보고 하늘에 계신 너희 아버지께 영광을 돌리게 하라"',
       note: '따뜻한 빛으로 마을 골목을 밝히는 청동 화로 거리를 꾸몄어요!'
@@ -225,8 +287,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       name: '갈릴리 꽃길 정원',
       icon: '🌸',
       cost: 40,
-      desc: '중앙 광장과 상점 골목을 화사하게 수놓는 알록달록 꽃길',
-      teleportPos: { x: 0.0, z: -2.0 },
+      desc: '북·남 아치문 진입 광장을 화사하게 수놓는 알록달록 꽃길',
+      teleportPos: { x: 0.0, z: -31.0 },
       verseRef: '마태복음 6장 28~29절',
       verseText: '"들의 백합화가 어떻게 자라는가 생각하여 보라 수고도 아니하고 길쌈도 아니하느니라 그러나 내가 너희에게 말하노니 솔로몬의 모든 영광으로도 입은 것이 이 꽃 하나만 같지 못하였느니라"',
       note: '하나님이 가꾸시는 들꽃처럼 아름다운 갈릴리 꽃길 정원을 만들었어요!'
@@ -237,8 +299,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       name: '은혜의 광장 쉼터 분수',
       icon: '⛲',
       cost: 50,
-      desc: '시원한 물줄기가 솟아오르는 중앙 광장 석조 분수와 나무 벤치',
-      teleportPos: { x: 0.0, z: -1.5 },
+      desc: '시원한 물줄기가 솟아오르는 남쪽 아치 밖 광장 석조 분수와 나무 벤치',
+      teleportPos: { x: 0.0, z: 20.5 },
       verseRef: '요한복음 4장 14절',
       verseText: '"내가 주는 물을 마시는 자는 영원히 목마르지 아니하리니 내가 주는 물은 그 속에서 영생하도록 솟아나는 샘물이 되리라"',
       note: '친구들이 모여 쉬며 교제할 수 있는 시원한 광장 분수를 세웠어요!'
@@ -249,8 +311,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       name: '기쁨의 마을 축제 파티장',
       icon: '🎉',
       cost: 70,
-      desc: '만국기 가랜드 · 잔칫상 · 등불이 어우러진 모두의 축제 광장',
-      teleportPos: { x: 10.5, z: -4.0 },
+      desc: '만국기 가랜드 · 잔칫상 · 등불이 어우러진 남쪽 아치문 너머 축제 광장',
+      teleportPos: { x: 0.0, z: 29.0 },
       verseRef: '시편 133편 1절',
       verseText: '"보라 형제가 연합하여 동거함이 어찌 그리 선하고 아름다운고"',
       note: '모두가 한마음으로 기뻐하며 잔치를 여는 축제의 파티장을 완성했어요!'
@@ -390,7 +452,578 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
     }
   }
 
+  // -------------------------------------------------------------------------
+  // 1세기 유대 석회암 벽돌 텍스처 · 거친 황마 천막 · 상징 그림 간판 팩토리 (캐시 공유)
+  // -------------------------------------------------------------------------
+  const _judeanBrickMatCache = {};
+  function _getJudeanBrickMaterial(variant = 0) {
+    const key = Math.abs(variant) % 3;
+    if (_judeanBrickMatCache[key]) return _judeanBrickMatCache[key];
+    const palettes = [
+      {
+        mortar: '#9b8a6f',
+        stones: ['#e7d8bc', '#dcc7a1', '#d0b68c', '#eee2cb', '#c4a87e', '#dfd0b2', '#cbb490'],
+        courses: [88, 62, 78, 54, 92, 66, 72]
+      },
+      {
+        mortar: '#928066',
+        stones: ['#e2cfa9', '#d6bc90', '#c8aa7c', '#eae0c8', '#be9f72', '#d9c39b', '#ccb087'],
+        courses: [74, 90, 58, 82, 64, 86, 58]
+      },
+      {
+        mortar: '#a39276',
+        stones: ['#ece1ca', '#e1cfb0', '#d4be96', '#c8ae82', '#e7dac0', '#cbb48c', '#d8c39b'],
+        courses: [82, 60, 94, 68, 56, 84, 68]
+      }
+    ];
+    const pal = palettes[key];
+    let mat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S;
+      cv.height = S;
+      const ctx = cv.getContext('2d');
+      const bcv = document.createElement('canvas');
+      bcv.width = S;
+      bcv.height = S;
+      const bctx = bcv.getContext('2d');
+
+      const hash = (n) => {
+        const s = Math.sin(n * 127.1 + key * 37.3) * 43758.5453;
+        return s - Math.floor(s);
+      };
+
+      // 따뜻한 모래 회반죽 베이스 + 저대비 입자 (현대 격자 느낌 제거)
+      ctx.fillStyle = pal.mortar;
+      ctx.fillRect(0, 0, S, S);
+      bctx.fillStyle = 'rgb(42, 42, 42)';
+      bctx.fillRect(0, 0, S, S);
+      for (let g = 0; g < 650; g++) {
+        const gx = hash(g * 13 + 1) * S;
+        const gy = hash(g * 17 + 2) * S;
+        const gr = 1 + hash(g * 19 + 3) * 2.5;
+        ctx.fillStyle = (g % 2 === 0) ? 'rgba(255,245,225,0.08)' : 'rgba(62,48,30,0.09)';
+        ctx.fillRect(gx, gy, gr, gr);
+      }
+
+      // 7단 불균일 파형 코스 누적 Y (0/512 경계에서 주기적으로 정확히 이어짐)
+      const courses = pal.courses;
+      const courseY = [0];
+      for (let r = 0; r < courses.length; r++) courseY.push(courseY[r] + courses[r]);
+      const waveY = (x, r) => {
+        if (r === 0 || r === courses.length) {
+          return Math.sin((x / S) * Math.PI * 2 * 2 + key * 1.1) * 4.5;
+        }
+        return Math.sin((x / S) * Math.PI * 2 * 2 + r * 1.7 + key) * 6.0
+             + Math.cos((x / S) * Math.PI * 2 * 3 + r * 2.3) * 3.0;
+      };
+
+      const traceRoundedPoly = (c, pts, offX, offY) => {
+        const n = pts.length;
+        c.beginPath();
+        const mid0X = (pts[n - 1][0] + pts[0][0]) * 0.5 + offX;
+        const mid0Y = (pts[n - 1][1] + pts[0][1]) * 0.5 + offY;
+        c.moveTo(mid0X, mid0Y);
+        for (let i = 0; i < n; i++) {
+          const cur = pts[i];
+          const nxt = pts[(i + 1) % n];
+          const mx = (cur[0] + nxt[0]) * 0.5 + offX;
+          const my = (cur[1] + nxt[1]) * 0.5 + offY;
+          c.quadraticCurveTo(cur[0] + offX, cur[1] + offY, mx, my);
+        }
+        c.closePath();
+      };
+
+      const drawFieldstone = (x0, x1, yTopBase, yBotBase, slantTop, slantBot, seedBase) => {
+        const wCell = x1 - x0;
+        const hCell = yBotBase - yTopBase;
+        if (wCell < 18 || hCell < 18) return;
+
+        const padX = 3.2 + hash(seedBase + 1) * 2.2;
+        const padY = 3.2 + hash(seedBase + 2) * 2.2;
+        const lx = x0 + padX;
+        const rx = x1 - padX;
+        const xm = (lx + rx) * 0.5 + (hash(seedBase + 3) - 0.5) * wCell * 0.14;
+        const q1x = lx + (rx - lx) * (0.28 + (hash(seedBase + 4) - 0.5) * 0.08);
+        const q2x = lx + (rx - lx) * (0.72 + (hash(seedBase + 5) - 0.5) * 0.08);
+
+        const tlY = yTopBase + waveY(lx, seedBase % courses.length) + padY;
+        const trY = yTopBase + waveY(rx, seedBase % courses.length) + padY;
+        const tmY = (tlY + trY) * 0.5 + (hash(seedBase + 6) - 0.5) * 4.5;
+        const blY = yBotBase + waveY(lx, (seedBase + 1) % courses.length) - padY;
+        const brY = yBotBase + waveY(rx, (seedBase + 1) % courses.length) - padY;
+        const bmY = (blY + brY) * 0.5 + (hash(seedBase + 7) - 0.5) * 4.5;
+
+        const tlX = lx + slantTop;
+        const trX = rx + slantBot;
+        const blX = lx - slantTop * 0.85;
+        const brX = rx - slantBot * 0.85;
+        const lMidY = (tlY + blY) * 0.5 + (hash(seedBase + 8) - 0.5) * 4.0;
+        const rMidY = (trY + brY) * 0.5 + (hash(seedBase + 9) - 0.5) * 4.0;
+        const lMidX = (tlX + blX) * 0.5 + (hash(seedBase + 10) - 0.5) * 5.0;
+        const rMidX = (trX + brX) * 0.5 + (hash(seedBase + 11) - 0.5) * 5.0;
+
+        // 12점 자연 수제 석재 윤곽
+        const pts = [
+          [tlX, tlY],
+          [q1x, (tlY + tmY) * 0.5 + (hash(seedBase + 12) - 0.5) * 3.5],
+          [xm, tmY],
+          [q2x, (tmY + trY) * 0.5 + (hash(seedBase + 13) - 0.5) * 3.5],
+          [trX, trY],
+          [rMidX, rMidY],
+          [brX, brY],
+          [q2x, (bmY + brY) * 0.5 + (hash(seedBase + 14) - 0.5) * 3.5],
+          [xm, bmY],
+          [q1x, (blY + bmY) * 0.5 + (hash(seedBase + 15) - 0.5) * 3.5],
+          [blX, blY],
+          [lMidX, lMidY]
+        ];
+
+        const cx = (tlX + trX + brX + blX) * 0.25;
+        const cy = (tlY + trY + brY + blY) * 0.25;
+        const shrinkPts = (scale) => pts.map(([px, py]) => [cx + (px - cx) * scale, cy + (py - cy) * scale]);
+        const ptsMid = shrinkPts(0.84);
+        const ptsCore = shrinkPts(0.56);
+
+        const stoneHex = pal.stones[Math.floor(hash(seedBase + 21) * pal.stones.length) % pal.stones.length];
+        const bumpVal = 195 + Math.floor(hash(seedBase + 22) * 50);
+
+        // 타일 경계 래핑을 위해 필요한 오프셋에만 반복 페인트
+        const offXs = [0];
+        if (x0 < 20) offXs.push(S);
+        if (x1 > S - 20) offXs.push(-S);
+        const offYs = [0];
+        if (yTopBase < 20) offYs.push(S);
+        if (yBotBase > S - 20) offYs.push(-S);
+
+        offXs.forEach(ox => {
+          offYs.forEach(oy => {
+            // 컬러: 기본 석재 + 상단 미세 하이라이트 + 자연 석회암 반점/기공
+            traceRoundedPoly(ctx, pts, ox, oy);
+            const grad = ctx.createLinearGradient(cx + ox - wCell * 0.25, cy + oy - hCell * 0.35, cx + ox + wCell * 0.25, cy + oy + hCell * 0.40);
+            grad.addColorStop(0, '#fff7e6');
+            grad.addColorStop(0.24, stoneHex);
+            grad.addColorStop(1, stoneHex);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = 'rgba(78, 58, 36, 0.24)';
+            ctx.stroke();
+
+            // 질감 암석 공극 및 광물 얼룩
+            for (let sp = 0; sp < 12; sp++) {
+              const sx = cx + ox + (hash(seedBase * 17 + sp * 7) - 0.5) * wCell * 0.58;
+              const sy = cy + oy + (hash(seedBase * 23 + sp * 11) - 0.5) * hCell * 0.52;
+              const sr = 1.4 + hash(seedBase + sp * 3) * 2.4;
+              ctx.fillStyle = (sp % 2 === 0) ? 'rgba(92, 68, 40, 0.14)' : 'rgba(255, 248, 232, 0.18)';
+              ctx.beginPath();
+              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // BumpMap: 3단계 동심 볼록 릴리프(바깥 베벨 → 중간 → 중앙 볼록면 + 기공)
+            traceRoundedPoly(bctx, pts, ox, oy);
+            bctx.fillStyle = `rgb(${Math.max(125, bumpVal - 58)}, ${Math.max(125, bumpVal - 58)}, ${Math.max(125, bumpVal - 58)})`;
+            bctx.fill();
+            traceRoundedPoly(bctx, ptsMid, ox, oy);
+            bctx.fillStyle = `rgb(${Math.max(150, bumpVal - 22)}, ${Math.max(150, bumpVal - 22)}, ${Math.max(150, bumpVal - 22)})`;
+            bctx.fill();
+            traceRoundedPoly(bctx, ptsCore, ox, oy);
+            bctx.fillStyle = `rgb(${bumpVal}, ${bumpVal}, ${bumpVal})`;
+            bctx.fill();
+
+            for (let sp = 0; sp < 8; sp++) {
+              const sx = cx + ox + (hash(seedBase * 17 + sp * 7) - 0.5) * wCell * 0.54;
+              const sy = cy + oy + (hash(seedBase * 23 + sp * 11) - 0.5) * hCell * 0.48;
+              bctx.fillStyle = (sp % 2 === 0) ? 'rgb(112, 112, 112)' : 'rgb(248, 248, 248)';
+              bctx.beginPath();
+              bctx.arc(sx, sy, 1.5 + (sp % 2), 0, Math.PI * 2);
+              bctx.fill();
+            }
+          });
+        });
+      };
+
+      for (let r = 0; r < courses.length; r++) {
+        const yTop = courseY[r];
+        const yBot = courseY[r + 1];
+        const rowH = yBot - yTop;
+        const edges = [0];
+        let xCur = (r % 2 === 1) ? 28 + Math.floor(hash(r * 19) * 26) : 0;
+        if (xCur > 0) edges.push(xCur);
+        let seg = 0;
+        while (xCur < S - 64) {
+          const step = 52 + Math.floor(hash(r * 43 + seg * 17) * 76);
+          if (xCur + step >= S - 36) break;
+          xCur += step;
+          edges.push(xCur);
+          seg++;
+        }
+        edges.push(S);
+
+        for (let c = 0; c < edges.length - 1; c++) {
+          const x0 = edges[c];
+          const x1 = edges[c + 1];
+          const cw = x1 - x0;
+          const sBase = r * 101 + c * 37;
+          const slantL = (hash(sBase + 51) < 0.22) ? (hash(sBase + 52) - 0.5) * 14 : (hash(sBase + 52) - 0.5) * 4;
+          const slantR = (hash(sBase + 53) < 0.22) ? (hash(sBase + 54) - 0.5) * 14 : (hash(sBase + 54) - 0.5) * 4;
+          // ~28% 넓은/높은 칸은 2단 작은 끼움돌(납작돌 2개 적층)로 분할해 비정형 고대 석축 리듬 생성
+          if (rowH >= 66 && cw >= 56 && hash(sBase + 60) < 0.28) {
+            const splitRatio = 0.42 + hash(sBase + 61) * 0.18;
+            const yMid = yTop + rowH * splitRatio;
+            drawFieldstone(x0, x1, yTop, yMid, slantL, slantR, sBase * 3);
+            drawFieldstone(x0, x1, yMid, yBot, -slantL * 0.5, slantR * 0.6, sBase * 3 + 50);
+          } else {
+            drawFieldstone(x0, x1, yTop, yBot, slantL, slantR, sBase);
+          }
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      const bumpTex = new THREE.CanvasTexture(bcv);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.needsUpdate = true;
+      mat = new THREE.MeshPhongMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: 0.22,
+        flatShading: true,
+        shininess: 2,
+        specular: 0x111111
+      });
+    } else {
+      mat = new THREE.MeshPhongMaterial({ color: pal.stones[0], flatShading: true, shininess: 0, specular: 0x000000 });
+    }
+    _judeanBrickMatCache[key] = mat;
+    return mat;
+  }
+
+  function _addSculptedStoneRelief(targetGrp, w, h, d, baseY, seed, opts = {}) {
+    const stoneCols = ['#e2cba5', '#d5ba8d', '#c7a778', '#ead9ba', '#b99768', '#d9c096'];
+    const zOff = opts.zOffset || 0;
+    const hash = (n) => {
+      const s = Math.sin(n * 79.3 + seed * 17.1) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const mkStone = (bw, bh, bd, col, x, y, z, sd, rotZ = 0) => {
+      const geo = (typeof createOrganicBoxGeo === 'function')
+        ? createOrganicBoxGeo(bw, bh, bd, sd, 0.085, 0.92, 1)
+        : new THREE.BoxGeometry(bw, bh, bd);
+      const m = createLowPolyMesh(geo, col, x, y, z, true);
+      if (rotZ) m.rotation.z = rotZ;
+      return m;
+    };
+
+    // 1) 네 모서리 불규칙 돌출 굄돌 (Quoins)
+    const qSteps = Math.max(4, Math.floor(h / 0.72));
+    for (let qi = 0; qi < qSteps; qi++) {
+      const qy = baseY + 0.36 + qi * (h / qSteps);
+      const qh = (h / qSteps) * 0.76;
+      const qW = 0.34 + hash(qi * 11) * 0.14;
+      const qD = 0.30 + hash(qi * 13 + 3) * 0.14;
+      const qc1 = stoneCols[(qi + seed) % stoneCols.length];
+      const qc2 = stoneCols[(qi + seed + 2) % stoneCols.length];
+      targetGrp.add(
+        mkStone(qW, qh, qD, qc1, -w * 0.5 + qW * 0.36, qy, zOff + d * 0.5 - qD * 0.30, seed + 10 + qi, (hash(qi + 3) - 0.5) * 0.05),
+        mkStone(qW, qh, qD, qc2,  w * 0.5 - qW * 0.36, qy, zOff + d * 0.5 - qD * 0.30, seed + 40 + qi, (hash(qi + 7) - 0.5) * 0.05),
+        mkStone(qW, qh, qD, qc2, -w * 0.5 + qW * 0.36, qy, zOff - d * 0.5 + qD * 0.30, seed + 70 + qi, (hash(qi + 9) - 0.5) * 0.05),
+        mkStone(qW, qh, qD, qc1,  w * 0.5 - qW * 0.36, qy, zOff - d * 0.5 + qD * 0.30, seed + 90 + qi, (hash(qi + 11) - 0.5) * 0.05)
+      );
+    }
+
+    // 2) 정면 벽체 엇갈린 입체 돌출 석재 (비정형 자연 석축)
+    const rows = Math.max(3, Math.floor(h / 0.68));
+    for (let r = 0; r < rows; r++) {
+      const ry = baseY + 0.38 + r * (h / rows);
+      const count = 4;
+      for (let c = 0; c < count; c++) {
+        const s = seed + r * 31 + c * 19;
+        if (hash(s) < 0.34) continue;
+        const rx = -w * 0.36 + (c / (count - 1)) * (w * 0.72) + (hash(s + 1) - 0.5) * 0.35;
+        if (opts.openFront && Math.abs(rx) < 2.05 && (ry - baseY) < 2.75) continue;
+        if (opts.skipCenterDoor && Math.abs(rx + 0.9) < 1.15 && (ry - baseY) < 2.55) continue;
+        if (opts.closedShop && Math.abs(rx) < 1.85 && (ry - baseY) < 2.65) continue;
+        if (typeof opts.skipWindowX === 'number' && Math.abs(rx - opts.skipWindowX) < 0.85 && (ry - baseY) > 0.65 && (ry - baseY) < 2.15) continue;
+        const sw = 0.58 + hash(s + 2) * 0.30;
+        const sh = 0.28 + hash(s + 3) * 0.12;
+        const sd = 0.10 + hash(s + 4) * 0.08;
+        const col = stoneCols[Math.floor(hash(s + 5) * stoneCols.length) % stoneCols.length];
+        targetGrp.add(mkStone(sw, sh, sd, col, rx, ry, zOff + d * 0.5 + sd * 0.18, s, (hash(s + 8) - 0.5) * 0.07));
+      }
+    }
+
+    // 3) 지붕 파라펫 불규칙 캡스톤
+    if (!opts.skipParapet) {
+      for (let pi = 0; pi < 5; pi++) {
+        const s = seed + 200 + pi * 17;
+        const px = -w * 0.42 + (pi / 4) * (w * 0.84);
+        targetGrp.add(mkStone(0.85 + hash(s) * 0.35, 0.20, 0.42, stoneCols[(pi + seed) % stoneCols.length], px, baseY + h + 0.56, zOff + d * 0.5 - 0.14, s, (hash(s + 2) - 0.5) * 0.04));
+      }
+    }
+  }
+
+  function _createBrickBoxMesh(w, h, d, x, y, z, variant = 0, castShadow = true) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const uv = geo.attributes && geo.attributes.uv;
+    if (uv) {
+      // Face order in Three.js BoxGeometry: +X(dx=d,dy=h), -X(dx=d,dy=h), +Y(dx=w,dy=d), -Y(dx=w,dy=d), +Z(dx=w,dy=h), -Z(dx=w,dy=h)
+      const faceDims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+      const tileScale = 3.2; // 3.2m당 비정형 석축 타일 1반복
+      for (let f = 0; f < 6; f++) {
+        const [fw, fh] = faceDims[f];
+        const base = f * 4;
+        for (let k = 0; k < 4; k++) {
+          const idx = base + k;
+          if (idx < uv.count) {
+            uv.setXY(idx, uv.getX(idx) * (fw / tileScale), uv.getY(idx) * (fh / tileScale));
+          }
+        }
+      }
+      uv.needsUpdate = true;
+    }
+    const m = new THREE.Mesh(geo, _getJudeanBrickMaterial(variant));
+    m.position.set(x, y, z);
+    m.castShadow = castShadow;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  const _burlapMatCache = {};
+  function _getBurlapAwningMaterial(tone = 0) {
+    const key = Math.abs(tone) % 4;
+    if (_burlapMatCache[key]) return _burlapMatCache[key];
+    const tones = [
+      { base: '#dfd0b4', warp: '#cbb692', weft: '#ece1cb' },
+      { base: '#d6c19d', warp: '#bfa47a', weft: '#e4d4b7' },
+      { base: '#e5d8bf', warp: '#cfbe9d', weft: '#f2e8d4' },
+      { base: '#cbb088', warp: '#b29368', weft: '#dcc6a2' }
+    ];
+    const t = tones[key];
+    let mat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = t.base;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 256; i += 8) {
+        ctx.fillStyle = (i % 16 === 0) ? t.warp : t.weft;
+        ctx.globalAlpha = 0.34;
+        ctx.fillRect(i, 0, 3, 256);
+        ctx.fillRect(0, i, 256, 3);
+      }
+      ctx.globalAlpha = 1.0;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      tex.needsUpdate = true;
+      mat = new THREE.MeshPhongMaterial({
+        map: tex,
+        side: THREE.DoubleSide,
+        flatShading: true,
+        shininess: 0,
+        specular: 0x000000
+      });
+    } else {
+      mat = new THREE.MeshPhongMaterial({ color: t.base, side: THREE.DoubleSide, flatShading: true, shininess: 0 });
+    }
+    _burlapMatCache[key] = mat;
+    return mat;
+  }
+
+  function _createDrapedCanopyMesh(w, d, mat, seed = 1, sagAmt = 0.12) {
+    const geo = new THREE.PlaneGeometry(w, d, 6, 4);
+    geo.rotateX(-Math.PI * 0.5);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      const nx = vx / (w * 0.5);
+      const nz = vz / (d * 0.5);
+      const sag = (1 - Math.abs(nx) * 0.45) * (1 - nz * nz * 0.55) * sagAmt;
+      const ripple = Math.sin(vx * 2.4 + vz * 1.9 + seed) * 0.025;
+      pos.setY(i, -sag + ripple);
+    }
+    const nonIdx = geo.toNonIndexed();
+    nonIdx.computeVertexNormals();
+    geo.dispose();
+    const m = new THREE.Mesh(nonIdx, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  }
+
+  const _emblemTexCache = {};
+  function _drawShopEmblemTexture(symbolKey) {
+    const key = String(symbolKey || 'milk');
+    if (_emblemTexCache[key]) return _emblemTexCache[key];
+    if (typeof document === 'undefined' || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') return null;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = 256;
+      cv.height = 256;
+      const ctx = cv.getContext('2d');
+      // 1세기 낡은 목재 간판 판자(글자 없이 그림만!)
+      ctx.fillStyle = '#6f4320';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#855228';
+      ctx.fillRect(10, 10, 236, 236);
+      ctx.strokeStyle = '#4a2a11';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, 240, 240);
+      // 판자 나뭇결 & 모서리 철못
+      ctx.strokeStyle = 'rgba(60, 32, 12, 0.35)';
+      ctx.lineWidth = 3;
+      [68, 128, 188].forEach(y => { ctx.beginPath(); ctx.moveTo(12, y); ctx.lineTo(244, y); ctx.stroke(); });
+      [[24, 24], [232, 24], [24, 232], [232, 232]].forEach(([nx, ny]) => {
+        ctx.fillStyle = '#334155';
+        ctx.beginPath(); ctx.arc(nx, ny, 7, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // 판매 물건 상징 그림만 중앙에 배치 (텍스트 없음)
+      ctx.save();
+      ctx.translate(128, 128);
+      if (key === 'milk') {
+        // 흰 도기 우유병 + 둥근 손잡이 + 우유 방울
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.ellipse(0, 26, 48, 56, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-22, -62, 44, 52);
+        ctx.beginPath(); ctx.ellipse(0, -64, 28, 10, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 12;
+        ctx.beginPath(); ctx.arc(38, -22, 22, -1.2, 1.3); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(-44, -18, 12, 0, Math.PI * 2); ctx.fill();
+      } else if (key === 'fish') {
+        // 갈릴리 바다 물고기
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(64, 0);
+        ctx.quadraticCurveTo(10, -52, -52, -12);
+        ctx.lineTo(-82, -38);
+        ctx.lineTo(-74, 0);
+        ctx.lineTo(-82, 38);
+        ctx.lineTo(-52, 12);
+        ctx.quadraticCurveTo(10, 52, 64, 0);
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath(); ctx.ellipse(10, 12, 34, 14, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.arc(34, -8, 7, 0, Math.PI * 2); ctx.fill();
+      } else if (key === 'grain') {
+        // 교차된 황금 밀 이삭 두 줄기
+        [-0.35, 0.35].forEach(ang => {
+          ctx.save(); ctx.rotate(ang);
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 8;
+          ctx.beginPath(); ctx.moveTo(0, 74); ctx.lineTo(0, -64); ctx.stroke();
+          ctx.fillStyle = '#facc15';
+          for (let i = -4; i <= 1; i++) {
+            ctx.beginPath(); ctx.ellipse(-14, i * 15, 12, 6, -0.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse( 14, i * 15, 12, 6,  0.5, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        });
+        ctx.fillStyle = '#b45309'; ctx.fillRect(-20, 32, 40, 12);
+      } else if (key === 'cloth') {
+        // 1세기 유대 직물 두루마리 + 붉은 옷감
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(-66, -24); ctx.lineTo(-28, -56); ctx.lineTo(28, -56); ctx.lineTo(66, -24);
+        ctx.lineTo(48, 8); ctx.lineTo(32, -4); ctx.lineTo(32, 68); ctx.lineTo(-32, 68);
+        ctx.lineTo(-32, -4); ctx.lineTo(-48, 8); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-32, 16, 64, 14);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(-10, -56, 20, 12);
+      } else if (key === 'oil') {
+        // 토기 기름병 + 초록 올리브 가지
+        ctx.fillStyle = '#c26533';
+        ctx.beginPath(); ctx.ellipse(-12, 24, 42, 50, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-26, -46, 28, 36);
+        ctx.fillStyle = '#a3e635';
+        ctx.beginPath(); ctx.ellipse(42, -16, 18, 26, 0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#4d7c0f';
+        ctx.beginPath(); ctx.ellipse(48, 28, 16, 22, -0.3, 0, Math.PI * 2); ctx.fill();
+      } else if (key === 'bakery') {
+        // 구운 보리빵 2덩이 + 무화과/포도
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.ellipse(-14, 18, 56, 36, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#92400e'; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(-40, 8); ctx.lineTo(-10, 28); ctx.moveTo(-10, 2); ctx.lineTo(18, 22); ctx.stroke();
+        ctx.fillStyle = '#7e22ce';
+        [[-36, -34], [-14, -44], [8, -32]].forEach(([px, py]) => {
+          ctx.beginPath(); ctx.arc(px, py, 16, 0, Math.PI * 2); ctx.fill();
+        });
+      } else if (key === 'pottery') {
+        // 양손잡이 테라코타 암포라
+        ctx.fillStyle = '#c26533';
+        ctx.beginPath(); ctx.ellipse(0, 20, 44, 54, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillRect(-18, -56, 36, 36);
+        ctx.fillStyle = '#9a3412';
+        ctx.fillRect(-28, -64, 56, 14);
+        ctx.strokeStyle = '#9a3412'; ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.arc(-34, -22, 18, 1.4, 4.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc( 34, -22, 18, -1.6, 1.7); ctx.stroke();
+      } else {
+        // 향신료 절구 + 색색 향신료
+        ctx.fillStyle = '#d6b68c';
+        ctx.beginPath();
+        ctx.moveTo(-54, -4); ctx.lineTo(54, -4); ctx.lineTo(38, 54); ctx.lineTo(-38, 54); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(-22, -10, 22, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc( 16, -12, 22, Math.PI, 0); ctx.fill();
+        ctx.fillStyle = '#65a30d'; ctx.beginPath(); ctx.arc(  0, -24, 18, Math.PI, 0); ctx.fill();
+      }
+      ctx.restore();
+      const tex = new THREE.CanvasTexture(cv);
+      tex.needsUpdate = true;
+      _emblemTexCache[key] = tex;
+      return tex;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function _createHangingEmblemSign(symbolKey) {
+    const sg = new THREE.Group();
+    const wood = '#5c3114';
+    const arm = createLowPolyMesh(new THREE.BoxGeometry(0.10, 0.10, 0.85), wood, 0, 0.48, 0.35, false);
+    const brace = createLowPolyMesh(new THREE.BoxGeometry(0.08, 0.08, 0.56), wood, 0, 0.30, 0.16, false);
+    brace.rotation.x = -0.68;
+    const plaqueTex = _drawShopEmblemTexture(symbolKey);
+    const plaqueMat = plaqueTex
+      ? new THREE.MeshPhongMaterial({ map: plaqueTex, flatShading: true, shininess: 0 })
+      : new THREE.MeshPhongMaterial({ color: 0x855228, flatShading: true });
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.78, 0.78), plaqueMat);
+    plaque.position.set(0, -0.02, 0.44);
+    plaque.castShadow = true;
+    sg.add(arm, brace, plaque);
+    return sg;
+  }
+
+  function _createWallEmblemPlaque(symbolKey) {
+    const pg = new THREE.Group();
+    const frame = createLowPolyMesh(new THREE.BoxGeometry(1.04, 1.04, 0.06), '#5c3114', 0, 0, -0.02, false);
+    const tex = _drawShopEmblemTexture(symbolKey);
+    const mat = tex
+      ? new THREE.MeshPhongMaterial({ map: tex, flatShading: true, shininess: 0 })
+      : new THREE.MeshPhongMaterial({ color: 0x855228, flatShading: true });
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.08), mat);
+    face.castShadow = true;
+    pg.add(frame, face);
+    return pg;
+  }
+
   const MiracleMpVillage = {
+    FUTURE_SHOP_SLOTS,
+    DECORATIVE_STREET_BUILDINGS,
+    VILLAGER_CUSTOMERS,
+    _withSubjectParticle,
     PROJECTS,
     PROJECT_ORDER,
     SHOPS_ORDER,
@@ -440,6 +1073,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
     maxCarrySeed: 6,
     maxCarryWater: 3,
     fishingHits: 0,
+    mpFishing: null,
+    _mpFishHandledPointer: false,
+    _mpFishKeyBound: false,
 
     // 3D 런타임 참조 & 동적 물리 추적 배열
     houseSiteGroup: null,
@@ -453,6 +1089,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
 
     shopRefs: {},
     _shopDynColliders: {},
+    _shopDynPlatforms: {},
+    futureShopRefs: [],
+    _futureShopDynColliders: [],
+    _marketStreetGroup: null,
+    _marketStreetDynColliders: [],
+    _marketStreetDynPlatforms: [],
 
     bulletinGroup: null,
     bulletinLabel: null,
@@ -482,6 +1124,10 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
 
     customerNpcs: [],
     _customerSaleTimers: {},
+    _activeShopperIdx: -1,
+    _nextShopperCooldown: 5.0,
+    _nextShopperCursor: 0,
+    _nextShopCursor: 0,
 
     templeGroup: null,
     templeModelGroup: null,
@@ -1602,8 +2248,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       }
       this.bag[kind] += 1;
       sheep.cooldown = (kind === 'milk') ? 10.0 : 14.0;
-      if (kind === 'wool' && sheep.mesh && sheep.mesh.children && sheep.mesh.children[0]) {
-        sheep.mesh.children[0].scale.setScalar(0.62);
+      if (kind === 'wool') {
+        this._setSheepWoolFullness(sheep, 0.0);
       }
 
       const rec = this._ensureContribRecord(this.getMyPlayerKey(), this.getMyPlayerName());
@@ -1652,7 +2298,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       return { ok: true, qty, goodId };
     },
 
-    processNpcShopPurchase(shopId) {
+    processNpcShopPurchase(shopId, customerName) {
       const goodId = SHOP_TO_GOOD[shopId];
       const meta = GOODS_META[goodId];
       const proj = PROJECTS[shopId];
@@ -1668,13 +2314,15 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       rec.updatedAt = Date.now();
       this.contribDirty = true;
 
-      this.postNewsItem('🪙', `마을 손님이 ${proj.name}에서 ${meta.name} 1개를 사갔어요! +${meta.price} 달란트`, myName);
+      const cName = customerName || (VILLAGER_CUSTOMERS[0] && VILLAGER_CUSTOMERS[0].name) || '마르다';
+      const josa = _withSubjectParticle(cName);
+      this.postNewsItem('🪙', `마을주민 '${cName}'${josa} ${proj.name}에서 ${meta.name} 1개를 사갔어요! +${meta.price} 달란트`, myName);
       this._syncAfterLocalMutation();
       if (typeof playSfx === 'function') playSfx('rescue');
       if (typeof showToast === 'function') {
-        showToast(`🛍️ 마을 손님이 ${proj.icon} ${proj.name}에서 ${meta.name}을 사갔어요! (+🪙${meta.price} 달란트 · 공동기금 ${this.treasury.talents})`);
+        showToast(`🛍️ 마을주민 '${cName}'${josa} ${proj.icon} ${proj.name}에서 ${meta.name}을 사갔어요! (+🪙${meta.price} 달란트 · 공동기금 ${this.treasury.talents})`);
       }
-      return { sold: true, earned: meta.price, availableTalents: this.treasury.talents };
+      return { sold: true, earned: meta.price, availableTalents: this.treasury.talents, customerName: cName };
     },
 
     offerTalentsToTemple(maxAmount) {
@@ -1873,9 +2521,21 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       this._houseDynWallMeshes = [];
     },
 
+    _clearPlatformList(list) {
+      if (typeof platforms !== 'undefined' && Array.isArray(platforms) && Array.isArray(list) && list.length) {
+        list.forEach(item => {
+          const idx = platforms.indexOf(item);
+          if (idx >= 0) platforms.splice(idx, 1);
+        });
+      }
+      if (Array.isArray(list)) list.length = 0;
+    },
+
     _clearShopDynamicColliders(shopId) {
       this._clearColliderList(this._shopDynColliders[shopId]);
       this._shopDynColliders[shopId] = [];
+      this._clearPlatformList(this._shopDynPlatforms[shopId]);
+      this._shopDynPlatforms[shopId] = [];
     },
 
     _clearTempleDynamicColliders() {
@@ -1902,6 +2562,15 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       this.houseBuiltStage = -1;
       this.shopRefs = {};
       this._shopDynColliders = {};
+      this._shopDynPlatforms = {};
+      if (Array.isArray(this.futureShopRefs)) {
+        this.futureShopRefs.forEach(fr => { if (fr && fr.label) try { fr.label.remove(); } catch (e) {} });
+      }
+      this.futureShopRefs = [];
+      this._futureShopDynColliders = [];
+      this._marketStreetGroup = null;
+      this._marketStreetDynColliders = [];
+      this._marketStreetDynPlatforms = [];
       this._templeDynColliders = [];
       this._templeDynWallMeshes = [];
       this._templeFireProps = [];
@@ -1917,8 +2586,15 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       this._pastureSig = '';
       this.pastureSheep = [];
       this._fishingUnlockState = null;
+      if (Array.isArray(this.customerNpcs)) {
+        this.customerNpcs.forEach(cn => { if (cn && cn.label) try { cn.label.remove(); } catch (e) {} });
+      }
       this.customerNpcs = [];
       this._customerSaleTimers = {};
+      this._activeShopperIdx = -1;
+      this._nextShopperCooldown = 5.0;
+      this._nextShopperCursor = 0;
+      this._nextShopCursor = 0;
 
       if (this.bulletinTexture && typeof this.bulletinTexture.dispose === 'function') {
         try { this.bulletinTexture.dispose(); } catch (e) {}
@@ -1929,6 +2605,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
 
       this.buildGrandRockHouseSite();
       SHOPS_ORDER.forEach(sid => this.buildShopSite(sid));
+      this.buildMarketStreet();
       this.buildVillageBulletinBoard();
       this.buildFishingSpot();
       this.buildFarmSite();
@@ -2340,11 +3017,11 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       root.rotation.y = proj.yaw || 0;
 
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(3.4, 3.9, 28),
+        new THREE.RingGeometry(3.4, 3.85, 28),
         new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
       );
       ring.rotation.x = -Math.PI * 0.5;
-      ring.position.y = 0.08;
+      ring.position.set(0, 0.08, 1.3);
       root.add(ring);
 
       const modelGrp = new THREE.Group();
@@ -2352,8 +3029,10 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(root);
 
       const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel('') : null;
-      this.shopRefs[shopId] = { root, ring, modelGrp, label: lbl, builtStage: -1, pos: new THREE.Vector3(sx, sy + 2.4, sz), npc: null };
+      const labelOffX = (proj.yaw || 0) > 0 ? 2.0 : -2.0;
+      this.shopRefs[shopId] = { root, ring, modelGrp, label: lbl, builtStage: -1, pos: new THREE.Vector3(sx + labelOffX, sy + 5.65, sz), npc: null };
       this._shopDynColliders[shopId] = [];
+      this._shopDynPlatforms[shopId] = [];
       this.rebuildShopVisuals(shopId);
     },
 
@@ -2376,110 +3055,246 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
 
       const grp = ref.modelGrp;
       const woodCol = '#6b4226';
-      const stoneCol = '#d6cfc2';
-      const mkBox = (w, h, d, col, x, y, z, sd, cast = true) => {
+      const woodMid = '#854d0e';
+      const stoneTrim = '#cbb591';
+      const brickVariant = Math.abs(proj.order || 0) % 3;
+      const yaw = proj.yaw || 0;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const sx = proj.pos.x, sz = proj.pos.z;
+      const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(sx, sz) : 0.25;
+
+      const pushShopPlat = (pObj) => {
+        if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+          platforms.push(pObj);
+          this._shopDynPlatforms[shopId].push(pObj);
+        }
+      };
+      const localBoxToWorldPlat = (lxMin, lxMax, lzMin, lzMax, extra = {}) => {
+        const pts = [
+          [lxMin, lzMin], [lxMax, lzMin], [lxMin, lzMax], [lxMax, lzMax]
+        ].map(([lx, lz]) => ({
+          wx: sx + lx * cosY + lz * sinY,
+          wz: sz - lx * sinY + lz * cosY
+        }));
+        return Object.assign({
+          minX: Math.min(...pts.map(p => p.wx)),
+          maxX: Math.max(...pts.map(p => p.wx)),
+          minZ: Math.min(...pts.map(p => p.wz)),
+          maxZ: Math.max(...pts.map(p => p.wz))
+        }, extra);
+      };
+
+      const mkOrg = (bw, bh, bd, col, x, y, z, sd, cast = true) => {
         const geo = (typeof createOrganicBoxGeo === 'function')
-          ? createOrganicBoxGeo(w, h, d, sd, 0.04, 0.97, 1)
-          : new THREE.BoxGeometry(w, h, d);
+          ? createOrganicBoxGeo(bw, bh, bd, sd, 0.045, 0.96, 1)
+          : new THREE.BoxGeometry(bw, bh, bd);
         return createLowPolyMesh(geo, col, x, y, z, cast);
       };
 
-      // Stage 0: 상점 터 비움 + 말뚝/로프/안내 표지판 (미션 표시 · 충돌 0)
+      const w = 6.4, h = 4.1, d = 5.0;
+      const floorY = 0.24;
+
+      // Stage 0: 1세기 석재 다짐 바닥 터 + 목재 말뚝 4개 + 로프
       if (stage === 0) {
-        grp.add(mkBox(5.8, 0.10, 4.4, '#c4a47c', 0, 0.04, 0, 300 + proj.order * 10, false));
-        [[-2.6, -1.9], [2.6, -1.9], [-2.6, 1.9], [2.6, 1.9]].forEach(([px, pz]) => {
-          grp.add(createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.11, 1.05, 6), woodCol, px, 0.52, pz, true));
+        const lotGrp = new THREE.Group();
+        lotGrp.add(mkOrg(w - 0.1, 0.14, d - 0.1, '#c8b392', 0, 0.07, 0, 300 + proj.order * 10, false));
+        [[-2.9, -2.1], [2.9, -2.1], [-2.9, 2.1], [2.9, 2.1]].forEach(([px, pz]) => {
+          lotGrp.add(createLowPolyMesh(new THREE.CylinderGeometry(0.09, 0.12, 1.15, 6), woodCol, px, 0.58, pz, true));
         });
-        // 앞쪽 건축 미션 안내 팻말
-        grp.add(createLowPolyMesh(new THREE.CylinderGeometry(0.07, 0.09, 1.4, 5), woodCol, 0, 0.70, 1.8, true));
-        const signTex = _drawCanvasLabelTexture(`${proj.icon} ${proj.name} 터`, `🪵0/${proj.woodReq} · 🪨0/${proj.stoneReq}`, {
-          bg: '#451a03', border: proj.awningColor, titleFont: 'bold 30px "Malgun Gothic", sans-serif'
-        });
-        const signMat = signTex
-          ? new THREE.MeshBasicMaterial({ map: signTex })
-          : new THREE.MeshBasicMaterial({ color: 0xfde68a });
-        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.95, 0.12), signMat);
-        signBoard.position.set(0, 1.48, 1.82);
-        grp.add(signBoard);
+        lotGrp.add(
+          mkOrg(5.8, 0.06, 0.06, '#a16207', 0, 0.92, 2.1, 305 + proj.order * 10, false),
+          mkOrg(5.8, 0.06, 0.06, '#a16207', 0, 0.92, -2.1, 306 + proj.order * 10, false),
+          mkOrg(0.06, 0.06, 4.2, '#a16207', -2.9, 0.92, 0, 307 + proj.order * 10, false),
+          mkOrg(0.06, 0.06, 4.2, '#a16207', 2.9, 0.92, 0, 308 + proj.order * 10, false)
+        );
+        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+          mergeStaticLowPolyGroupToVertexColor(lotGrp, { registerWall: false, castShadow: true });
+        }
+        grp.add(lotGrp);
         if (ref.ring && ref.ring.material) ref.ring.material.color.setHex(0x38bdf8);
         return;
       }
 
-      // Stage 1+: 석조 단상 + 목재 기둥 + 카운터 틀
+      // Stage 1+: BumpMap 석회암 벽돌 기초 단상 + 모서리 돌기둥 + 카운터 뼈대 + 3D 굄돌
       const staticShop = new THREE.Group();
-      staticShop.add(mkBox(5.6, 0.24, 4.2, stoneCol, 0, 0.12, 0, 400 + proj.order * 20));
-      [[-2.4, -1.7], [2.4, -1.7], [-2.4, 1.6], [2.4, 1.6]].forEach(([px, pz]) => {
-        staticShop.add(createLowPolyMesh(new THREE.CylinderGeometry(0.11, 0.13, 2.85, 6), woodCol, px, 1.54, pz, true));
-      });
-      staticShop.add(mkBox(4.2, 0.92, 0.85, '#8a4f1e', 0, 0.68, 0.85, 405 + proj.order * 20));
+      grp.add(_createBrickBoxMesh(w + 0.16, floorY, d + 0.16, 0, floorY * 0.5, 0, brickVariant, true));
+      grp.add(
+        _createBrickBoxMesh(0.75, 1.8, 0.75, -w * 0.5 + 0.37, floorY + 0.9, -d * 0.5 + 0.37, brickVariant),
+        _createBrickBoxMesh(0.75, 1.8, 0.75,  w * 0.5 - 0.37, floorY + 0.9, -d * 0.5 + 0.37, brickVariant),
+        _createBrickBoxMesh(0.75, 1.8, 0.75, -w * 0.5 + 0.37, floorY + 0.9,  d * 0.5 - 0.37, brickVariant),
+        _createBrickBoxMesh(0.75, 1.8, 0.75,  w * 0.5 - 0.37, floorY + 0.9,  d * 0.5 - 0.37, brickVariant)
+      );
+      staticShop.add(mkOrg(3.4, 0.92, 0.78, '#7c4722', 0, floorY + 0.46, 1.85, 405 + proj.order * 20));
 
-      // Stage 2+: 후면/측면 반개방 벽체 + 지붕 서까래
+      // Stage 2+: 1세기 석회암 벽돌 1층 상점 + 3D 울퉁불퉁 돌출 석재 + 2층 바닥 테라스
       if (stage >= 2) {
-        staticShop.add(
-          mkBox(5.2, 2.55, 0.38, '#ebd0a9', 0, 1.50, -1.72, 410 + proj.order * 20),
-          mkBox(0.35, 1.65, 3.6, '#ebd0a9', -2.42, 1.05, 0, 411 + proj.order * 20),
-          mkBox(0.35, 1.65, 3.6, '#ebd0a9',  2.42, 1.05, 0, 412 + proj.order * 20),
-          mkBox(5.6, 0.22, 4.1, '#a16207', 0, 2.95, -0.05, 413 + proj.order * 20)
+        grp.add(
+          _createBrickBoxMesh(w, h, 0.54, 0, floorY + h * 0.5, -d * 0.5 + 0.27, brickVariant),
+          _createBrickBoxMesh(0.54, h, d - 0.54, -w * 0.5 + 0.27, floorY + h * 0.5, 0.27, brickVariant),
+          _createBrickBoxMesh(0.54, h, d - 0.54,  w * 0.5 - 0.27, floorY + h * 0.5, 0.27, brickVariant),
+          _createBrickBoxMesh(1.30, h, 0.64, -2.55, floorY + h * 0.5, d * 0.5 - 0.32, brickVariant),
+          _createBrickBoxMesh(1.30, h, 0.64,  2.55, floorY + h * 0.5, d * 0.5 - 0.32, brickVariant),
+          _createBrickBoxMesh(3.80, h - 2.65, 0.64, 0, floorY + 2.65 + (h - 2.65) * 0.5, d * 0.5 - 0.32, brickVariant),
+          // 2층 바닥 슬래브 & 앞쪽 파라펫 (연접된 옆 건물 옥상과 동일 높이 y = 4.35로 이어짐)
+          _createBrickBoxMesh(w + 0.08, 0.26, d + 0.08, 0, floorY + h - 0.05, 0, brickVariant),
+          _createBrickBoxMesh(w + 0.04, 0.56, 0.34, 0, floorY + h + 0.34, d * 0.5 - 0.17, brickVariant)
         );
+        // 3D 비정형 돌출 석재 껍질 (평면 벽지 느낌 제거)
+        _addSculptedStoneRelief(staticShop, w, h, d, floorY, 410 + proj.order * 37, { openFront: true });
+
+        staticShop.add(
+          mkOrg(4.25, 0.28, 0.72, '#5c3114', 0, floorY + 2.66, d * 0.5 - 0.31, 441),
+          mkOrg(w + 0.08, 0.16, 0.20, stoneTrim, 0, floorY + h + 0.62, d * 0.5 - 0.14, 442, false)
+        );
+        // 실내 목재 바닥 + 3단 뒷선반(안쪽 공간) + 카운터
+        staticShop.add(
+          mkOrg(5.3, 0.08, 3.9, '#4a2b13', 0, floorY + 0.04, -0.1, 444, false),
+          mkOrg(3.6, 2.2, 0.08, '#3d220e', 0, floorY + 1.15, -1.85, 445, false)
+        );
+        [floorY + 0.85, floorY + 1.48, floorY + 2.08].forEach((sY, si) => {
+          staticShop.add(mkOrg(3.45, 0.09, 0.48, woodMid, 0, sY, -1.62, 446 + si, false));
+        });
+        [-1.65, 1.65].forEach(sxPos => {
+          staticShop.add(mkOrg(0.12, 2.25, 0.46, '#5c3114', sxPos, floorY + 1.15, -1.62, 449, false));
+        });
+        staticShop.add(mkOrg(3.65, 0.13, 0.90, '#9a5b25', 0, floorY + 0.96, 1.85, 452));
+
+        // 2층 걸어 다닐 수 있는 옥상 발판(1층은 차단 · 2층 앞쪽 테라스 전 구간 자유 통행) + 골목 쪽 파라펫 안전 벽 등록
+        pushShopPlat(localBoxToWorldPlat(-w * 0.5 - 0.08, w * 0.5 + 0.08, -d * 0.5, d * 0.5, { topY: sy + floorY + h + 0.06 }));
+        pushShopPlat(localBoxToWorldPlat(-w * 0.5, w * 0.5, d * 0.5 - 0.34, d * 0.5, { topY: sy + floorY + h + 0.78, passUnderY: sy + floorY + h - 0.55, wallOnly: true }));
       }
 
-      // Stage 3: 완공된 상점 (스트라이프 아마포 차양 + 간판 + 3D 테마 진열품 + 상인 NPC)
+      // Stage 3: 완공 (2층 다락방 · 건물 앞 천막 · 실내 상인과 물건 · 벽부착 상징 명판 · 돌출 간판 없음)
       if (stage >= 3) {
-        if (typeof createOrganicLinenAwningGroup === 'function') {
-          const canopy = createOrganicLinenAwningGroup(5.4, 2.2, { main: '#fef3c7', trim: proj.awningColor }, woodCol, 420 + proj.order, 0.20, true, 2.4, { striped: true });
-          canopy.position.set(0, 2.95, 1.45);
-          staticShop.add(canopy);
+        // 0) 2층 뒤쪽 다락방 (front +0.2~+2.5m는 2층 테라스 통행 구간으로 개방)
+        const uW = w * 0.92, uH = 2.70, uD = d * 0.54;
+        const uZ = -d * 0.5 + uD * 0.5 + 0.08;
+        grp.add(
+          _createBrickBoxMesh(uW, uH, uD, 0, floorY + h + uH * 0.5 + 0.08, uZ, (brickVariant + 1) % 3),
+          _createBrickBoxMesh(uW + 0.14, 0.22, uD + 0.14, 0, floorY + h + uH + 0.16, uZ, (brickVariant + 1) % 3)
+        );
+        _addSculptedStoneRelief(staticShop, uW, uH, uD, floorY + h + 0.08, 495 + proj.order * 19, { skipParapet: true, zOffset: uZ, skipWindowX: 1.0 });
+        if (typeof createOrganicWindowGroup === 'function') {
+          const uw = createOrganicWindowGroup(0.86, 0.98, '#cfa876', stoneTrim, '#23170f', 498 + proj.order);
+          uw.position.set(1.0, floorY + h + 1.38, uZ + uD * 0.5 + 0.05);
+          staticShop.add(uw);
         }
-        const shopTex = _drawCanvasLabelTexture(`${proj.icon} ${proj.name}`, '납품 환영 · NPC 판매 중!', {
-          bg: '#78350f', border: proj.awningColor, titleFont: 'bold 34px "Malgun Gothic", sans-serif', subFont: 'bold 16px "Malgun Gothic", sans-serif'
+        // 2층 테라스 러그 · 테라코타 항아리
+        staticShop.add(mkOrg(1.5, 0.05, 1.2, '#b91c1c', -1.5, floorY + h + 0.12, 1.3, 499 + proj.order, false));
+        pushShopPlat(localBoxToWorldPlat(-uW * 0.5, uW * 0.5, uZ - uD * 0.5, uZ + uD * 0.5, { topY: sy + floorY + h + uH + 0.25, passUnderY: sy + floorY + h - 0.55, wallOnly: true }));
+
+        // 1) 건물 앞 황마/아마포 경사 천막(골목 폭을 맞춰 2.05m 돌출 → x = ±3.8까지) + 통나무 기둥 + 대각선 버팀목
+        const canopyMat = _getBurlapAwningMaterial(proj.order || 0);
+        const canopyMesh = _createDrapedCanopyMesh(6.0, 2.10, canopyMat, 420 + proj.order, 0.12);
+        canopyMesh.position.set(0, floorY + 2.86, d * 0.5 + 1.00);
+        canopyMesh.rotation.x = 0.24;
+        grp.add(canopyMesh);
+
+        [-2.72, 2.72].forEach((px) => {
+          staticShop.add(
+            createLowPolyMesh(new THREE.CylinderGeometry(0.085, 0.105, 2.58, 6), woodCol, px, floorY + 1.29, d * 0.5 + 1.92, true)
+          );
+          const brace = createLowPolyMesh(new THREE.CylinderGeometry(0.06, 0.065, 1.05, 5), woodCol, px, floorY + 2.52, d * 0.5 + 0.44, false);
+          brace.rotation.x = -0.82;
+          staticShop.add(brace);
         });
-        if (shopTex) {
-          const bMat = new THREE.MeshBasicMaterial({ map: shopTex });
-          const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.85, 0.14), bMat);
-          board.position.set(0, 3.55, 1.65);
-          grp.add(board);
+        [-2.7, -0.9, 0.9, 2.7].forEach(rx => {
+          const raf = createLowPolyMesh(new THREE.CylinderGeometry(0.055, 0.065, 2.15, 5), woodCol, rx, floorY + 2.80, d * 0.5 + 0.98, false);
+          raf.rotation.x = Math.PI * 0.5 + 0.24;
+          staticShop.add(raf);
+        });
+        const frontTie = createLowPolyMesh(new THREE.CylinderGeometry(0.065, 0.075, 5.9, 5), woodCol, 0, floorY + 2.52, d * 0.5 + 1.92, false);
+        frontTie.rotation.z = Math.PI * 0.5;
+        staticShop.add(frontTie);
+
+        // 2) 카운터 천 보자기 + 좌측 보조 진열 탁자 + 대형 암포라
+        staticShop.add(
+          mkOrg(1.55, 0.04, 0.48, proj.awningColor || '#b91c1c', 0, floorY + 1.03, 2.00, 460, false),
+          mkOrg(1.55, 0.55, 0.05, proj.awningTrim || '#92400e', 0, floorY + 0.72, 2.26, 461, false),
+          mkOrg(1.40, 0.10, 0.80, woodMid, -1.98, floorY + 0.68, d * 0.5 + 0.74, 462),
+          createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.68, 5), woodCol, -2.52, floorY + 0.34, d * 0.5 + 0.44, false),
+          createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.68, 5), woodCol, -1.44, floorY + 0.34, d * 0.5 + 0.44, false),
+          createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.68, 5), woodCol, -2.52, floorY + 0.34, d * 0.5 + 1.04, false),
+          createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.68, 5), woodCol, -1.44, floorY + 0.34, d * 0.5 + 1.04, false)
+        );
+        if (typeof createBuildingAmphoraProp === 'function') {
+          const jarR = createBuildingAmphoraProp(1.05, '#c26533', '#8f471e');
+          jarR.position.set(2.05, floorY, d * 0.5 + 0.68);
+          const jarL = createBuildingAmphoraProp(0.82, '#b86232', '#7c3a18');
+          jarL.position.set(-2.35, floorY, d * 0.5 + 1.46);
+          staticShop.add(jarR, jarL);
         }
 
-        // 상점별 테마 3D 상품 진열
+        // 3) 실내 3단 뒷선반 토기·항아리 채움
+        [-1.15, -0.42, 0.38, 1.12].forEach((sX, si) => {
+          staticShop.add(
+            createLowPolyMesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 6), si % 2 === 0 ? '#c26533' : '#d6b68c', sX, floorY + 1.07, -1.60, false),
+            createLowPolyMesh(new THREE.IcosahedronGeometry(0.18, 0), si % 2 === 0 ? '#b86232' : '#e5cfa7', sX * 0.9, floorY + 1.72, -1.60, false),
+            createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.10, 0.26, 6), '#9a4f25', -sX, floorY + 2.26, -1.60, false)
+          );
+        });
+
+        // 4) 상점별 테마 3D 진열 상품
         if (shopId === 'shop_milk') {
-          [-1.3, -0.45, 0.45].forEach((jx, ji) => {
-            staticShop.add(createLowPolyMesh(new THREE.CylinderGeometry(0.18, 0.24, 0.46, 7), '#f8fafc', jx, 1.38, 0.86, false));
-            staticShop.add(createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 8), '#fde047', 1.2 + ji * 0.05, 1.24 + ji * 0.17, 0.85, false));
+          [-1.0, -0.35, 0.30].forEach((jx, ji) => {
+            staticShop.add(createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.21, 0.42, 7), '#f8fafc', jx, floorY + 1.24, 1.85, false));
+            staticShop.add(createLowPolyMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 8), '#fde047', 1.0 + ji * 0.04, floorY + 1.10 + ji * 0.15, 1.85, false));
           });
+          staticShop.add(
+            createLowPolyMesh(new THREE.CylinderGeometry(0.32, 0.24, 0.22, 7), '#c48334', -1.98, floorY + 0.84, d * 0.5 + 0.74, false),
+            createLowPolyMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 7), '#fef08a', -1.98, floorY + 0.96, d * 0.5 + 0.74, false)
+          );
         } else if (shopId === 'shop_fish') {
-          staticShop.add(mkBox(2.8, 0.24, 0.82, '#38bdf8', -0.2, 1.24, 0.85, 430, false));
+          staticShop.add(mkOrg(2.6, 0.20, 0.72, '#38bdf8', -0.1, floorY + 1.12, 1.85, 470, false));
           for (let fi = 0; fi < 5; fi++) {
             const fishMesh = (typeof window.createLowPolyFishMesh === 'function')
-              ? window.createLowPolyFishMesh(fi % 2 === 0 ? '#38bdf8' : '#93c5fd', 0.56, fi)
-              : createLowPolyMesh(new THREE.DodecahedronGeometry(0.18, 0), '#60a5fa', 0, 0, 0, false);
-            fishMesh.position.set(-1.3 + fi * 0.56, 1.44, 0.84 + (fi % 2) * 0.12);
+              ? window.createLowPolyFishMesh(fi % 2 === 0 ? '#38bdf8' : '#93c5fd', 0.52, fi)
+              : createLowPolyMesh(new THREE.DodecahedronGeometry(0.16, 0), '#60a5fa', 0, 0, 0, false);
+            fishMesh.position.set(-1.15 + fi * 0.54, floorY + 1.30, 1.82 + (fi % 2) * 0.12);
             fishMesh.rotation.y = fi * 0.5;
             grp.add(fishMesh);
           }
+          staticShop.add(
+            createLowPolyMesh(new THREE.CylinderGeometry(0.34, 0.26, 0.24, 7), '#b45309', -1.98, floorY + 0.85, d * 0.5 + 0.74, false),
+            createLowPolyMesh(new THREE.DodecahedronGeometry(0.22, 0), '#d6c19d', -2.25, floorY + 1.85, d * 0.5 + 1.75, false)
+          );
         } else if (shopId === 'shop_grain') {
-          [-1.4, -0.6, 0.2].forEach((gx, gi) => {
-            const sack = createLowPolyMesh(new THREE.IcosahedronGeometry(0.32, 0), gi % 2 === 0 ? '#eab308' : '#d6bc90', gx, 1.36, 0.86, false);
+          [-1.1, -0.35, 0.4].forEach((gx, gi) => {
+            const sack = createLowPolyMesh(new THREE.IcosahedronGeometry(0.28, 0), gi % 2 === 0 ? '#eab308' : '#d6bc90', gx, floorY + 1.22, 1.85, false);
             sack.scale.set(1.0, 0.85, 1.0);
             staticShop.add(sack);
           });
           for (let bi = 0; bi < 3; bi++) {
-            const bread = createLowPolyMesh(new THREE.DodecahedronGeometry(0.22, 0), '#d97706', 1.15 + (bi - 1) * 0.26, 1.28, 0.85, false);
+            const bread = createLowPolyMesh(new THREE.DodecahedronGeometry(0.20, 0), '#d97706', 1.1 + (bi - 1) * 0.24, floorY + 1.14, 1.85, false);
             bread.scale.set(1.1, 0.55, 1.3);
             staticShop.add(bread);
           }
+          staticShop.add(
+            createLowPolyMesh(new THREE.CylinderGeometry(0.34, 0.25, 0.22, 7), '#c48334', -1.98, floorY + 0.84, d * 0.5 + 0.74, false),
+            createLowPolyMesh(new THREE.ConeGeometry(0.26, 0.24, 6), '#eab308', -1.98, floorY + 1.02, d * 0.5 + 0.74, false),
+            createLowPolyMesh(new THREE.IcosahedronGeometry(0.34, 0), '#cbb692', -1.35, floorY + 0.34, d * 0.5 + 0.78, true)
+          );
         } else if (shopId === 'shop_cloth') {
           const clothCols = ['#ef4444', '#3b82f6', '#facc15', '#10b981', '#a855f7'];
           clothCols.forEach((cc, ci) => {
-            const roll = createLowPolyMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.65, 7), cc, -1.4 + ci * 0.68, 1.28, 0.86, false);
+            const roll = createLowPolyMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.62, 7), cc, -1.2 + ci * 0.60, floorY + 1.16, 1.85, false);
             roll.rotation.z = Math.PI * 0.5;
             staticShop.add(roll);
           });
+          ['#dc2626', '#1d4ed8', '#eab308'].forEach((cc, ci) => {
+            staticShop.add(mkOrg(0.36, 1.15, 0.08, cc, -2.0 + ci * 0.42, floorY + 1.85, d * 0.5 + 1.82, 480 + ci, false));
+          });
         }
 
-        // 상점 앞 상인 NPC
+        // 5) 돌출형 간판 완전 제거 · 벽면 밀착 상징 그림 명판만 부착 (글자 없음)
+        const wallPlaque = _createWallEmblemPlaque(proj.signSymbol || 'milk');
+        wallPlaque.position.set(0, floorY + 3.56, d * 0.5 + 0.08);
+        grp.add(wallPlaque);
+
+        // 6) 건물 안쪽 카운터 뒤 상인 NPC
         if (typeof window.createLowPolyPersonMesh === 'function') {
           const keeper = window.createLowPolyPersonMesh(proj.shopkeeperPreset || 'villager', proj.shopkeeperIdx || 1);
-          keeper.position.set(0, 0.24, -0.2);
+          keeper.position.set(0, floorY + 0.04, 0.62);
           grp.add(keeper);
           ref.npc = keeper;
         }
@@ -2493,16 +3308,418 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       }
       grp.add(staticShop);
 
-      // Stage 1+ 회전 고려 충돌 박스 (도로 비침해)
-      const yaw = proj.yaw || 0;
-      const ac = Math.abs(Math.cos(yaw)), as = Math.abs(Math.sin(yaw));
-      const hw = 2.6 * ac + 1.8 * as;
-      const hd = 2.6 * as + 1.8 * ac;
-      const colBox = { minX: proj.pos.x - hw, maxX: proj.pos.x + hw, minZ: proj.pos.z - hd, maxZ: proj.pos.z + hd };
-      if (typeof colliders !== 'undefined' && Array.isArray(colliders)) {
+      // Stage 1 미완공 골조만 1층 충돌 박스 유지 (Stage 2+는 높이 기반 platforms로 1층 차단 & 2층 앞 테라스 자유 통행)
+      if (stage === 1 && typeof colliders !== 'undefined' && Array.isArray(colliders)) {
+        const ac = Math.abs(Math.cos(yaw)), as = Math.abs(Math.sin(yaw));
+        const hw = (w * 0.5) * ac + (d * 0.5) * as;
+        const hd = (w * 0.5) * as + (d * 0.5) * ac;
+        const colBox = { minX: proj.pos.x - hw, maxX: proj.pos.x + hw, minZ: proj.pos.z - hd, maxZ: proj.pos.z + hd };
         colliders.push(colBox);
         this._shopDynColliders[shopId].push(colBox);
       }
+    },
+
+    buildMarketStreet() {
+      const mGrp = new THREE.Group();
+      if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(mGrp);
+      this._marketStreetGroup = mGrp;
+      this.futureShopRefs = [];
+      this._futureShopDynColliders = [];
+      this._marketStreetDynColliders = [];
+      this._marketStreetDynPlatforms = [];
+
+      const pushCol = (cBox) => {
+        if (typeof colliders !== 'undefined' && Array.isArray(colliders)) {
+          colliders.push(cBox);
+          this._marketStreetDynColliders.push(cBox);
+        }
+      };
+      const pushPlat = (pObj) => {
+        if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+          platforms.push(pObj);
+          this._marketStreetDynPlatforms.push(pObj);
+        }
+      };
+
+      const woodCol = '#6b4226';
+      const trimCol = '#cbb591';
+      const darkVoid = '#23170f';
+
+      // 1) 비정형 돌바닥 + 건물/아치/천막 그림자 정상 투영 (receiveShadow = true + _isGroundSurface = true)
+      const paveGrp = new THREE.Group();
+      const paverCols = ['#e3d5bc', '#d6c4a4', '#cab491', '#ebe0cb', '#bfa884', '#dcccb0'];
+      const hashP = (v) => {
+        const s = Math.sin(v * 91.7 + 157.3) * 43758.5453;
+        return s - Math.floor(s);
+      };
+      const addCobble = (px, pz, pw, pd, seed) => {
+        const gy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px, pz) : 0.25;
+        const gx1 = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px + 0.6, pz) : gy;
+        const gz1 = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px, pz + 0.6) : gy;
+        const col = paverCols[Math.floor(hashP(seed) * paverCols.length) % paverCols.length];
+        const geo = (typeof createOrganicBoxGeo === 'function')
+          ? createOrganicBoxGeo(pw, 0.16, pd, seed, 0.06, 0.95, 1)
+          : new THREE.BoxGeometry(pw, 0.16, pd);
+        const slab = createLowPolyMesh(geo, col, px, gy - 0.035 + (hashP(seed + 1) - 0.5) * 0.022, pz, false);
+        slab.rotation.y = (hashP(seed + 2) - 0.5) * 0.22;
+        slab.rotation.z = Math.atan2(gx1 - gy, 0.6) * 0.6;
+        slab.rotation.x = -Math.atan2(gz1 - gy, 0.6) * 0.6;
+        paveGrp.add(slab);
+      };
+      let cSeed = 31;
+      let rIdx = 0;
+      for (let gz = -36.5; gz <= 26.5; gz += 1.38, rIdx++) {
+        const inCross = (gz >= -8.0 && gz <= -1.6);
+        const inPlaza = (gz < -27.5 || gz > 18.0);
+        const xSpan = inCross ? 10.8 : (inPlaza ? 6.4 : 5.6);
+        const stag = (rIdx % 2 === 1) ? 0.68 : 0.0;
+        for (let gx = -xSpan + stag; gx <= xSpan - 0.3; gx += 1.48) {
+          const pw = 1.14 + hashP(cSeed) * 0.42;
+          const pd = 0.96 + hashP(cSeed + 3) * 0.36;
+          addCobble(gx + (hashP(cSeed + 5) - 0.5) * 0.18, gz + (hashP(cSeed + 7) - 0.5) * 0.16, pw, pd, cSeed);
+          cSeed += 7;
+        }
+      }
+      if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+        mergeStaticLowPolyGroupToVertexColor(paveGrp, { registerWall: false, castShadow: false });
+        paveGrp.traverse(ch => {
+          if (ch.isMesh) {
+            ch.castShadow = false;
+            ch.receiveShadow = true;
+          }
+        });
+      }
+      paveGrp.userData._isGroundSurface = true;
+      mGrp.add(paveGrp);
+
+      // 2) 북측(z = -27.2) · 남측(z = +17.6) 완전 반원형 1세기 석조 거리 아치문 — 스팬드럴 일체형 ExtrudeGeometry + 13개 홍예석!
+      [-27.2, 17.6].forEach((az, ai) => {
+        const ay = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(0, az) : 0.25;
+        const archGrp = new THREE.Group();
+        archGrp.position.set(0, ay, az);
+        const halfW = 5.85, archR = 3.10, springY = 2.55, topY = 7.05, archDepth = 2.40;
+        const archShape = new THREE.Shape();
+        archShape.moveTo(-halfW, 0);
+        archShape.lineTo(-archR, 0);
+        archShape.lineTo(-archR, springY);
+        archShape.absarc(0, springY, archR, Math.PI, 0, true);
+        archShape.lineTo(archR, 0);
+        archShape.lineTo(halfW, 0);
+        archShape.lineTo(halfW, topY);
+        archShape.lineTo(-halfW, topY);
+        archShape.closePath();
+
+        const extGeo = new THREE.ExtrudeGeometry(archShape, {
+          depth: archDepth,
+          bevelEnabled: true,
+          bevelThickness: 0.05,
+          bevelSize: 0.04,
+          bevelSegments: 1,
+          curveSegments: 18
+        });
+        extGeo.translate(0, 0, -archDepth * 0.5);
+        const uvAttr = extGeo.attributes && extGeo.attributes.uv;
+        if (uvAttr) {
+          const uvScale = 1 / 3.2;
+          for (let ui = 0; ui < uvAttr.count; ui++) {
+            uvAttr.setXY(ui, uvAttr.getX(ui) * uvScale, uvAttr.getY(ui) * uvScale);
+          }
+          uvAttr.needsUpdate = true;
+        }
+        const archBody = new THREE.Mesh(extGeo, _getJudeanBrickMaterial(ai % 3));
+        archBody.castShadow = true;
+        archBody.receiveShadow = true;
+        archGrp.add(archBody);
+
+        // 좌우 기둥 충돌체 (통로 폭 6.2m, 2층 앞 테라스 x=+-6.14 밖과 겹치지 않음)
+        pushCol({ minX: -5.85, maxX: -3.10, minZ: az - 1.25, maxZ: az + 1.25 });
+        pushCol({ minX:  3.10, maxX:  5.85, minZ: az - 1.25, maxZ: az + 1.25 });
+
+        const aStatic = new THREE.Group();
+        // 반원 곡선 전체를 빈틈없이 감싸는 13개 쐐기 홍예석(Voussoirs) + 중앙 쐐기돌(Keystone)
+        for (let k = 0; k <= 12; k++) {
+          const theta = Math.PI * (k / 12);
+          const isKey = (k === 6);
+          const rPos = archR + 0.24;
+          const vx = Math.cos(theta) * rPos;
+          const vy = springY + Math.sin(theta) * rPos;
+          const vGeo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(isKey ? 0.68 : 0.62, isKey ? 0.64 : 0.48, archDepth + (isKey ? 0.28 : 0.18), 620 + ai * 30 + k, 0.045, 0.96, 1)
+            : new THREE.BoxGeometry(isKey ? 0.68 : 0.62, isKey ? 0.64 : 0.48, archDepth + (isKey ? 0.28 : 0.18));
+          const vStone = createLowPolyMesh(vGeo, isKey ? '#e8d7b8' : ((k % 2 === 0) ? '#dfd0b4' : '#cfb892'), vx, vy, 0, true);
+          vStone.rotation.z = theta - Math.PI * 0.5;
+          aStatic.add(vStone);
+        }
+        // 기둥 임포스트 받침돌 & 상단 불규칙 파라펫 코핑
+        [-4.48, 4.48].forEach((ix, ii) => {
+          const iGeo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(2.85, 0.26, archDepth + 0.22, 650 + ai * 10 + ii, 0.04, 0.96, 1)
+            : new THREE.BoxGeometry(2.85, 0.26, archDepth + 0.22);
+          aStatic.add(createLowPolyMesh(iGeo, '#d7c099', ix, springY, 0, true));
+        });
+        for (let ci = -4; ci <= 4; ci++) {
+          const cGeo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(1.18, 0.28, archDepth + 0.16, 680 + ai * 20 + ci, 0.045, 0.96, 1)
+            : new THREE.BoxGeometry(1.18, 0.28, archDepth + 0.16);
+          aStatic.add(createLowPolyMesh(cGeo, (ci % 2 === 0) ? '#e0cca9' : '#cfb790', ci * 1.24, topY + 0.14, 0, true));
+        }
+        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+          mergeStaticLowPolyGroupToVertexColor(aStatic, { registerWall: false, castShadow: true });
+        }
+        archGrp.add(aStatic);
+        mGrp.add(archGrp);
+      });
+
+      // 3) 건물 이음새 석조 필라스터(x = ±5.85) 및 양벽 밀착 상공 황마 천막 4기 (시작·끝이 양쪽 건물에 정확히 부착!)
+      [-20.8, -14.4, 4.8, 11.2].forEach((sz, si) => {
+        const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(0, sz) : 0.25;
+        [-5.85, 5.85].forEach(px => {
+          mGrp.add(_createBrickBoxMesh(0.62, 5.9, 0.62, px, sy + 2.95, sz, si % 3));
+        });
+        const shadeGrp = new THREE.Group();
+        shadeGrp.position.set(0, sy + 5.55, sz);
+        const beam1 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.2, 5), woodCol, 0, 0.12, -1.0, false);
+        beam1.rotation.z = Math.PI * 0.5;
+        const beam2 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.2, 5), woodCol, 0, 0.12, 1.0, false);
+        beam2.rotation.z = Math.PI * 0.5;
+        shadeGrp.add(beam1, beam2);
+        const cloth = _createDrapedCanopyMesh(11.8, 2.45, _getBurlapAwningMaterial(si), 700 + si, 0.26);
+        shadeGrp.add(cloth);
+        mGrp.add(shadeGrp);
+      });
+
+      // 공용 1세기 2층 연접 석조 가옥 빌더 (3D 돌출 석재 + BumpMap 벽돌 + 2층 옥상 테라스/다락방)
+      const buildLimestoneBuildingShell = (opts) => {
+        const {
+          x, z, yaw, w, h, d, variant = 0, twoStory = true, ladder = false,
+          closedShopSymbol = null, awningTone = 0, openSideSeam = true, backRow = false
+        } = opts;
+        const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(x, z) : 0.25;
+        const bGrp = new THREE.Group();
+        bGrp.position.set(x, by, z);
+        bGrp.rotation.y = yaw || 0;
+
+        // 1층 본체 + 바닥/천장
+        bGrp.add(
+          _createBrickBoxMesh(w, h, d, 0, h * 0.5, 0, variant),
+          _createBrickBoxMesh(w + 0.08, 0.24, d + 0.08, 0, h + 0.04, 0, variant),
+          _createBrickBoxMesh(w + 0.04, 0.54, 0.34, 0, h + 0.36, d * 0.5 - 0.17, variant)
+        );
+        const isCrossAlleyBay = !backRow && (Math.abs(z - (-11.2)) < 0.5 || Math.abs(z - 1.6) < 0.5);
+        const uW = isCrossAlleyBay ? w * 0.60 : w * 0.90;
+        const uH = 2.70;
+        const uD = d * 0.54;
+        const uZ = -d * 0.5 + uD * 0.5 + 0.08;
+        if (twoStory) {
+          bGrp.add(
+            _createBrickBoxMesh(uW, uH, uD, 0, h + uH * 0.5 + 0.12, uZ, (variant + 1) % 3),
+            _createBrickBoxMesh(uW + 0.14, 0.22, uD + 0.14, 0, h + uH + 0.20, uZ, (variant + 1) % 3)
+          );
+        }
+
+        const decStatic = new THREE.Group();
+        const mkDec = (bw, bh, bd, col, lx, ly, lz, sd) => {
+          const geo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(bw, bh, bd, sd, 0.04, 0.96, 1)
+            : new THREE.BoxGeometry(bw, bh, bd);
+          return createLowPolyMesh(geo, col, lx, ly, lz, false);
+        };
+
+        _addSculptedStoneRelief(decStatic, w, h, d, 0, Math.abs(Math.round(x * 13 + z * 19)) + variant, {
+          closedShop: Boolean(closedShopSymbol),
+          skipCenterDoor: !closedShopSymbol
+        });
+        if (twoStory) {
+          const uWinX = isCrossAlleyBay ? 0.55 : 1.0;
+          _addSculptedStoneRelief(decStatic, uW, uH, uD, h + 0.12, Math.abs(Math.round(x * 7 + z * 23)) + 99, {
+            skipParapet: true,
+            zOffset: uZ,
+            skipWindowX: uWinX
+          });
+          if (typeof createOrganicWindowGroup === 'function') {
+            const uw = createOrganicWindowGroup(0.84, 0.96, '#cfa876', trimCol, darkVoid, Math.abs(Math.round(x + z)) + 51);
+            uw.position.set(uWinX, h + 1.42, -d * 0.5 + uD + 0.14);
+            decStatic.add(uw);
+          }
+        }
+
+        if (closedShopSymbol) {
+          // 추후 개장 예정 상점: 닫힌 목재 상점 덧문 + 천막 + 벽부착 상징 명판(돌출 간판 제거!)
+          decStatic.add(
+            mkDec(3.2, 2.55, 0.22, darkVoid, 0, 1.32, d * 0.5 + 0.04, 801),
+            mkDec(1.48, 2.42, 0.14, '#7c4722', -0.78, 1.28, d * 0.5 + 0.12, 802),
+            mkDec(1.48, 2.42, 0.14, '#703e1d',  0.78, 1.28, d * 0.5 + 0.12, 803),
+            mkDec(3.8, 0.28, 0.42, '#5c3114', 0, 2.72, d * 0.5 + 0.14, 804)
+          );
+          const foldedCloth = _createDrapedCanopyMesh(5.2, 1.05, _getBurlapAwningMaterial(awningTone), 810, 0.08);
+          foldedCloth.position.set(0, 2.90, d * 0.5 + 0.52);
+          foldedCloth.rotation.x = 0.48;
+          bGrp.add(foldedCloth);
+          if (typeof createBuildingAmphoraProp === 'function') {
+            const j1 = createBuildingAmphoraProp(0.95, '#c26533', '#8f471e');
+            j1.position.set(-2.25, 0, d * 0.5 + 0.65);
+            const j2 = createBuildingAmphoraProp(0.80, '#b86232', '#7c3a18');
+            j2.position.set(2.25, 0, d * 0.5 + 0.58);
+            decStatic.add(j1, j2);
+          }
+          const wallPlaque = _createWallEmblemPlaque(closedShopSymbol);
+          wallPlaque.position.set(0, 3.52, d * 0.5 + 0.10);
+          bGrp.add(wallPlaque);
+        } else {
+          // 장식용 1세기 석조 가옥: 아치형 목재 출입문 + 나무 덧문 창 + 옥상 사다리/항아리
+          decStatic.add(
+            mkDec(1.55, 2.35, 0.18, darkVoid, -0.9, 1.18, d * 0.5 + 0.04, 820),
+            mkDec(1.32, 2.22, 0.12, '#6b3d1e', -0.9, 1.14, d * 0.5 + 0.10, 821),
+            mkDec(1.95, 0.24, 0.34, trimCol, -0.9, 2.46, d * 0.5 + 0.10, 822),
+            mkDec(0.92, 0.96, 0.14, '#7c4318', 1.4, 2.25, d * 0.5 + 0.08, 823),
+            mkDec(1.18, 0.16, 0.26, '#5c3114', 1.4, 2.78, d * 0.5 + 0.10, 824)
+          );
+          if (ladder) {
+            [-0.28, 0.28].forEach(lx => {
+              decStatic.add(createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.055, h + 0.5, 5), woodCol, 2.15 + lx, (h + 0.5) * 0.5, d * 0.5 + 0.24, false));
+            });
+            for (let r = 0; r < 6; r++) {
+              const rung = createLowPolyMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 5), woodCol, 2.15, 0.65 + r * 0.62, d * 0.5 + 0.24, false);
+              rung.rotation.z = Math.PI * 0.5;
+              decStatic.add(rung);
+            }
+          }
+          if (typeof createBuildingAmphoraProp === 'function') {
+            const dj = createBuildingAmphoraProp(0.90, '#c26533', '#8f471e');
+            dj.position.set(0.3, 0, d * 0.5 + 0.52);
+            decStatic.add(dj);
+          }
+        }
+        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+          mergeStaticLowPolyGroupToVertexColor(decStatic, { registerWall: false, castShadow: true });
+        }
+        bGrp.add(decStatic);
+        mGrp.add(bGrp);
+
+        const cyaw = yaw || 0;
+        if (backRow) {
+          const ac = Math.abs(Math.cos(cyaw)), as = Math.abs(Math.sin(cyaw));
+          const hw = (w * 0.5) * ac + (d * 0.5) * as;
+          const hd = (w * 0.5) * as + (d * 0.5) * ac;
+          pushCol({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
+        }
+
+        if (!backRow) {
+          // 1층은 높이 기반 platforms로 차단하고, 2층 앞쪽 테라스 전 구간은 이음새 포함 자유 보행 허용 (무한 높이 colliders 제거!)
+          const sinY = Math.sin(cyaw), cosY = Math.cos(cyaw);
+          const toWorldRect = (lx0, lx1, lz0, lz1, extra) => {
+            const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([lx, lz]) => ({
+              wx: x + lx * cosY + lz * sinY,
+              wz: z - lx * sinY + lz * cosY
+            }));
+            return Object.assign({
+              minX: Math.min(...pts.map(p => p.wx)),
+              maxX: Math.max(...pts.map(p => p.wx)),
+              minZ: Math.min(...pts.map(p => p.wz)),
+              maxZ: Math.max(...pts.map(p => p.wz))
+            }, extra);
+          };
+          pushPlat(toWorldRect(-w * 0.5 - 0.08, w * 0.5 + 0.08, -d * 0.5, d * 0.5, { topY: by + h + 0.16 }));
+          pushPlat(toWorldRect(-w * 0.5, w * 0.5, d * 0.5 - 0.34, d * 0.5, { topY: by + h + 0.78, passUnderY: by + h - 0.55, wallOnly: true }));
+          if (twoStory) {
+            pushPlat(toWorldRect(-uW * 0.5, uW * 0.5, uZ - uD * 0.5, uZ + uD * 0.5, { topY: by + h + 2.90, passUnderY: by + h - 0.55, wallOnly: true }));
+          }
+        }
+        return { by, group: bGrp };
+      };
+
+      // 4) 추후 개장 예정 상점 건물 4채 선배치 + 건물 위 캡슐안내문
+      FUTURE_SHOP_SLOTS.forEach((fs, idx) => {
+        const res = buildLimestoneBuildingShell({
+          x: fs.pos.x,
+          z: fs.pos.z,
+          yaw: fs.yaw,
+          w: 6.4,
+          h: 4.1,
+          d: 5.0,
+          twoStory: true,
+          variant: idx % 3,
+          closedShopSymbol: fs.signSymbol,
+          awningTone: fs.awningTone
+        });
+        const lbl = (typeof createWorldLabel === 'function')
+          ? createWorldLabel(`⏳ ${fs.icon} ${fs.name} (추후 개장 예정)`)
+          : null;
+        const offX = fs.yaw > 0 ? 2.0 : -2.0;
+        this.futureShopRefs.push({
+          id: fs.id,
+          slot: fs,
+          label: lbl,
+          pos: new THREE.Vector3(fs.pos.x + offX, res.by + 5.65, fs.pos.z)
+        });
+      });
+
+      // 5) 거리 조성용 무기능 1세기 2층 석조 가옥 8채(전열 4 + 후열 스카이라인 4)
+      DECORATIVE_STREET_BUILDINGS.forEach(db => {
+        buildLimestoneBuildingShell(db);
+      });
+
+      // 6) 상점 건물 2층 등반용 외부 9단 돌계단 4기 (4개 연접 블록 각각 중앙 횡단 골목 외벽 부착 · 원래 가옥 스타일!)
+      const stairConfigs = [
+        { sideX: -1, zCenter: -7.25 }, // 서북 블록 남측 외벽
+        { sideX:  1, zCenter: -7.25 }, // 동북 블록 남측 외벽
+        { sideX: -1, zCenter: -2.35 }, // 서남 블록 북측 외벽
+        { sideX:  1, zCenter: -2.35 }  // 동남 블록 북측 외벽
+      ];
+      const alleySignForZ = (zc) => (zc < -5.0 ? -1 : 1); // -7.25 -> +Z가 골목 중앙 방향, -2.35 -> -Z가 골목 중앙 방향
+      stairConfigs.forEach((sc, sci) => {
+        const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(sc.sideX * 8.3, sc.zCenter) : 0.25;
+        const stGrp = new THREE.Group();
+        const stStatic = new THREE.Group();
+        const stepCount = 9;
+        const stepW = 1.45;
+        const xStart = sc.sideX * 6.0;
+        const xEnd = sc.sideX * 10.6;
+        const spanX = Math.abs(xEnd - xStart);
+        const stepRun = spanX / stepCount;
+        const totalRise = 4.16;
+        const outerDirZ = -alleySignForZ(sc.zCenter);
+
+        for (let s = 1; s <= stepCount; s++) {
+          const sh = (totalRise / stepCount) * s;
+          const sxPos = sc.sideX * (6.0 + (s - 0.5) * stepRun);
+          const geo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(stepRun + 0.05, sh, stepW, 910 + sci * 30 + s, 0.03, 0.98, 1)
+            : new THREE.BoxGeometry(stepRun + 0.05, sh, stepW);
+          stStatic.add(createLowPolyMesh(geo, (s % 2 === 0) ? trimCol : '#d6c3a4', sxPos, by + sh * 0.5, sc.zCenter, true));
+          // 계단 외곽 일체형 돌벽 난간
+          const railH = sh + 0.44;
+          const railGeo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(stepRun + 0.06, railH, 0.22, 950 + sci * 30 + s, 0.03, 0.98, 1)
+            : new THREE.BoxGeometry(stepRun + 0.06, railH, 0.22);
+          stStatic.add(createLowPolyMesh(railGeo, '#cbb796', sxPos, by + railH * 0.5, sc.zCenter + outerDirZ * (stepW * 0.5 - 0.10), false));
+
+          pushPlat({
+            minX: sxPos - stepRun * 0.62,
+            maxX: sxPos + stepRun * 0.62,
+            minZ: sc.zCenter - stepW * 0.55,
+            maxZ: sc.zCenter + stepW * 0.55,
+            topY: by + sh
+          });
+        }
+        // 계단 꼭대기 → 인접 2층 상점 테라스 연결 착지 발판
+        const topX = sc.sideX * 10.6;
+        const connZ0 = (sc.zCenter < -5.0) ? -9.2 : -3.1;
+        const connZ1 = (sc.zCenter < -5.0) ? -6.5 : -0.4;
+        pushPlat({
+          minX: Math.min(sc.sideX * 9.0, topX) - 0.3,
+          maxX: Math.max(sc.sideX * 9.0, topX) + 0.3,
+          minZ: connZ0,
+          maxZ: connZ1,
+          topY: by + totalRise,
+          passUnderY: by + totalRise - 0.75
+        });
+        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+          mergeStaticLowPolyGroupToVertexColor(stStatic, { registerWall: true, castShadow: true });
+        }
+        stGrp.add(stStatic);
+        mGrp.add(stGrp);
+      });
     },
 
     buildVillageBulletinBoard() {
@@ -2810,12 +4027,12 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
           : ((typeof window.createLowPolyAnimalMesh === 'function')
             ? window.createLowPolyAnimalMesh('sheep', 1.05)
             : new THREE.Group());
-        const collar = createLowPolyMesh(new THREE.TorusGeometry(0.24, 0.05, 5, 8), ss.collar, 0, 0.78, 0.42, false);
+        const collar = createLowPolyMesh(new THREE.TorusGeometry(0.24, 0.05, 5, 8), ss.collar, 0, 0.78, 0.45, false);
         sm.add(collar);
         sm.position.set(sx, sy, sz);
         sm.rotation.y = idx * 1.4;
         if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(sm);
-        this.pastureSheep.push({
+        const sheepEntry = {
           id: `sheep_${idx}`,
           careKind: ss.careKind,
           mesh: sm,
@@ -2826,7 +4043,11 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
           cooldown: 0,
           waitTimer: idx * 0.7,
           phase: idx * 1.5
-        });
+        };
+        if (ss.careKind === 'wool') {
+          this._setSheepWoolFullness(sheepEntry, 1.0);
+        }
+        this.pastureSheep.push(sheepEntry);
       });
 
       if (this.pastureLabel) try { this.pastureLabel.remove(); } catch (e) {}
@@ -2844,75 +4065,164 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
     },
 
     buildCustomerNpcs() {
+      if (Array.isArray(this.customerNpcs)) {
+        this.customerNpcs.forEach(cn => { if (cn && cn.label) try { cn.label.remove(); } catch (e) {} });
+      }
       this.customerNpcs = [];
-      const specs = [
-        { preset: 'woman',    idx: 5,  hx: -5.5, hz: -14.0 },
-        { preset: 'villager', idx: 11, hx:  5.5, hz: -12.0 },
-        { preset: 'child',    idx: 2,  hx:  4.5, hz:   6.0 }
-      ];
-      specs.forEach((sp, i) => {
+      this._activeShopperIdx = -1;
+      this._nextShopperCooldown = 5.0;
+      this._nextShopperCursor = 0;
+      this._nextShopCursor = 0;
+
+      VILLAGER_CUSTOMERS.forEach((sp, i) => {
         const gy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(sp.hx, sp.hz) : 0.25;
         const mesh = (typeof window.createLowPolyPersonMesh === 'function')
           ? window.createLowPolyPersonMesh(sp.preset, sp.idx)
           : new THREE.Group();
         mesh.position.set(sp.hx, gy, sp.hz);
         if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(mesh);
+        const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel(`🙂 ${sp.name}`) : null;
+        if (lbl) lbl.style.opacity = '0';
         this.customerNpcs.push({
+          name: sp.name,
           mesh,
+          label: lbl,
           homeX: sp.hx,
           homeZ: sp.hz,
+          state: 'strolling',
           targetShopId: null,
-          phase: i * 2.1,
-          hopTimer: 0
+          browseTimer: 0,
+          hopTimer: 0,
+          waitTimer: 1.0 + i * 0.4,
+          wanderX: sp.hx,
+          wanderZ: sp.hz,
+          phase: i * 1.37
         });
       });
     },
 
     updateCustomerNpcs(dt, now) {
+      if (!Array.isArray(this.customerNpcs) || this.customerNpcs.length === 0) return;
       const econ = this.getEconomySummary();
       const stockedShops = SHOPS_ORDER.filter(sid => (econ.stockByShop[sid] || 0) > 0 && this.getBuildProgress(sid).completed);
 
-      // 1) 재고 있는 상점마다 3.6초 주기로 NPC 손님 구매 확정 처리
-      SHOPS_ORDER.forEach(sid => {
-        if ((econ.stockByShop[sid] || 0) > 0 && this.getBuildProgress(sid).completed) {
-          this._customerSaleTimers[sid] = (this._customerSaleTimers[sid] || 0) + dt;
-          if (this._customerSaleTimers[sid] >= 3.6) {
-            this._customerSaleTimers[sid] = 0;
-            this.processNpcShopPurchase(sid);
+      // 1) 전역 순차 방문 스케줄러 (한 번에 오직 1명의 주민만 상점 방문 · 느긋한 12~15초 간격!)
+      if (this._activeShopperIdx < 0) {
+        if (stockedShops.length > 0) {
+          this._nextShopperCooldown -= dt;
+          if (this._nextShopperCooldown <= 0) {
+            const npcIdx = this._nextShopperCursor % this.customerNpcs.length;
+            this._nextShopperCursor = (this._nextShopperCursor + 1) % this.customerNpcs.length;
+            const shopId = stockedShops[this._nextShopCursor % stockedShops.length];
+            this._nextShopCursor = (this._nextShopCursor + 1) % stockedShops.length;
+            const chosen = this.customerNpcs[npcIdx];
+            if (chosen) {
+              chosen.state = 'walking_to_shop';
+              chosen.targetShopId = shopId;
+              chosen.browseTimer = 0;
+              this._activeShopperIdx = npcIdx;
+            }
           }
         } else {
-          this._customerSaleTimers[sid] = 0;
+          this._nextShopperCooldown = Math.max(this._nextShopperCooldown, 3.0);
         }
-      });
+      } else {
+        const activeNpc = this.customerNpcs[this._activeShopperIdx];
+        if (!activeNpc || !activeNpc.targetShopId || (econ.stockByShop[activeNpc.targetShopId] || 0) <= 0) {
+          if (activeNpc) {
+            activeNpc.state = 'strolling';
+            activeNpc.targetShopId = null;
+          }
+          this._activeShopperIdx = -1;
+          this._nextShopperCooldown = 4.0;
+        }
+      }
 
-      // 2) 3D 손님 NPC 상점 앞 이동 및 걷기 애니메이션
+      // 2) 각 1세기 주민 이동 · 상점 구경 · 구매 확정 · 거리 산책 애니메이션
       this.customerNpcs.forEach((npc, idx) => {
-        const assignedShop = stockedShops.length > 0 ? stockedShops[idx % stockedShops.length] : null;
-        const tgt = assignedShop
-          ? (PROJECTS[assignedShop].teleportPos || { x: npc.homeX, z: npc.homeZ })
-          : { x: npc.homeX + Math.sin((now || 0) * 0.0007 + npc.phase) * 3.5, z: npc.homeZ + Math.cos((now || 0) * 0.0006 + npc.phase) * 3.5 };
-        const dx = tgt.x - npc.mesh.position.x;
-        const dz = tgt.z - npc.mesh.position.z;
-        const d = Math.hypot(dx, dz);
-        const speed = assignedShop ? 2.6 : 1.1;
-        if (d > 0.35) {
-          npc.mesh.position.x += (dx / d) * Math.min(d, speed * dt);
-          npc.mesh.position.z += (dz / d) * Math.min(d, speed * dt);
-          npc.mesh.position.y = (typeof getMiracleOpenWorldGroundHeight === 'function')
-            ? getMiracleOpenWorldGroundHeight(npc.mesh.position.x, npc.mesh.position.z)
-            : 0.25;
-          npc.mesh.rotation.y = Math.atan2(dx, dz);
-          if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
-            window.applyMiracleNpcLimbAnimation(npc.mesh, { speed, isMoving: true, strideFactor: 1.4, legAmp: 0.58, armAmp: 0.50 }, dt);
-          }
-        } else {
-          if (assignedShop) {
-            const sp = PROJECTS[assignedShop].pos;
-            npc.mesh.rotation.y = Math.atan2(sp.x - npc.mesh.position.x, sp.z - npc.mesh.position.z);
-          }
+        if (!npc || !npc.mesh) return;
+        const gyBase = (typeof getMiracleOpenWorldGroundHeight === 'function')
+          ? getMiracleOpenWorldGroundHeight(npc.mesh.position.x, npc.mesh.position.z)
+          : 0.25;
+
+        if (npc.hopTimer > 0) npc.hopTimer = Math.max(0, npc.hopTimer - dt);
+
+        let tgtX = npc.homeX;
+        let tgtZ = npc.homeZ;
+        let moveSpeed = 1.05;
+        let shouldMove = false;
+
+        if (npc.state === 'walking_to_shop' && npc.targetShopId && PROJECTS[npc.targetShopId]) {
+          const sp = PROJECTS[npc.targetShopId];
+          tgtX = sp.pos.x > 0 ? 3.4 : -3.4;
+          tgtZ = sp.pos.z;
+          moveSpeed = 2.05;
+          shouldMove = true;
+        } else if (npc.state === 'browsing' && npc.targetShopId && PROJECTS[npc.targetShopId]) {
+          const sp = PROJECTS[npc.targetShopId].pos;
+          npc.mesh.rotation.y = Math.atan2(sp.x - npc.mesh.position.x, sp.z - npc.mesh.position.z);
+          npc.browseTimer -= dt;
           if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
             window.applyMiracleNpcLimbAnimation(npc.mesh, { speed: 0, isMoving: false, strideFactor: 1.4, legAmp: 0.58, armAmp: 0.50 }, dt);
           }
+          if (npc.browseTimer <= 0) {
+            this.processNpcShopPurchase(npc.targetShopId, npc.name);
+            npc.hopTimer = 0.65;
+            npc.state = 'leaving';
+            npc.targetShopId = null;
+            this._activeShopperIdx = -1;
+            this._nextShopperCooldown = 12.0 + Math.random() * 3.0;
+          }
+        } else if (npc.state === 'leaving') {
+          tgtX = npc.homeX;
+          tgtZ = npc.homeZ;
+          moveSpeed = 1.65;
+          shouldMove = true;
+        } else {
+          // 'strolling': 좁은 1세기 골목 보행로(|x| <= 2.7) 내에서 여유롭게 산책
+          npc.waitTimer -= dt;
+          if (npc.waitTimer <= 0) {
+            npc.waitTimer = 3.2 + Math.random() * 3.0;
+            npc.wanderX = Math.max(-2.7, Math.min(2.7, npc.homeX + (Math.random() - 0.5) * 2.2));
+            npc.wanderZ = Math.max(-25.0, Math.min(15.0, npc.homeZ + (Math.random() - 0.5) * 4.5));
+          }
+          tgtX = npc.wanderX;
+          tgtZ = npc.wanderZ;
+          moveSpeed = 1.05;
+          shouldMove = true;
+        }
+
+        if (shouldMove) {
+          const dx = tgtX - npc.mesh.position.x;
+          const dz = tgtZ - npc.mesh.position.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.42) {
+            npc.mesh.position.x += (dx / d) * Math.min(d, moveSpeed * dt);
+            npc.mesh.position.z += (dz / d) * Math.min(d, moveSpeed * dt);
+            npc.mesh.rotation.y = Math.atan2(dx, dz);
+            if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
+              window.applyMiracleNpcLimbAnimation(npc.mesh, { speed: moveSpeed, isMoving: true, strideFactor: 1.4, legAmp: 0.58, armAmp: 0.50 }, dt);
+            }
+          } else {
+            if (npc.state === 'walking_to_shop') {
+              npc.state = 'browsing';
+              npc.browseTimer = 3.2;
+            } else if (npc.state === 'leaving') {
+              npc.state = 'strolling';
+            }
+            if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
+              window.applyMiracleNpcLimbAnimation(npc.mesh, { speed: 0, isMoving: false, strideFactor: 1.4, legAmp: 0.58, armAmp: 0.50 }, dt);
+            }
+          }
+        }
+
+        const hopOffset = npc.hopTimer > 0 ? Math.abs(Math.sin(npc.hopTimer * Math.PI * 3.0)) * 0.35 : 0;
+        npc.mesh.position.y = gyBase + hopOffset;
+
+        if (npc.label && typeof updateWorldLabelPos === 'function' && typeof playerPos !== 'undefined' && playerPos) {
+          const pDist = Math.hypot(playerPos.x - npc.mesh.position.x, playerPos.z - npc.mesh.position.z);
+          const dy = Math.abs(playerPos.y - npc.mesh.position.y);
+          updateWorldLabelPos(npc.label, new THREE.Vector3(npc.mesh.position.x, npc.mesh.position.y + 2.25, npc.mesh.position.z), pDist < 4.5 && dy < 2.8);
         }
       });
     },
@@ -3177,9 +4487,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         }
       };
 
-      // 1) 따뜻한 마을 화로 거리 (6기)
+      // 1) 따뜻한 마을 화로 거리 (6기 — 좁은 골목 양옆 벽 앞 배치)
       if (this.decorations.decor_braziers) {
-        [[-7.2, -18.0], [7.2, -18.0], [-7.2, -6.0], [7.2, -6.0], [-7.2, 6.0], [7.2, 6.0]].forEach(([bx, bz], idx) => {
+        [[-3.5, -24.5], [3.5, -24.5], [-3.5, -4.8], [3.5, -4.8], [-3.5, 14.0], [3.5, 14.0]].forEach(([bx, bz], idx) => {
           const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(bx, bz) : 0.25;
           if (typeof window.createTempleBrazierProp === 'function') {
             const br = window.createTempleBrazierProp(0.92);
@@ -3210,13 +4520,13 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         });
       }
 
-      // 2) 갈릴리 꽃길 정원 (중앙 가로수/꽃밭 24송이 군락)
+      // 2) 갈릴리 꽃길 정원 (북·남 아치 진입 광장 양옆)
       if (this.decorations.decor_flowers) {
         const flowerCols = ['#f43f5e', '#facc15', '#a855f7', '#fb923c', '#38bdf8', '#ec4899'];
         const fGrp = new THREE.Group();
-        for (let i = 0; i < 12; i++) {
-          const z = -22.0 + i * 3.1;
-          [-5.6, 5.6].forEach((fx, sideIdx) => {
+        const flowerZList = [-36.0, -33.6, -31.2, -29.0, 20.0, 22.4, 24.8, 27.2];
+        flowerZList.forEach((z, i) => {
+          [-4.6, 4.6].forEach((fx, sideIdx) => {
             const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fx, z) : 0.25;
             const bed = createLowPolyMesh(new THREE.DodecahedronGeometry(0.42, 0), '#15803d', fx, fy + 0.14, z, false);
             bed.scale.set(1.3, 0.55, 1.3);
@@ -3228,13 +4538,13 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
               fGrp.add(createLowPolyMesh(new THREE.DodecahedronGeometry(0.14, 0), col, fx + ox, fy + 0.36, z + oz, false));
             }
           });
-        }
+        });
         root.add(fGrp);
       }
 
-      // 3) 은혜의 광장 쉼터 분수 (x=0, z=3.0 · 양옆 5m+ 도로 보행 완전 개방)
+      // 3) 은혜의 광장 쉼터 분수 (남쪽 아치 밖 x=0, z=24.2)
       if (this.decorations.decor_fountain) {
-        const fx = 0.0, fz = 3.0;
+        const fx = 0.0, fz = 24.2;
         const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fx, fz) : 0.25;
         const ftn = new THREE.Group();
         ftn.position.set(fx, fy, fz);
@@ -3259,9 +4569,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         pushDecorCol({ minX: fx - 2.0, maxX: fx + 2.0, minZ: fz - 2.0, maxZ: fz + 2.0 });
       }
 
-      // 4) 기쁨의 마을 축제 파티장 (x=+16.5, z=-4.0)
+      // 4) 기쁨의 마을 축제 파티장 (남쪽 아치문 너머 성전 앞 광장 x=0.0, z=33.5)
       if (this.decorations.decor_party) {
-        const px = 16.5, pz = -4.0;
+        const px = 0.0, pz = 33.5;
         const py = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px, pz) : 0.25;
         const pGrp = new THREE.Group();
         pGrp.position.set(px, py, pz);
@@ -3410,11 +4720,26 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       }
     },
 
+    _setSheepWoolFullness(sheepObj, fullness = 1.0) {
+      if (!sheepObj || !sheepObj.mesh) return;
+      const wg = (sheepObj.mesh.userData && sheepObj.mesh.userData.woolGroup)
+        ? sheepObj.mesh.userData.woolGroup
+        : (sheepObj.mesh.children && sheepObj.mesh.children[0]);
+      if (!wg) return;
+      const f = Math.max(0, Math.min(1, fullness));
+      // 양털이 풍성할 때 기본 몸통 부피에서 더 부풀어 오르고, 깎으면 원래 기본 몸통(1.0)으로 복귀
+      wg.scale.set(
+        1.0 + f * 0.26,
+        1.0 + f * 0.22,
+        1.0 + f * 0.16
+      );
+    },
+
     findNearestActionTarget() {
       if (typeof playerPos === 'undefined' || !playerPos) return null;
-      // 1) 중앙 게시판 근접 우선 (4.5m 이내)
+      // 1) 중앙 게시판 근접 우선 (3.1m 이내)
       const dBull = Math.hypot(playerPos.x - BULLETIN_POS.x, playerPos.z - BULLETIN_POS.z);
-      if (dBull < 4.5) {
+      if (dBull < 3.1) {
         return { kind: 'bulletin', dist: dBull };
       }
       // 2) 미완공 1단계 건물 건축 재료 전달
@@ -3430,7 +4755,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
           const canAddStone = this.bag.stone > 0 && pr.stone < pr.stoneReq;
           if (!canAddWood && !canAddStone) continue;
           const d = Math.hypot(playerPos.x - proj.pos.x, playerPos.z - proj.pos.z);
-          if (d < (proj.deliverRadius || 7.0) && d < bestBD) {
+          const deliverMaxD = pid === 'rock_house' ? 10.2 : 6.2;
+          if (d < Math.min(proj.deliverRadius || 7.0, deliverMaxD) && d < bestBD) {
             bestBD = d;
             bestBuild = { kind: 'deliver_build', buildId: pid, project: proj, dist: d };
           }
@@ -3446,14 +4772,14 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         const qty = this.bag[goodId] || 0;
         if (!pr.completed || qty <= 0) continue;
         const d = Math.hypot(playerPos.x - proj.pos.x, playerPos.z - proj.pos.z);
-        if (d < (proj.deliverRadius || 6.4)) {
+        if (d < Math.min(proj.deliverRadius || 6.6, 6.2)) {
           return { kind: 'deliver_goods', shopId: sid, goodId, project: proj, good: GOODS_META[goodId], qty, dist: d };
         }
       }
       // 4) 예루살렘 성전 헌금함 (0, 54)
       const oPos = ACTIVITY_SPOTS.temple.offerPos;
       const dOffer = Math.hypot(playerPos.x - oPos.x, playerPos.z - oPos.z);
-      if (dOffer < 5.5) {
+      if (dOffer < 3.2) {
         const econ = this.getEconomySummary();
         return {
           kind: 'offer_temple',
@@ -3466,13 +4792,13 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       // 5) 갈릴리 선착장 낚시터 (-94, -68)
       const fPos = ACTIVITY_SPOTS.fishing.pos;
       const dFish = Math.hypot(playerPos.x - fPos.x, playerPos.z - fPos.z);
-      if (dFish < 5.5) {
+      if (dFish < 3.4) {
         return { kind: 'fish_spot', unlocked: this.isActivityUnlocked('fishing'), hits: this.fishingHits || 0, dist: dFish };
       }
       // 6) 야곱의 우물 물 긷기 (-32, -12)
       const wPos = ACTIVITY_SPOTS.well.pos;
       const dWell = Math.hypot(playerPos.x - wPos.x, playerPos.z - wPos.z);
-      if (dWell < 5.5) {
+      if (dWell < 3.1) {
         return { kind: 'draw_water', unlocked: this.isActivityUnlocked('well'), dist: dWell };
       }
       // 7) 씨앗 수풀 (밭 step===2 & 보유 씨앗 여유)
@@ -3480,20 +4806,22 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         for (let i = 0; i < ACTIVITY_SPOTS.seed_bush.positions.length; i++) {
           const bp = ACTIVITY_SPOTS.seed_bush.positions[i];
           const db = Math.hypot(playerPos.x - bp.x, playerPos.z - bp.z);
-          if (db < 3.6) {
+          if (db < 2.15) {
             return { kind: 'find_seed', bushPos: bp, dist: db };
           }
         }
       }
-      // 8) 5단계 농사 밭 (-32, 4)
+      // 8) 5단계 농사 밭 (-32, 4 — 밭 외곽선 기준 1.45m 이내 가까이 섰을 때 표시)
       const fmPos = ACTIVITY_SPOTS.farm.pos;
-      const dFarm = Math.hypot(playerPos.x - fmPos.x, playerPos.z - fmPos.z);
-      if (dFarm < 6.0) {
-        return { kind: 'farm_plot', unlocked: this.isActivityUnlocked('farm'), step: this.farm.step || 0, subProgress: this.farm.subProgress || 0, dist: dFarm };
+      const farmEdgeDx = Math.max(0, Math.abs(playerPos.x - fmPos.x) - 4.7);
+      const farmEdgeDz = Math.max(0, Math.abs(playerPos.z - fmPos.z) - 3.5);
+      const dFarmEdge = Math.hypot(farmEdgeDx, farmEdgeDz);
+      if (dFarmEdge < 1.45) {
+        return { kind: 'farm_plot', unlocked: this.isActivityUnlocked('farm'), step: this.farm.step || 0, subProgress: this.farm.subProgress || 0, dist: dFarmEdge };
       }
-      // 9) 양떼 목장 양 돌보기
+      // 9) 양떼 목장 양 돌보기 (양 바로 옆 2.05m 이내로 다가가야 표시!)
       let bestSheep = null;
-      let bestSD = 3.8;
+      let bestSD = 2.05;
       for (let i = 0; i < this.pastureSheep.length; i++) {
         const sh = this.pastureSheep[i];
         if (!sh || !sh.mesh) continue;
@@ -3509,6 +4837,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
 
     updateFrame(dt, now) {
       if (typeof playerPos === 'undefined' || !playerPos) return;
+      if (this.mpFishing && this.mpFishing.active) {
+        this.updateFishingFrame(dt, now);
+      }
       const tNow = now || 0;
       if (this.houseLabel && typeof updateWorldLabelPos === 'function') {
         const p = PROJECTS.rock_house.pos;
@@ -3523,11 +4854,18 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         if (ref.label && typeof updateWorldLabelPos === 'function') {
           updateWorldLabelPos(ref.label, ref.pos, dist < 24.0);
         }
-        if (ref.npc && dist < 8.0) {
+        if (ref.npc && dist < 8.5) {
           const ang = Math.atan2(playerPos.x - ref.pos.x, playerPos.z - ref.pos.z) - (PROJECTS[sid].yaw || 0);
           ref.npc.rotation.y = (typeof lerpAngle === 'function') ? lerpAngle(ref.npc.rotation.y, ang, dt * 6.0) : ang;
         }
       });
+      if (Array.isArray(this.futureShopRefs)) {
+        this.futureShopRefs.forEach(fr => {
+          if (!fr || !fr.label || typeof updateWorldLabelPos !== 'function') return;
+          const dist = Math.hypot(playerPos.x - fr.pos.x, playerPos.z - fr.pos.z);
+          updateWorldLabelPos(fr.label, fr.pos, dist < 22.0);
+        });
+      }
       if (this.bulletinLabel && typeof updateWorldLabelPos === 'function') {
         const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(BULLETIN_POS.x, BULLETIN_POS.z) : 0.25;
         const dist = Math.hypot(playerPos.x - BULLETIN_POS.x, playerPos.z - BULLETIN_POS.z);
@@ -3577,8 +4915,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
       this.pastureSheep.forEach(sh => {
         if (sh.cooldown > 0) {
           sh.cooldown = Math.max(0, sh.cooldown - dt);
-          if (sh.cooldown <= 0 && sh.careKind === 'wool' && sh.mesh && sh.mesh.children && sh.mesh.children[0]) {
-            sh.mesh.children[0].scale.setScalar(1.0);
+          if (sh.careKind === 'wool') {
+            const growRatio = sh.cooldown <= 0 ? 1.0 : Math.max(0, 1.0 - sh.cooldown / 14.0);
+            this._setSheepWoolFullness(sh, growRatio);
           }
         }
         if (sh.mesh) {
@@ -4098,6 +5437,627 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.14.1';
         <div class="p-2.5 rounded-2xl bg-amber-50/90 border border-amber-300 flex flex-wrap gap-1.5">${buildChips}${templeChip}${decorChips}</div>
         <div class="space-y-1.5">${newsList}</div>
       `;
+    },
+
+    // =========================================================================
+    // [온라인 멀티플레이 갈릴리 선착장 낚시 미니게임] (아침식사 미션 낚시 방식 이식)
+    // - 힘 조절 투척(길게 눌러 멀리 던지기 → 빠른 입질) + 랜덤 초록 구간 타이밍 캐치
+    // - 가방이 꽉 차거나 [✕ 그만하기] 클릭 시 즉시 선착장으로 복귀
+    // =========================================================================
+    ensureMpFishingUI() {
+      let ui = document.getElementById('mp-fishing-ui');
+      if (ui) return ui;
+
+      ui = document.createElement('div');
+      ui.id = 'mp-fishing-ui';
+      ui.className = 'hidden fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[92%] max-w-[360px] bg-slate-900/90 border-2 border-sky-300 rounded-2xl p-3 text-white shadow-2xl backdrop-blur-sm flex flex-col gap-2';
+      ui.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span id="mp-fish-phase" class="font-jua text-xs sm:text-sm text-sky-300 truncate">🎣 갈릴리 선착장 낚시</span>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span id="mp-fish-count" class="px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 font-jua text-[11px]">🐟 0 / 8</span>
+            <button type="button" onclick="if(window.MiracleMpVillage) window.MiracleMpVillage.stopFishingMinigame();"
+                    class="px-2 py-0.5 rounded-full bg-slate-700 hover:bg-slate-600 text-slate-100 font-jua text-[11px]">✕ 그만하기</button>
+          </div>
+        </div>
+        <p id="mp-fish-hint" class="text-[11px] sm:text-xs text-slate-100 leading-snug text-center">버튼을 길게 누를수록 멀리 던져 물고기가 더 빨리 잡혀요!</p>
+
+        <div id="mp-fish-cast-wrap" class="flex flex-col gap-1">
+          <div class="w-full h-4 rounded-full bg-slate-800 border border-slate-500 overflow-hidden relative">
+            <div id="mp-fish-power-bar" class="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400" style="width: 0%;"></div>
+            <span id="mp-fish-power-label" class="absolute inset-0 flex items-center justify-center font-jua text-[10px] text-white drop-shadow">투척 힘 0%</span>
+          </div>
+          <div class="flex justify-between text-[10px] text-slate-300 px-1">
+            <span>가까이 (느린 입질)</span>
+            <span class="text-amber-300 font-bold">멀리 던질수록 잘 잡혀요! 🌊</span>
+          </div>
+        </div>
+
+        <div id="mp-fish-bite-wrap" class="hidden flex flex-col gap-1">
+          <div class="w-full h-6 rounded-full bg-slate-800 border-2 border-amber-300 overflow-hidden relative">
+            <div id="mp-fish-zone" class="absolute top-0 bottom-0 bg-emerald-400/85 border-x-2 border-white" style="left: 35%; width: 24%;"></div>
+            <div id="mp-fish-needle" class="absolute top-0 bottom-0 w-2 -ml-1 bg-rose-500 border border-white rounded-full shadow" style="left: 10%;"></div>
+          </div>
+          <div class="text-[10px] text-center text-emerald-300 font-jua">⚡ 빨간 바늘이 초록 구간에 들어왔을 때 버튼을 누르세요!</div>
+        </div>
+
+        <button id="mp-fish-action-btn" type="button"
+                onpointerdown="if(window.MiracleMpVillage) window.MiracleMpVillage.mpFishingPointerDown(event);"
+                onpointerup="if(window.MiracleMpVillage) window.MiracleMpVillage.mpFishingPointerUp(event);"
+                onpointercancel="if(window.MiracleMpVillage) window.MiracleMpVillage.mpFishingPointerUp(event);"
+                onclick="if(window.MiracleMpVillage) window.MiracleMpVillage.mpFishingClickFallback(event);"
+                class="mc-btn w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-lg select-none touch-none">
+          🎣 꾹 눌러서 낚시줄 던지기
+        </button>
+      `;
+      document.body.appendChild(ui);
+
+      if (!this._mpFishKeyBound) {
+        this._mpFishKeyBound = true;
+        window.addEventListener('keydown', (e) => {
+          if (e.code !== 'Space' || e.repeat) return;
+          if (!this.mpFishing || !this.mpFishing.active) return;
+          if (typeof miracleDialogState !== 'undefined' && miracleDialogState && miracleDialogState.active) return;
+          e.preventDefault();
+          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          if (this.mpFishing.phase === 'cast_ready') this.mpFishingCastStart();
+          else this.mpFishingAction();
+        }, true);
+        window.addEventListener('keyup', (e) => {
+          if (e.code !== 'Space') return;
+          if (!this.mpFishing || !this.mpFishing.active) return;
+          if (this.mpFishing.phase === 'charging') {
+            e.preventDefault();
+            this.mpFishingCastRelease();
+          }
+        }, true);
+      }
+      return ui;
+    },
+
+    syncMpFishingUI() {
+      const ui = document.getElementById('mp-fishing-ui');
+      const fs = this.mpFishing;
+      if (!ui) return;
+      if (!fs || !fs.active) {
+        ui.classList.add('hidden');
+        return;
+      }
+      ui.classList.remove('hidden');
+
+      const phaseEl = document.getElementById('mp-fish-phase');
+      const countEl = document.getElementById('mp-fish-count');
+      const hintEl = document.getElementById('mp-fish-hint');
+      const castWrap = document.getElementById('mp-fish-cast-wrap');
+      const biteWrap = document.getElementById('mp-fish-bite-wrap');
+      const powerBar = document.getElementById('mp-fish-power-bar');
+      const powerLbl = document.getElementById('mp-fish-power-label');
+      const zoneEl = document.getElementById('mp-fish-zone');
+      const needleEl = document.getElementById('mp-fish-needle');
+      const btn = document.getElementById('mp-fish-action-btn');
+
+      if (countEl) countEl.textContent = `🐟 ${this.bag.fish || 0} / ${GOODS_META.fish.maxCarry}`;
+      const isCastPhase = (fs.phase !== 'bite_timing');
+      const isBitePhase = (fs.phase === 'bite_timing');
+      if (castWrap) castWrap.classList.toggle('hidden', !isCastPhase);
+      if (biteWrap) biteWrap.classList.toggle('hidden', !isBitePhase);
+
+      if (isCastPhase) {
+        const pPct = Math.round(Math.max(0, Math.min(1, fs.power)) * 100);
+        if (powerBar) powerBar.style.width = `${pPct}%`;
+        if (powerLbl) {
+          powerLbl.textContent = (fs.phase === 'waiting_bite')
+            ? `🌊 ${fs.castDist.toFixed(1)}m 투척 완료! 입질 기다리는 중...`
+            : `투척 힘 ${pPct}% (${(6 + fs.power * 16).toFixed(1)}m)`;
+        }
+      }
+
+      if (fs.phase === 'cast_ready') {
+        if (phaseEl) phaseEl.textContent = '🎣 갈릴리 선착장 낚시';
+        if (hintEl) hintEl.textContent = '버튼을 길게 누를수록 멀리 던져 물고기가 더 빨리·잘 잡혀요!';
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🎣 꾹 눌러서 낚시줄 던지기';
+          btn.className = 'mc-btn w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-lg select-none touch-none';
+        }
+      } else if (fs.phase === 'charging') {
+        if (phaseEl) phaseEl.textContent = '💪 투척 힘 모으는 중...';
+        if (hintEl) hintEl.textContent = '게이지가 높을 때 버튼에서 손을 떼어 멀리 던지세요!';
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🌊 지금 떼어서 던지기!';
+          btn.className = 'mc-btn w-full py-2.5 rounded-xl bg-amber-400 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-lg select-none touch-none';
+        }
+      } else if (fs.phase === 'casting' || fs.phase === 'waiting_bite') {
+        if (phaseEl) phaseEl.textContent = '🌊 입질 기다리는 중...';
+        if (hintEl) {
+          hintEl.textContent = fs.power >= 0.72
+            ? `✨ ${fs.castDist.toFixed(1)}m 깊은 바다에 투척! 대어가 곧 물어요!`
+            : `🌊 ${fs.castDist.toFixed(1)}m 지점에서 찌가 흔들리기를 기다리는 중...`;
+        }
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '⏳ 찌가 흔들리길 기다리는 중...';
+          btn.className = 'mc-btn w-full py-2.5 rounded-xl bg-slate-600 border-2 border-slate-400 text-slate-200 font-jua text-sm sm:text-base shadow select-none touch-none opacity-80';
+        }
+      } else if (fs.phase === 'bite_timing') {
+        if (phaseEl) phaseEl.textContent = '❗ 입질이다!! 타이밍을 맞추세요!';
+        if (hintEl) hintEl.textContent = '움직이는 바늘이 초록 구간 안에 들어올 때 버튼을 누르세요!';
+        if (zoneEl) {
+          zoneEl.style.left = `${fs.zoneLeft.toFixed(1)}%`;
+          zoneEl.style.width = `${fs.zoneWidth.toFixed(1)}%`;
+        }
+        if (needleEl) needleEl.style.left = `${fs.needlePos.toFixed(1)}%`;
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '⚡ 지금 당기기! (물고기 잡기)';
+          btn.className = 'mc-btn w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-lg select-none touch-none animate-pulse';
+        }
+      } else if (fs.phase === 'fish_caught') {
+        if (phaseEl) phaseEl.textContent = '🐟✨ 월척! 물고기를 잡았어요!';
+        if (hintEl) {
+          hintEl.textContent = `갈릴리 물고기 획득! (가방 ${this.bag.fish || 0}/${GOODS_META.fish.maxCarry})`;
+        }
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '🎉 물고기 획득!';
+          btn.className = 'mc-btn w-full py-2.5 rounded-xl bg-emerald-500 border-2 border-amber-200 text-white font-jua text-sm sm:text-base shadow select-none touch-none';
+        }
+      }
+    },
+
+    startFishingMinigame() {
+      if (!this.isActivityUnlocked('fishing')) {
+        if (typeof playSfx === 'function') playSfx('wrong');
+        if (typeof showToast === 'function') showToast('🔒 먼저 마을의 [🐟 생선 가게]를 완공해야 낚시가 열려요!');
+        return { ok: false, reason: 'locked' };
+      }
+      if ((this.bag.fish || 0) >= GOODS_META.fish.maxCarry) {
+        if (typeof playSfx === 'function') playSfx('wrong');
+        if (typeof showToast === 'function') showToast(`🎒 물고기를 가득(${GOODS_META.fish.maxCarry}마리) 잡았어요! 생선 가게에 납품해 보세요!`);
+        return { ok: false, reason: 'bag_full' };
+      }
+      if (this.mpFishing && this.mpFishing.active) return { ok: true, already: true };
+
+      this.ensureMpFishingUI();
+      const fp = ACTIVITY_SPOTS.fishing.pos;
+      const standX = fp.x - 0.5;
+      const standZ = fp.z - 0.4;
+      const standY = 0.36;
+      const returnPos = (typeof playerPos !== 'undefined' && playerPos) ? playerPos.clone() : new THREE.Vector3(fp.x + 2.5, standY, fp.z);
+
+      const joyEl = document.getElementById('joystick-zone');
+      const camBar = document.getElementById('cam-bottom-bar');
+      const actEl = document.getElementById('action-zone');
+      const savedHud = {
+        joy: (joyEl && joyEl.style.display && joyEl.style.display !== 'none') ? joyEl.style.display : 'block',
+        camBar: (camBar && camBar.style.display && camBar.style.display !== 'none') ? camBar.style.display : 'flex',
+        act: (actEl && actEl.style.display && actEl.style.display !== 'none') ? actEl.style.display : 'flex'
+      };
+      if (joyEl) joyEl.style.display = 'none';
+      if (camBar) camBar.style.display = 'none';
+      if (actEl) actEl.style.display = 'none';
+      const harvWrap = document.getElementById('mp-harvest-btn-wrap');
+      if (harvWrap) harvWrap.classList.add('hidden');
+
+      if (typeof joyX !== 'undefined') joyX = 0;
+      if (typeof joyY !== 'undefined') joyY = 0;
+      if (typeof currentMoveSpeed !== 'undefined') currentMoveSpeed = 0;
+      if (typeof keys !== 'undefined' && keys) Object.keys(keys).forEach(k => { keys[k] = false; });
+
+      if (typeof playerPos !== 'undefined' && playerPos) {
+        playerPos.set(standX, standY, standZ);
+      }
+      if (typeof playerFacing !== 'undefined') playerFacing = -Math.PI * 0.5;
+      if (typeof playerGroup !== 'undefined' && playerGroup) {
+        playerGroup.position.set(standX, standY, standZ);
+        playerGroup.rotation.y = -Math.PI * 0.5;
+      }
+
+      const rodMesh = (typeof createFishingRodMesh === 'function')
+        ? createFishingRodMesh(0.95)
+        : createLowPolyMesh(new THREE.CylinderGeometry(0.03, 0.05, 3.2, 5), '#92400e', 0, 1.6, 0, false);
+      rodMesh.position.set(0.02, -0.45, 0.14);
+      rodMesh.rotation.x = 0.85;
+      if (typeof playerLimbs !== 'undefined' && playerLimbs && playerLimbs.rArm) {
+        playerLimbs.rArm.add(rodMesh);
+        playerLimbs.rArm.rotation.x = -0.85;
+      } else if (typeof worldGroup !== 'undefined' && worldGroup) {
+        rodMesh.position.set(standX - 0.5, standY + 1.2, standZ);
+        rodMesh.rotation.z = Math.PI * 0.35;
+        worldGroup.add(rodMesh);
+      }
+      const rodTipNode = (rodMesh.userData && rodMesh.userData.tipNode) ? rodMesh.userData.tipNode : rodMesh;
+
+      const bobberGrp = new THREE.Group();
+      const bobTop = createLowPolyMesh(new THREE.DodecahedronGeometry(0.16, 0), '#ef4444', 0, 0.14, 0, false);
+      const bobBot = createLowPolyMesh(new THREE.DodecahedronGeometry(0.14, 0), '#f8fafc', 0, -0.04, 0, false);
+      const sinkerStone = createLowPolyMesh(new THREE.DodecahedronGeometry(0.12, 0), '#94a3b8', 0, -0.28, 0, false);
+      const hookMesh = createLowPolyMesh(new THREE.ConeGeometry(0.05, 0.18, 4), '#eab308', 0.08, -0.24, 0, false);
+      hookMesh.rotation.z = 0.7;
+      const bobRipple = new THREE.Mesh(
+        new THREE.RingGeometry(0.32, 0.56, 18),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+      );
+      bobRipple.rotation.x = -Math.PI * 0.5;
+      bobRipple.position.y = 0.02;
+      bobberGrp.add(bobTop, bobBot, sinkerStone, hookMesh, bobRipple);
+      if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(bobberGrp);
+
+      const lineMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.018, 1.0, 4),
+        new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+      );
+      if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(lineMesh);
+
+      const leapFish = (typeof window.createLowPolyFishMesh === 'function')
+        ? window.createLowPolyFishMesh(null, 1.05, 1)
+        : (() => {
+            const g = new THREE.Group();
+            g.add(createLowPolyMesh(new THREE.DodecahedronGeometry(0.28, 0), '#38bdf8', 0, 0, 0, false));
+            return g;
+          })();
+      leapFish.visible = false;
+      if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(leapFish);
+
+      if (this.fishingBobber) this.fishingBobber.visible = false;
+      if (this.fishingRing) this.fishingRing.visible = false;
+
+      this.mpFishing = {
+        active: true,
+        phase: 'cast_ready',
+        power: 0,
+        powerDir: 1,
+        isCharging: false,
+        castDist: 0,
+        castTargetX: standX - 10,
+        castTargetZ: standZ,
+        castAnimTimer: 0,
+        biteWaitTimer: 0,
+        zoneLeft: 35,
+        zoneWidth: 24,
+        needlePos: 15,
+        needleDir: 1,
+        needleSpeed: 84,
+        biteTimeout: 0,
+        catchAnimTimer: 0,
+        standPos: new THREE.Vector3(standX, standY, standZ),
+        returnPos,
+        savedHud,
+        rodMesh,
+        rodTipNode,
+        bobberGrp,
+        bobRipple,
+        lineMesh,
+        leapFish
+      };
+      this.syncMpFishingUI();
+      if (typeof playSfx === 'function') playSfx('switch');
+      if (typeof showToast === 'function') showToast('🎣 갈릴리 선착장에서 낚시를 시작해요! 버튼을 길게 눌러 힘차게 던져 보세요!');
+      return { ok: true };
+    },
+
+    stopFishingMinigame(opts = {}) {
+      const fs = this.mpFishing;
+      if (!fs) return;
+      fs.active = false;
+      if (fs.rodMesh && fs.rodMesh.parent) fs.rodMesh.parent.remove(fs.rodMesh);
+      if (fs.bobberGrp && fs.bobberGrp.parent) fs.bobberGrp.parent.remove(fs.bobberGrp);
+      if (fs.lineMesh && fs.lineMesh.parent) fs.lineMesh.parent.remove(fs.lineMesh);
+      if (fs.leapFish && fs.leapFish.parent) fs.leapFish.parent.remove(fs.leapFish);
+      if (this.fishingBobber) this.fishingBobber.visible = true;
+      if (this.fishingRing) this.fishingRing.visible = true;
+
+      if (typeof playerLimbs !== 'undefined' && playerLimbs) {
+        if (playerLimbs.rArm) { playerLimbs.rArm.rotation.x = 0; playerLimbs.rArm.rotation.z = 0; }
+        if (playerLimbs.lArm) { playerLimbs.lArm.rotation.x = 0; playerLimbs.lArm.rotation.z = 0; }
+        if (playerLimbs.rElbow) playerLimbs.rElbow.rotation.x = 0;
+        if (playerLimbs.lElbow) playerLimbs.lElbow.rotation.x = 0;
+      }
+
+      if (fs.savedHud) {
+        const joyEl = document.getElementById('joystick-zone');
+        const camBar = document.getElementById('cam-bottom-bar');
+        const actEl = document.getElementById('action-zone');
+        if (joyEl) joyEl.style.display = fs.savedHud.joy || 'block';
+        if (camBar) camBar.style.display = fs.savedHud.camBar || 'flex';
+        if (actEl) actEl.style.display = fs.savedHud.act || 'flex';
+      }
+      if (!opts.skipReposition && fs.returnPos && typeof playerPos !== 'undefined' && playerPos) {
+        playerPos.copy(fs.returnPos);
+        if (typeof playerGroup !== 'undefined' && playerGroup) playerGroup.position.copy(playerPos);
+      }
+      this.mpFishing = null;
+      const ui = document.getElementById('mp-fishing-ui');
+      if (ui) ui.classList.add('hidden');
+      if (!opts.skipCamSnap && typeof snapCameraToPlayer === 'function') snapCameraToPlayer();
+      if (window.MiracleMultiplayer && typeof window.MiracleMultiplayer.syncHUD === 'function') {
+        window.MiracleMultiplayer.syncHUD();
+      }
+    },
+
+    mpFishingCastStart() {
+      const fs = this.mpFishing;
+      if (!fs || !fs.active || fs.phase !== 'cast_ready') return;
+      fs.phase = 'charging';
+      fs.isCharging = true;
+      fs.power = 0.06;
+      fs.powerDir = 1;
+      if (typeof playSfx === 'function') playSfx('switch');
+      this.syncMpFishingUI();
+    },
+
+    mpFishingCastRelease(forcedPower) {
+      const fs = this.mpFishing;
+      if (!fs || !fs.active || (fs.phase !== 'charging' && forcedPower === undefined)) return;
+      fs.isCharging = false;
+      if (typeof forcedPower === 'number') {
+        fs.power = Math.max(0.05, Math.min(1.0, forcedPower));
+      }
+      fs.castDist = 6.0 + fs.power * 16.0;
+      fs.castTargetX = fs.standPos.x - fs.castDist;
+      fs.castTargetZ = fs.standPos.z + (Math.random() - 0.5) * 2.4;
+      fs.castAnimTimer = 0;
+      fs.phase = 'casting';
+
+      if (fs.power >= 0.72) {
+        fs.biteWaitTimer = 0.95 + Math.random() * 0.95;
+      } else if (fs.power >= 0.38) {
+        fs.biteWaitTimer = 2.0 + Math.random() * 1.3;
+      } else {
+        fs.biteWaitTimer = 3.6 + Math.random() * 1.8;
+      }
+      if (typeof playSfx === 'function') playSfx('jump');
+      this.syncMpFishingUI();
+    },
+
+    mpFishingAction() {
+      const fs = this.mpFishing;
+      if (!fs || !fs.active) return;
+      if (fs.phase === 'bite_timing') {
+        const inZone = (fs.needlePos >= fs.zoneLeft && fs.needlePos <= (fs.zoneLeft + fs.zoneWidth));
+        if (inZone) {
+          this.bag.fish = (Number(this.bag.fish) || 0) + 1;
+          const rec = this._ensureContribRecord(this.getMyPlayerKey(), this.getMyPlayerName());
+          rec.resetEpoch = this.resetEpoch;
+          rec.actions.fish = (rec.actions.fish || 0) + 1;
+          rec.updatedAt = Date.now();
+          this.contribDirty = true;
+          this._syncAfterLocalMutation();
+
+          fs.phase = 'fish_caught';
+          fs.catchAnimTimer = 0;
+          if (fs.bobberGrp) fs.bobberGrp.visible = false;
+          if (fs.lineMesh) fs.lineMesh.visible = false;
+          if (fs.leapFish) {
+            fs.leapFish.visible = true;
+            fs.leapFish.position.set(fs.castTargetX, -0.25, fs.castTargetZ);
+          }
+          if (typeof playSfx === 'function') playSfx('rescue');
+          if (typeof showToast === 'function') {
+            showToast(`🐟✨ 싱싱한 갈릴리 물고기 1마리 낚시 성공! (가방 🐟${this.bag.fish}/${GOODS_META.fish.maxCarry})`);
+          }
+          this.syncMpFishingUI();
+        } else {
+          if (typeof playSfx === 'function') playSfx('wrong');
+          fs.phase = 'cast_ready';
+          fs.power = 0;
+          if (fs.bobberGrp) fs.bobberGrp.visible = false;
+          if (fs.lineMesh) fs.lineMesh.visible = false;
+          if (typeof showToast === 'function') showToast('💨 앗, 바늘이 초록 구간을 벗어나 물고기가 도망쳤어요! 다시 던져 보세요!');
+          this.syncMpFishingUI();
+        }
+      }
+    },
+
+    mpFishingPointerDown(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      this._mpFishHandledPointer = true;
+      const fs = this.mpFishing;
+      if (!fs || !fs.active) return;
+      if (fs.phase === 'cast_ready') {
+        this.mpFishingCastStart();
+      } else {
+        this.mpFishingAction();
+      }
+    },
+
+    mpFishingPointerUp(ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      const fs = this.mpFishing;
+      if (fs && fs.active && fs.phase === 'charging') {
+        this.mpFishingCastRelease();
+      }
+    },
+
+    mpFishingClickFallback() {
+      if (this._mpFishHandledPointer) {
+        this._mpFishHandledPointer = false;
+        return;
+      }
+      const fs = this.mpFishing;
+      if (!fs || !fs.active) return;
+      if (fs.phase === 'cast_ready') {
+        this.mpFishingCastStart();
+        this.mpFishingCastRelease(0.65);
+      } else if (fs.phase === 'charging') {
+        this.mpFishingCastRelease();
+      } else {
+        this.mpFishingAction();
+      }
+    },
+
+    updateFishingFrame(rawDt, now) {
+      const fs = this.mpFishing;
+      if (!fs || !fs.active) return;
+      const dt = Math.min(Math.max(rawDt || 0.016, 0.001), 0.05);
+      const tSec = (now || performance.now()) * 0.001;
+
+      if (typeof playerPos !== 'undefined' && playerPos) playerPos.copy(fs.standPos);
+      if (typeof playerFacing !== 'undefined') playerFacing = -Math.PI * 0.5;
+      if (typeof playerGroup !== 'undefined' && playerGroup) {
+        playerGroup.position.copy(fs.standPos);
+        playerGroup.rotation.y = -Math.PI * 0.5;
+      }
+      window.__ep4SkipArmAnimThisFrame = true;
+
+      const setArms = (rArmX, lArmX = -0.40, rElbowX = -0.25, lElbowX = -0.20) => {
+        if (typeof playerLimbs === 'undefined' || !playerLimbs) return;
+        if (playerLimbs.rArm) { playerLimbs.rArm.rotation.x = rArmX; playerLimbs.rArm.rotation.z = 0; }
+        if (playerLimbs.lArm) { playerLimbs.lArm.rotation.x = lArmX; playerLimbs.lArm.rotation.z = 0; }
+        if (playerLimbs.rElbow) playerLimbs.rElbow.rotation.x = rElbowX;
+        if (playerLimbs.lElbow) playerLimbs.lElbow.rotation.x = lElbowX;
+      };
+
+      const getLiveTipPos = () => {
+        if (typeof playerGroup !== 'undefined' && playerGroup && typeof playerGroup.updateMatrixWorld === 'function') {
+          playerGroup.updateMatrixWorld(true);
+        }
+        const tipV = new THREE.Vector3(fs.standPos.x - 2.35, fs.standPos.y + 3.4, fs.standPos.z);
+        if (fs.rodTipNode && typeof fs.rodTipNode.getWorldPosition === 'function') {
+          fs.rodTipNode.getWorldPosition(tipV);
+        }
+        return tipV;
+      };
+
+      const syncLine = (bobX, bobY, bobZ) => {
+        if (!fs.lineMesh) return;
+        const tipV = getLiveTipPos();
+        const targetY = bobY + 0.14;
+        const dx = bobX - tipV.x, dy = targetY - tipV.y, dz = bobZ - tipV.z;
+        const len = Math.max(0.15, Math.hypot(dx, dy, dz));
+        fs.lineMesh.visible = true;
+        fs.lineMesh.position.set((tipV.x + bobX) * 0.5, (tipV.y + targetY) * 0.5, (tipV.z + bobZ) * 0.5);
+        fs.lineMesh.scale.set(1, len, 1);
+        fs.lineMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+      };
+
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const isLandscape = aspect >= 1.15;
+      if (typeof camera !== 'undefined' && camera) {
+        const camTarget = isLandscape
+          ? new THREE.Vector3(fs.standPos.x + 6.4, fs.standPos.y + 4.8, fs.standPos.z + 8.6)
+          : new THREE.Vector3(fs.standPos.x + 6.8, fs.standPos.y + 5.6, fs.standPos.z + 7.2);
+        const lookX = (fs.phase === 'waiting_bite' || fs.phase === 'bite_timing')
+          ? (isLandscape ? (fs.standPos.x - Math.min(7.8, fs.castDist * 0.42)) : (fs.standPos.x + fs.castTargetX) * 0.5)
+          : (isLandscape ? (fs.standPos.x - 3.2) : (fs.standPos.x - 6.0));
+        const lookY = isLandscape
+          ? ((fs.phase === 'waiting_bite' || fs.phase === 'bite_timing') ? (fs.standPos.y + 0.95) : (fs.standPos.y + 1.30))
+          : (fs.standPos.y + 0.6);
+        camera.position.lerp(camTarget, Math.min(1, dt * 4.5));
+        camera.lookAt(lookX, lookY, fs.standPos.z);
+      }
+
+      if (fs.phase === 'cast_ready') {
+        setArms(-0.88 + Math.sin(tSec * 2.2) * 0.03, -0.46, -0.22, -0.18);
+        const tipV = getLiveTipPos();
+        const hx = tipV.x - 0.15;
+        const hy = Math.max(-0.22, tipV.y - 1.55 + Math.sin(tSec * 2.5) * 0.05);
+        const hz = tipV.z + Math.cos(tSec * 2.0) * 0.06;
+        if (fs.bobberGrp) { fs.bobberGrp.visible = true; fs.bobberGrp.position.set(hx, hy, hz); }
+        syncLine(hx, hy, hz);
+      } else if (fs.phase === 'charging') {
+        fs.power += fs.powerDir * dt * 1.15;
+        if (fs.power >= 1.0) { fs.power = 1.0; fs.powerDir = -1; }
+        else if (fs.power <= 0.05) { fs.power = 0.05; fs.powerDir = 1; }
+        setArms(-0.88 - fs.power * 1.18, -0.50 - fs.power * 0.38, -0.35 - fs.power * 0.25, -0.22);
+        const tipV = getLiveTipPos();
+        const hx = tipV.x + 0.25 * fs.power;
+        const hy = Math.max(-0.15, tipV.y - 1.25);
+        if (fs.bobberGrp) { fs.bobberGrp.visible = true; fs.bobberGrp.position.set(hx, hy, tipV.z); }
+        syncLine(hx, hy, tipV.z);
+      } else if (fs.phase === 'casting') {
+        fs.castAnimTimer += dt;
+        const u = Math.min(1, fs.castAnimTimer / 0.55);
+        const easeU = 1 - Math.pow(1 - u, 3);
+        setArms(
+          THREE.MathUtils.lerp(-2.02, -0.45, easeU),
+          THREE.MathUtils.lerp(-0.85, -0.35, easeU),
+          THREE.MathUtils.lerp(-0.55, -0.15, easeU),
+          -0.18
+        );
+        const tipV = getLiveTipPos();
+        const bx = THREE.MathUtils.lerp(tipV.x, fs.castTargetX, u);
+        const bz = THREE.MathUtils.lerp(tipV.z, fs.castTargetZ, u);
+        const by = THREE.MathUtils.lerp(tipV.y, -0.34, u) + Math.sin(u * Math.PI) * (1.8 + fs.power * 2.2);
+        if (fs.bobberGrp) { fs.bobberGrp.visible = true; fs.bobberGrp.position.set(bx, by, bz); }
+        syncLine(bx, by, bz);
+        if (u >= 1) {
+          fs.phase = 'waiting_bite';
+          if (typeof playSfx === 'function') playSfx('step');
+        }
+      } else if (fs.phase === 'waiting_bite') {
+        setArms(-0.78 + Math.sin(tSec * 2.1) * 0.04, -0.42, -0.24, -0.18);
+        fs.biteWaitTimer -= dt;
+        const bobY = -0.34 + Math.sin(tSec * 3.8) * 0.06;
+        if (fs.bobberGrp) { fs.bobberGrp.visible = true; fs.bobberGrp.position.set(fs.castTargetX, bobY, fs.castTargetZ); }
+        if (fs.bobRipple) {
+          const rs = 0.9 + ((tSec * 0.8) % 1.0) * 1.4;
+          fs.bobRipple.scale.set(rs, rs, 1);
+        }
+        syncLine(fs.castTargetX, bobY, fs.castTargetZ);
+        if (fs.biteWaitTimer <= 0) {
+          fs.zoneWidth = 24;
+          fs.zoneLeft = 10 + Math.random() * (80 - fs.zoneWidth);
+          fs.needleSpeed = 72 + Math.random() * 44;
+          fs.needlePos = Math.random() < 0.5 ? 4 : 96;
+          fs.needleDir = fs.needlePos < 50 ? 1 : -1;
+          fs.biteTimeout = 7.5;
+          fs.phase = 'bite_timing';
+          if (typeof playSfx === 'function') playSfx('clock');
+          if (typeof showToast === 'function') showToast('❗ 입질이 왔어요!! 초록 구간에 바늘이 올 때 당기세요!');
+        }
+      } else if (fs.phase === 'bite_timing') {
+        setArms(-0.86 + Math.sin(tSec * 24.0) * 0.16, -0.52 + Math.cos(tSec * 20.0) * 0.08, -0.30, -0.22);
+        fs.biteTimeout -= dt;
+        fs.needlePos += fs.needleDir * fs.needleSpeed * dt;
+        if (fs.needlePos >= 98) { fs.needlePos = 98; fs.needleDir = -1; }
+        else if (fs.needlePos <= 2) { fs.needlePos = 2; fs.needleDir = 1; }
+        const plungeY = -0.48 + Math.sin(tSec * 22.0) * 0.14;
+        if (fs.bobberGrp) fs.bobberGrp.position.set(fs.castTargetX, plungeY, fs.castTargetZ);
+        if (fs.bobRipple) {
+          const rs = 1.2 + Math.abs(Math.sin(tSec * 8)) * 1.5;
+          fs.bobRipple.scale.set(rs, rs, 1);
+        }
+        syncLine(fs.castTargetX, plungeY, fs.castTargetZ);
+        if (fs.biteTimeout <= 0) {
+          if (typeof playSfx === 'function') playSfx('wrong');
+          fs.phase = 'cast_ready';
+          fs.power = 0;
+          if (fs.bobberGrp) fs.bobberGrp.visible = false;
+          if (fs.lineMesh) fs.lineMesh.visible = false;
+          if (typeof showToast === 'function') showToast('💨 물고기가 미끼만 먹고 도망쳤어요! 다시 던져 보세요!');
+        }
+      } else if (fs.phase === 'fish_caught') {
+        fs.catchAnimTimer += dt;
+        const u = Math.min(1, fs.catchAnimTimer / 1.05);
+        const liftU = Math.min(1, u * 2.2);
+        setArms(
+          THREE.MathUtils.lerp(-0.86, -1.92, liftU),
+          THREE.MathUtils.lerp(-0.52, -1.10, liftU),
+          -0.36, -0.25
+        );
+        if (fs.leapFish) {
+          const fx = THREE.MathUtils.lerp(fs.castTargetX, fs.standPos.x, u);
+          const fz = THREE.MathUtils.lerp(fs.castTargetZ, fs.standPos.z, u);
+          const fy = THREE.MathUtils.lerp(-0.2, fs.standPos.y + 1.2, u) + Math.sin(u * Math.PI) * 3.4;
+          fs.leapFish.position.set(fx, fy, fz);
+          fs.leapFish.rotation.z = Math.sin(tSec * 16) * 0.4;
+          fs.leapFish.rotation.y += dt * 5;
+        }
+        if (u >= 1) {
+          if (fs.leapFish) fs.leapFish.visible = false;
+          if ((this.bag.fish || 0) >= GOODS_META.fish.maxCarry) {
+            if (typeof showToast === 'function') showToast(`🎒 물고기를 가득(${GOODS_META.fish.maxCarry}마리) 잡았어요! 생선 가게에 납품해 보세요!`);
+            this.stopFishingMinigame();
+            return;
+          }
+          fs.phase = 'cast_ready';
+          fs.power = 0;
+          setArms(-0.88, -0.46, -0.22, -0.18);
+        }
+      }
+      this.syncMpFishingUI();
     }
   };
 

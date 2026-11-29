@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.14.1';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.16.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -3558,7 +3558,24 @@ const HERO_CLAY_EMISSIVE = {
   '#6E4124': 0.22,
   '#59341C': 0.20,
   '#734427': 0.22,
-  '#A6774E': 0.24
+  '#A6774E': 0.24,
+  '#c97e59': 0.28,
+  '#b26845': 0.24,
+  '#eec4a0': 0.34,
+  '#3d2a1f': 0.16,
+  '#2e1f17': 0.14,
+  '#352319': 0.15,
+  '#9e7d56': 0.26,
+  '#7f6240': 0.22,
+  '#6b4c35': 0.22,
+  '#523927': 0.18,
+  '#7a4f30': 0.22,
+  '#4e311d': 0.18,
+  '#5c4028': 0.20,
+  '#47301d': 0.18,
+  '#735334': 0.22,
+  '#211712': 0.06,
+  '#b6765d': 0.26
 };
 
 const _heroSoftClayMatCache = {};
@@ -4109,6 +4126,7 @@ function getHeroTunicBodiceGeo() {
 
   const cols = 16;
   const rows = [
+    { y: 0.820, rx: 0.220, rz: 0.166 },
     { y: 0.990, rx: 0.242, rz: 0.184 },
     { y: 1.120, rx: 0.252, rz: 0.190 },
     { y: 1.310, rx: 0.276, rz: 0.198 },
@@ -4134,7 +4152,7 @@ function getHeroTunicBodiceGeo() {
     }
   }
   const topC = [0, 1.515, 0];
-  const botC = [0, 0.990, 0];
+  const botC = [0, 0.820, 0];
   for (let c = 0; c < cols; c++) {
     const cn = (c + 1) % cols;
     pushTriangle(v, topC, rings[rows.length - 1][c], rings[rows.length - 1][cn]);
@@ -4624,26 +4642,98 @@ function getHeroSandalSoleGeo() {
   return _heroSandalSoleGeo;
 }
 
+// 패스파인더 · 어드벤처러 통합 일체형 운동화 공유 단면 (발바닥 y=0.000 기준, (0, -0.400, 0.048) 배치 시 world minY = 0.000)
+const CLUB_SNEAKER_PROFILE = [
+  { z: -0.104, rx: 0.064, yTop: 0.128, toeLift: 0.000 },
+  { z: -0.036, rx: 0.072, yTop: 0.144, toeLift: 0.000 },
+  { z:  0.036, rx: 0.076, yTop: 0.126, toeLift: 0.000 },
+  { z:  0.104, rx: 0.082, yTop: 0.098, toeLift: 0.000 },
+  { z:  0.156, rx: 0.066, yTop: 0.076, toeLift: 0.001 },
+  { z:  0.184, rx: 0.036, yTop: 0.056, toeLift: 0.004 }
+];
+
+function buildClubSneakerBandGeo(stations, zBack, zFront, yBotFn, yTopFn, rxPad = 0, wallStyle = 'vertical') {
+  const cols = 10;
+  const rings = stations.map((sp, rIdx) => {
+    const yBot = yBotFn(sp, rIdx);
+    const yTop = yTopFn(sp, rIdx);
+    const yMid = (yBot + yTop) * 0.5;
+    const rx = sp.rx + rxPad;
+    const arr = [];
+    for (let c = 0; c < cols; c++) {
+      const th = (c / cols) * Math.PI * 2;
+      const sT = Math.sin(th);
+      const cT = Math.cos(th);
+      let x = sT * rx;
+      let y;
+      if (wallStyle === 'cupsole') {
+        // 수직 컵솔 측벽: 상하 모서리만 살짝 라운딩하고 측면은 일직선으로 밀착
+        y = (cT >= 0.35) ? yTop : ((cT <= -0.35) ? yBot : (yBot + (yTop - yBot) * ((cT + 0.35) / 0.70)));
+      } else if (wallStyle === 'upper') {
+        // 운동화 갑피: 하단은 미드솔 속으로 수직 삽입, 상단은 부드러운 발등 곡면
+        if (cT >= 0) {
+          y = yBot + (yTop - yBot) * (0.28 + 0.72 * Math.pow(cT, 0.78));
+          const skew = (rIdx === 3 && x > 0) ? 0.003 : 0;
+          x += skew;
+        } else {
+          y = (cT > -0.45) ? (yBot + (yTop - yBot) * 0.28 * (1 + cT / 0.45)) : yBot;
+        }
+      } else {
+        y = yMid + cT * (yTop - yBot) * 0.5;
+      }
+      arr.push([x, y, sp.z]);
+    }
+    return arr;
+  });
+
+  const firstSp = stations[0];
+  const lastSp = stations[stations.length - 1];
+  const apexBack = [0, (yBotFn(firstSp, 0) + yTopFn(firstSp, 0)) * 0.5, zBack];
+  const apexFront = [0, (yBotFn(lastSp, stations.length - 1) + yTopFn(lastSp, stations.length - 1)) * 0.5, zFront];
+
+  const v = [];
+  for (let c = 0; c < cols; c++) {
+    const cn = (c + 1) % cols;
+    // x = +sin(th)*rx 기준 외향 법선 와인딩
+    pushTriangle(v, apexBack, rings[0][c], rings[0][cn]);
+    pushTriangle(v, apexFront, rings[stations.length - 1][cn], rings[stations.length - 1][c]);
+  }
+  for (let r = 0; r < stations.length - 1; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cn = (c + 1) % cols;
+      pushQuad(v, rings[r][c], rings[r + 1][c], rings[r + 1][cn], rings[r][cn]);
+    }
+  }
+  return markCachedGeo(buildBufferGeoFromTriangles(v));
+}
+
+let _clubSneakerOutsoleGeo = null;
+function getClubSneakerOutsoleGeo() {
+  if (_clubSneakerOutsoleGeo) return _clubSneakerOutsoleGeo;
+  _clubSneakerOutsoleGeo = buildClubSneakerBandGeo(
+    CLUB_SNEAKER_PROFILE,
+    -0.115,
+    0.195,
+    (sp) => sp.toeLift,
+    (sp) => 0.009 + sp.toeLift,
+    0.0020,
+    'cupsole'
+  );
+  return _clubSneakerOutsoleGeo;
+}
+
 let _clubSneakerUpperGeo = null;
 function getClubSneakerUpperGeo() {
   if (_clubSneakerUpperGeo) return _clubSneakerUpperGeo;
-  // 패스파인더·어드벤처러 전용: 플레이어(getHeroFootGeo)와 동일한 5단 경사 로프팅 비정형 소프트 로우폴리 운동화 갑피
-  _clubSneakerUpperGeo = buildLoftedFootGeo(
-    [
-      { z: -0.100, rx: 0.068, yBot: -0.044, yTop: 0.048 },
-      { z: -0.015, rx: 0.076, yBot: -0.044, yTop: 0.064 },
-      { z:  0.056, rx: 0.082, yBot: -0.044, yTop: 0.044 },
-      { z:  0.122, rx: 0.086, yBot: -0.044, yTop: 0.022 },
-      { z:  0.172, rx: 0.056, yBot: -0.036, yTop: 0.002 }
-    ],
-    [0, 0.004, -0.114],
-    [0, -0.016, 0.192],
-    (x, y, _sp, c, rIdx) => {
-      // 미세 비정형 패싯 오프셋으로 인위적 대칭 박스감을 지운 소프트 로우폴리 운동화 볼륨
-      const facetY = (c % 2 === 0 ? 0.002 : -0.002) * (rIdx >= 1 ? 1 : 0);
-      const outerSkewX = (rIdx === 3 && x > 0) ? 0.004 : 0;
-      return [x + outerSkewX, y + facetY];
-    }
+  // 하단(y=0.024)이 흰색 미드솔(0.034) 안쪽까지 10mm 깊게 삽입되는 일체형 운동화 갑피
+  _clubSneakerUpperGeo = buildClubSneakerBandGeo(
+    CLUB_SNEAKER_PROFILE,
+    -0.114,
+    0.193,
+    (sp) => 0.024 + sp.toeLift * 0.5,
+    (sp) => sp.yTop,
+    0.0,
+    'upper'
   );
   return _clubSneakerUpperGeo;
 }
@@ -4651,18 +4741,15 @@ function getClubSneakerUpperGeo() {
 let _clubSneakerSoleGeo = null;
 function getClubSneakerSoleGeo() {
   if (_clubSneakerSoleGeo) return _clubSneakerSoleGeo;
-  // 운동화 윤곽 맞춤 곡선 라운드 밑창 (yBot = -0.022 → world minY = 0.000)
-  _clubSneakerSoleGeo = buildLoftedFootGeo(
-    [
-      { z: -0.120, rx: 0.074, yBot: -0.022, yTop: 0.022 },
-      { z: -0.018, rx: 0.072, yBot: -0.022, yTop: 0.022 },
-      { z:  0.092, rx: 0.094, yBot: -0.022, yTop: 0.022 },
-      { z:  0.160, rx: 0.078, yBot: -0.019, yTop: 0.016 },
-      { z:  0.198, rx: 0.046, yBot: -0.012, yTop: 0.008 }
-    ],
-    [0, 0.002, -0.132],
-    [0, 0.000,  0.210],
-    (x, _y, sp, _c, _rIdx, _sT, cT) => [x, (cT >= 0) ? sp.yTop : sp.yBot]
+  // 갑피 외곽을 2.8mm만 감싸는 수직 컵솔 미드솔 (돌출/틈 0%)
+  _clubSneakerSoleGeo = buildClubSneakerBandGeo(
+    CLUB_SNEAKER_PROFILE,
+    -0.115,
+    0.195,
+    (sp) => 0.007 + sp.toeLift,
+    (sp) => 0.034 + sp.toeLift * 0.6,
+    0.0028,
+    'cupsole'
   );
   return _clubSneakerSoleGeo;
 }
@@ -4670,15 +4757,20 @@ function getClubSneakerSoleGeo() {
 let _clubSneakerToeCapGeo = null;
 function getClubSneakerToeCapGeo() {
   if (_clubSneakerToeCapGeo) return _clubSneakerToeCapGeo;
-  // 갑피 앞코 위로 살짝 도드라져 Z-fighting 없이 감싸는 소프트 로우폴리 러버 토캡
-  _clubSneakerToeCapGeo = buildLoftedFootGeo(
-    [
-      { z: 0.118, rx: 0.091, yBot: -0.045, yTop: 0.026 },
-      { z: 0.152, rx: 0.078, yBot: -0.042, yTop: 0.015 },
-      { z: 0.180, rx: 0.054, yBot: -0.036, yTop: 0.004 }
-    ],
-    [0, -0.006, 0.106],
-    [0, -0.014, 0.200]
+  // 미드솔(y=0.008)에서 끊김 없이 곡면으로 이어져 앞코를 감싸는 통합 러버 토범퍼
+  const toeStations = [
+    { z: 0.122, rx: 0.077, yTop: 0.068, toeLift: 0.000 },
+    CLUB_SNEAKER_PROFILE[4],
+    CLUB_SNEAKER_PROFILE[5]
+  ];
+  _clubSneakerToeCapGeo = buildClubSneakerBandGeo(
+    toeStations,
+    0.114,
+    0.196,
+    (sp) => 0.008 + sp.toeLift,
+    (sp) => sp.yTop + 0.0035,
+    0.0038,
+    'upper'
   );
   return _clubSneakerToeCapGeo;
 }
@@ -4719,20 +4811,25 @@ function createClubKidLeg(isLeft, cfg) {
   const sock = createLowPolyMesh(new THREE.CylinderGeometry(0.072, 0.066, 0.13, 8), cfg.sock, 0, -0.255, 0, false);
   const sockStripe = createLowPolyMesh(new THREE.CylinderGeometry(0.075, 0.074, 0.020, 8), cfg.shoe, 0, -0.202, 0, false);
 
-  const shoeCollar = createLowPolyMesh(new THREE.TorusGeometry(0.066, 0.015, 5, 10), cfg.shoe, 0, -0.282, 0.004, false);
+  const shoeCollar = createLowPolyMesh(new THREE.TorusGeometry(0.064, 0.015, 5, 10), cfg.shoe, 0, -0.268, 0.002, false);
   shoeCollar.rotation.x = Math.PI * 0.5;
-  shoeCollar.scale.set(1.02, 1.15, 0.90);
+  shoeCollar.scale.set(1.00, 1.12, 0.88);
 
-  const sneakerUpper = createLowPolyMesh(getClubSneakerUpperGeo(), cfg.shoe, 0, -0.312, 0.048);
-  const sneakerSole  = createLowPolyMesh(getClubSneakerSoleGeo(), cfg.shoeTrim, 0, -0.378, 0.048);
-  const sneakerToeCap = createLowPolyMesh(getClubSneakerToeCapGeo(), cfg.shoeTrim, 0, -0.313, 0.048, false);
+  const sneakerTongue = createLowPolyMesh(new THREE.BoxGeometry(0.076, 0.058, 0.024), cfg.shoe, 0, -0.278, 0.068, false);
+  sneakerTongue.rotation.x = -0.36;
 
-  const lace1 = createLowPolyMesh(getZacchaeusArchStrapGeo(0.074, 0.040, -0.026, 0.022, 0.012), cfg.shoeTrim, 0, -0.312, 0.056, false);
-  lace1.rotation.x = 0.22;
-  const lace2 = createLowPolyMesh(getZacchaeusArchStrapGeo(0.078, 0.028, -0.026, 0.022, 0.012), cfg.shoeTrim, 0, -0.326, 0.114, false);
-  lace2.rotation.x = 0.26;
+  // 바닥 y = -0.400 단일 기준점 정렬 (0.72 - 0.32 - 0.400 = 0.000)
+  const sneakerOutsole = createLowPolyMesh(getClubSneakerOutsoleGeo(), cfg.shoe, 0, -0.400, 0.048, false);
+  const sneakerSole    = createLowPolyMesh(getClubSneakerSoleGeo(), cfg.shoeTrim, 0, -0.400, 0.048);
+  const sneakerUpper   = createLowPolyMesh(getClubSneakerUpperGeo(), cfg.shoe, 0, -0.400, 0.048);
+  const sneakerToeCap  = createLowPolyMesh(getClubSneakerToeCapGeo(), cfg.shoeTrim, 0, -0.400, 0.048, false);
 
-  const anklePivot = wrapAnklePivot([shoeCollar, sneakerUpper, sneakerSole, sneakerToeCap, lace1, lace2]);
+  const lace1 = createLowPolyMesh(getZacchaeusArchStrapGeo(0.066, 0.032, -0.022, 0.020, 0.011), cfg.shoeTrim, 0, -0.296, 0.082, false);
+  lace1.rotation.x = 0.30;
+  const lace2 = createLowPolyMesh(getZacchaeusArchStrapGeo(0.070, 0.024, -0.022, 0.020, 0.011), cfg.shoeTrim, 0, -0.314, 0.130, false);
+  lace2.rotation.x = 0.32;
+
+  const anklePivot = wrapAnklePivot([shoeCollar, sneakerTongue, sneakerOutsole, sneakerSole, sneakerUpper, sneakerToeCap, lace1, lace2]);
   kneePivot.add(kneeCap, shin, sock, sockStripe, anklePivot);
   legGrp.add(shortLeg, thighSkin, kneePivot);
   return legGrp;
@@ -5460,6 +5557,283 @@ function createTurnaroundDiscipleBeardGroup(beardHex) {
   return grp;
 }
 
+// =========================================================================
+// [스테이지 3 전용] 예수님 머리 위 가시 면류관
+// =========================================================================
+window.createJesusCrownOfThornsGroup = function () {
+  const crown = new THREE.Group();
+  crown.name = 'crownOfThorns';
+  // getTurnaroundWavyHairShellGeo() Row 2(y=0.195, rx=0.336, rz=0.324, cz=-0.018) 위 이마~관자놀이 둘레에 딱 맞게 안착
+  crown.position.set(0, 0.215, -0.018);
+  crown.rotation.x = -0.10;
+
+  const vineOpt  = { roughness: 0.90, metalness: 0.03 };
+  const thornOpt = { roughness: 0.84, metalness: 0.04, castShadow: false };
+  const upVec = new THREE.Vector3(0, 1, 0);
+
+  // 2겹 엇갈려 엮인 굵은 가시나무 줄기 링
+  const segCount = 16;
+  const bandSpecs = [
+    { rx: 0.340, rz: 0.328, yOff:  0.004, waveAmpY: 0.022, waveAmpR: 0.012, phase: 0.0, col: '#5c4028', r: 0.025 },
+    { rx: 0.348, rz: 0.336, yOff: -0.004, waveAmpY: 0.020, waveAmpR: 0.014, phase: Math.PI * 0.65, col: '#47301d', r: 0.021 }
+  ];
+
+  bandSpecs.forEach(sp => {
+    const pts = [];
+    for (let i = 0; i < segCount; i++) {
+      const a = (i / segCount) * Math.PI * 2;
+      const rMod = Math.sin(a * 4.0 + sp.phase) * sp.waveAmpR;
+      const yMod = Math.sin(a * 3.0 + sp.phase) * sp.waveAmpY;
+      pts.push(new THREE.Vector3(
+        Math.sin(a) * (sp.rx + rMod),
+        sp.yOff + yMod,
+        Math.cos(a) * (sp.rz + rMod)
+      ));
+    }
+    for (let i = 0; i < segCount; i++) {
+      const pA = pts[i];
+      const pB = pts[(i + 1) % segCount];
+      const delta = new THREE.Vector3().subVectors(pB, pA);
+      const len = delta.length();
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      const segGeo = new THREE.CylinderGeometry(sp.r * 0.90, sp.r * 1.06, len * 1.14, 5);
+      const seg = createHeroClayMesh(segGeo, (i % 2 === 0) ? sp.col : '#5c4028', mid.x, mid.y, mid.z, vineOpt);
+      seg.quaternion.setFromUnitVectors(upVec, delta.normalize());
+      crown.add(seg);
+    }
+  });
+
+  // 360도 모든 방향에서 실루엣이 또렷이 읽히는 15개의 가시
+  const thornCount = 15;
+  const thornGeo = new THREE.ConeGeometry(0.017, 0.108, 4);
+  for (let i = 0; i < thornCount; i++) {
+    const a = (i / thornCount) * Math.PI * 2 + 0.12;
+    const baseX = Math.sin(a) * 0.344;
+    const baseZ = Math.cos(a) * 0.332;
+    const baseY = ((i % 2 === 0) ? 0.016 : -0.010) + Math.sin(a * 3.0) * 0.012;
+
+    const dir = new THREE.Vector3(
+      Math.sin(a) * 0.78,
+      (i % 2 === 0) ? 0.66 : 0.34,
+      Math.cos(a) * 0.78
+    );
+    // 뒤쪽(z < -0.20) 가시는 십자가 가로대와의 여유를 위해 위쪽·바깥쪽 위주로 뻗도록 보정
+    if (baseZ < -0.20) {
+      dir.y = Math.max(dir.y, 0.72);
+      dir.z *= 0.68;
+    }
+    dir.normalize();
+
+    const thorn = createHeroClayMesh(
+      thornGeo,
+      (i % 2 === 0) ? '#735334' : '#47301d',
+      baseX + dir.x * 0.044,
+      baseY + dir.y * 0.044,
+      baseZ + dir.z * 0.044,
+      thornOpt
+    );
+    thorn.quaternion.setFromUnitVectors(upVec, dir);
+    crown.add(thorn);
+  }
+
+  return crown;
+};
+
+// =========================================================================
+// [중풍병자 5면 턴어라운드 & 들것 레퍼런스 기반 전용 조형 파츠]
+// - 짧은 갈색 곱슬머리 + 360도 꼬아 만든 황갈색 머리끈(머리띠)
+// - 풍성한 다크 브라운 턱수염 · 테라코타 브이넥 반팔 튜닉 · 이중 꼬임 밧줄 허리띠(좌전방 매듭+2가닥 술)
+// - 맨팔/맨손(가죽 아대 없음) · 무릎 아래 맨종아리 & 3스트랩 갈색 가죽 샌들
+// =========================================================================
+const PARALYTIC_CLAY_PALETTE = {
+  skin: '#eec4a0',
+  hair: '#3d2a1f',
+  hairShade: '#2e1f17',
+  beard: '#352319',
+  brow: '#352319',
+  eye: '#211712',
+  mouth: '#b6765d',
+  headband: '#9e7d56',
+  headbandDark: '#7f6240',
+  tunic: '#c97e59',
+  tunicTrim: '#b26845',
+  rope: '#6b4c35',
+  ropeDark: '#523927',
+  sandal: '#7a4f30',
+  sandalSole: '#4e311d'
+};
+
+function createParalyticHairAndHeadbandGroup() {
+  const pp = PARALYTIC_CLAY_PALETTE;
+  const hairGrp = new THREE.Group();
+  hairGrp.name = 'paralyticHair';
+  const hOpt = { roughness: 0.88, metalness: 0.03 };
+
+  // 기본 숏컷 헤어 캡 + 이마·정수리·뒷목 풍성한 다면체 곱슬 컬
+  hairGrp.add(createHeroClayMesh(getHeroBoyHairCapGeo(), pp.hair, 0, 0, 0, hOpt));
+
+  const curls = [
+    [ 0.000, 0.305,  0.145, 1.18, 0.82, 0.96, false],
+    [-0.125, 0.295,  0.135, 1.02, 0.82, 0.94, false],
+    [ 0.125, 0.295,  0.135, 1.02, 0.82, 0.94, false],
+    [-0.220, 0.255,  0.085, 0.96, 0.88, 0.94, false],
+    [ 0.220, 0.255,  0.085, 0.96, 0.88, 0.94, false],
+    [ 0.000, 0.330, -0.025, 1.28, 0.78, 1.25, true],
+    [-0.145, 0.305, -0.055, 1.05, 0.84, 1.05, true],
+    [ 0.145, 0.305, -0.055, 1.05, 0.84, 1.05, true],
+    [-0.235, 0.205, -0.065, 0.92, 0.95, 1.02, true],
+    [ 0.235, 0.205, -0.065, 0.92, 0.95, 1.02, true],
+    [ 0.000, 0.220, -0.225, 1.32, 0.95, 0.92, true],
+    [-0.155, 0.165, -0.215, 1.02, 0.96, 0.92, true],
+    [ 0.155, 0.165, -0.215, 1.02, 0.96, 0.92, true],
+    [ 0.000, 0.035, -0.255, 1.38, 0.90, 0.84, true]
+  ];
+  curls.forEach((c, idx) => {
+    const m = createHeroClayMesh(
+      new THREE.DodecahedronGeometry(0.118, 0),
+      (idx % 3 === 0) ? pp.hairShade : pp.hair,
+      c[0], c[1], c[2],
+      { ...hOpt, castShadow: c[6] }
+    );
+    m.scale.set(c[3], c[4], c[5]);
+    hairGrp.add(m);
+  });
+
+  // 귀 앞 구레나룻 (수염과 자연 연결)
+  const sideGeo = getHeroSideburnGeo();
+  const sbL = createHeroClayMesh(sideGeo, pp.hair, -0.278, 0.035, 0.056, { ...hOpt, castShadow: false });
+  sbL.rotation.set(0.02, 0,  0.03);
+  const sbR = createHeroClayMesh(sideGeo, pp.hair,  0.278, 0.035, 0.056, { ...hOpt, castShadow: false });
+  sbR.rotation.set(0.02, 0, -0.03);
+  hairGrp.add(sbL, sbR);
+
+  // 눈썹 바로 위 이마~뒷머리를 360도 감싸는 꼬임 밧줄 머리끈(헤드밴드)
+  const bandSegs = 16;
+  const bandRx = 0.308, bandRz = 0.295;
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const bandPts = [];
+  for (let i = 0; i < bandSegs; i++) {
+    const a = (i / bandSegs) * Math.PI * 2;
+    const cosA = Math.cos(a);
+    bandPts.push(new THREE.Vector3(
+      Math.sin(a) * bandRx,
+      0.132 + cosA * 0.026,
+      cosA * bandRz - 0.016
+    ));
+  }
+  for (let i = 0; i < bandSegs; i++) {
+    const pA = bandPts[i];
+    const pB = bandPts[(i + 1) % bandSegs];
+    const delta = new THREE.Vector3().subVectors(pB, pA);
+    const len = delta.length();
+    const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+    const seg = createHeroClayMesh(
+      new THREE.CylinderGeometry(0.024, 0.028, len * 1.12, 6),
+      (i % 2 === 0) ? pp.headband : pp.headbandDark,
+      mid.x, mid.y, mid.z,
+      { roughness: 0.88, metalness: 0.02, castShadow: false }
+    );
+    seg.quaternion.setFromUnitVectors(upVec, delta.normalize());
+    hairGrp.add(seg);
+  }
+  return hairGrp;
+}
+
+function createParalyticArm(isLeft) {
+  const pp = PARALYTIC_CLAY_PALETTE;
+  const side = isLeft ? -1 : 1;
+  const armGrp = new THREE.Group();
+  armGrp.name = isLeft ? 'lArm' : 'rArm';
+  armGrp.position.set(side * 0.285, 1.375, 0.0);
+
+  const pivot = new THREE.Group();
+  pivot.rotation.z = side * 0.16;
+
+  // 테라코타 반팔 소매 + 맨팔 + 맨손(가죽 아대 없음)
+  const shCap = createHeroClayMesh(new THREE.DodecahedronGeometry(0.068, 0), pp.tunic, -side * 0.018, -0.032, 0);
+  shCap.scale.set(0.88, 0.78, 0.88);
+  const sleeve = createHeroClayMesh(new THREE.CylinderGeometry(0.074, 0.100, 0.220, 8), pp.tunic, 0, -0.132, 0);
+  const cuffTrim = createHeroClayMesh(new THREE.CylinderGeometry(0.097, 0.102, 0.022, 8), pp.tunicTrim, 0, -0.232, 0, { roughness: 0.86, metalness: 0.02, castShadow: false });
+  pivot.add(shCap, sleeve, cuffTrim);
+
+  const lowerArmGrp = new THREE.Group();
+  lowerArmGrp.name = 'elbowPivot';
+  lowerArmGrp.position.set(0, -0.232, 0);
+  lowerArmGrp.rotation.z = -side * 0.08;
+
+  const elbowCap = createHeroClayMesh(new THREE.DodecahedronGeometry(0.060, 0), pp.skin, 0, 0, 0, { roughness: 0.84, metalness: 0.02, castShadow: false });
+  elbowCap.scale.set(0.95, 0.88, 0.95);
+  const bareArm = createHeroClayMesh(new THREE.CylinderGeometry(0.070, 0.056, 0.27, 8), pp.skin, 0, -0.135, 0, { roughness: 0.84, metalness: 0.02 });
+
+  const palm = createHeroClayMesh(new THREE.CylinderGeometry(0.058, 0.052, 0.092, 6), pp.skin, 0, -0.292, 0.008, { roughness: 0.84, metalness: 0.02 });
+  palm.scale.set(0.84, 1.0, 1.04);
+  const fingers = createHeroClayMesh(getZacchaeusFingersGeo(isLeft), pp.skin, 0, -0.326, 0.010, { roughness: 0.84, metalness: 0.02 });
+  const thumb = createHeroClayMesh(new THREE.CylinderGeometry(0.018, 0.024, 0.068, 6), pp.skin, -side * 0.046, -0.304, 0.050, { roughness: 0.84, metalness: 0.02, castShadow: false });
+  thumb.rotation.x = 0.28;
+  thumb.rotation.z = side * 0.16;
+
+  const gripPoint = new THREE.Object3D();
+  gripPoint.name = 'gripPoint';
+  gripPoint.position.set(0, -0.312, 0.012);
+
+  const wristPivot = wrapWristPivot(-0.245, [palm, fingers, thumb, gripPoint]);
+  lowerArmGrp.add(elbowCap, bareArm, wristPivot);
+  pivot.add(lowerArmGrp);
+  armGrp.add(pivot);
+  return armGrp;
+}
+
+function createParalyticRopeBeltGroup() {
+  const pp = PARALYTIC_CLAY_PALETTE;
+  const beltGrp = new THREE.Group();
+  beltGrp.name = 'paralyticRopeBelt';
+  const rOpt = { roughness: 0.88, metalness: 0.03 };
+  const upVec = new THREE.Vector3(0, 1, 0);
+
+  // 허리 둘레를 2줄로 감싸는 꼬임 밧줄 허리띠
+  const segs = 16;
+  [1.018, 1.064].forEach((rowY, rowIdx) => {
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const rx = 0.278;
+      const rz = 0.205;
+      pts.push(new THREE.Vector3(
+        Math.sin(a) * rx,
+        rowY + Math.sin(a * 4 + rowIdx) * 0.005,
+        Math.cos(a) * rz
+      ));
+    }
+    for (let i = 0; i < segs; i++) {
+      const pA = pts[i];
+      const pB = pts[(i + 1) % segs];
+      const delta = new THREE.Vector3().subVectors(pB, pA);
+      const len = delta.length();
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      const seg = createHeroClayMesh(
+        new THREE.CylinderGeometry(0.021, 0.024, len * 1.12, 6),
+        ((i + rowIdx) % 2 === 0) ? pp.rope : pp.ropeDark,
+        mid.x, mid.y, mid.z,
+        { ...rOpt, castShadow: false }
+      );
+      seg.quaternion.setFromUnitVectors(upVec, delta.normalize());
+      beltGrp.add(seg);
+    }
+  });
+
+  // 정면 기준 오른쪽(캐릭터 로컬 +X) 허리띠 매듭 + 아래로 늘어진 밧줄 끝 2가닥
+  const knot = createHeroClayMesh(new THREE.DodecahedronGeometry(0.044, 0), pp.rope, 0.118, 1.042, 0.198, { ...rOpt, castShadow: false });
+  knot.scale.set(1.12, 1.05, 0.85);
+  const cord1 = createHeroClayMesh(new THREE.CylinderGeometry(0.019, 0.017, 0.34, 6), pp.rope, 0.108, 0.865, 0.214, { ...rOpt, castShadow: false });
+  cord1.rotation.set(-0.08, 0, -0.06);
+  const cord2 = createHeroClayMesh(new THREE.CylinderGeometry(0.018, 0.016, 0.29, 6), pp.ropeDark, 0.146, 0.892, 0.204, { ...rOpt, castShadow: false });
+  cord2.rotation.set(-0.10, 0, 0.10);
+  const tip1 = createHeroClayMesh(new THREE.DodecahedronGeometry(0.024, 0), pp.ropeDark, 0.118, 0.692, 0.228, { ...rOpt, castShadow: false });
+  const tip2 = createHeroClayMesh(new THREE.DodecahedronGeometry(0.022, 0), pp.rope, 0.132, 0.745, 0.218, { ...rOpt, castShadow: false });
+  beltGrp.add(knot, cord1, cord2, tip1, tip2);
+  return beltGrp;
+}
+
 const _turnaroundPleatedSashGeoCache = {};
 function getTurnaroundPleatedSashGeos(sashOverBelt = false) {
   const cacheKey = sashOverBelt ? 'over_belt' : 'under_belt';
@@ -5872,6 +6246,20 @@ window.updateDiscipleSmoothPose = function (mesh, dt, now, mode = 'idle', opts =
     tTorsoPitch = 0.06;
     tHeadX = -0.06;
     dampRate = 12.0;
+  } else if (mode === 'pet_sheep') {
+    const strokeA = Math.sin(tSec * 11.5 + phaseOff);
+    const strokeB = Math.cos(tSec * 11.5 + phaseOff);
+    tlArmX = -0.86 + strokeA * 0.18;
+    trArmX = -0.86 - strokeA * 0.18;
+    tlArmZ = 0.16; trArmZ = -0.16;
+    tlElbowX = -0.46 + strokeB * 0.16;
+    trElbowX = -0.46 - strokeB * 0.16;
+    tlWristX = strokeA * 0.22;
+    trWristX = -strokeA * 0.22;
+    tlKneeX = 0.22; trKneeX = 0.22;
+    tTorsoPitch = 0.26;
+    tHeadX = 0.24;
+    dampRate = 14.0;
   } else if (mode === 'shout') {
     const wave = Math.sin(tSec * 10.5 + phaseOff);
     tlArmX = -1.25;
@@ -6112,6 +6500,25 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
       headwear: 'none'
     };
     sc = 0.66;
+  } else if (preset === 'paralytic') {
+    // [5면 턴어라운드 & 들것 레퍼런스 기반] 가버나움 중풍병자
+    isFemale = false;
+    cfg = {
+      robe: PARALYTIC_CLAY_PALETTE.tunic,
+      sleeve: PARALYTIC_CLAY_PALETTE.tunic,
+      shawl: PARALYTIC_CLAY_PALETTE.tunicTrim,
+      stripe1: PARALYTIC_CLAY_PALETTE.tunicTrim,
+      stripe2: PARALYTIC_CLAY_PALETTE.rope,
+      headcloth: null, agal1: PARALYTIC_CLAY_PALETTE.headband, agal2: PARALYTIC_CLAY_PALETTE.headbandDark,
+      belt: PARALYTIC_CLAY_PALETTE.rope,
+      beltSub: PARALYTIC_CLAY_PALETTE.ropeDark,
+      hair: PARALYTIC_CLAY_PALETTE.hair,
+      skin: PARALYTIC_CLAY_PALETTE.skin,
+      sandal: PARALYTIC_CLAY_PALETTE.sandal,
+      beardStyle: 'full',
+      headwear: 'headband'
+    };
+    sc = 0.96;
   } else if (preset === 'child') {
     isFemale = (idx % 2 === 1);
     cfg = isFemale
@@ -6492,6 +6899,80 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
     customUserData = collectCharacterJointRig(gHigh, {
       walkPhase: idx * 0.9
     });
+  } else if (preset === 'paralytic') {
+    // [5면 턴어라운드 레퍼런스 기반] 테라코타 브이넥 튜닉 · 밧줄 허리띠 · 꼬임 머리끈 · 다크 브라운 수염 중풍병자
+    const pp = PARALYTIC_CLAY_PALETTE;
+    const lLeg = createTurnaroundDiscipleLeg(true, pp);
+    const rLeg = createTurnaroundDiscipleLeg(false, pp);
+
+    const tunicSkirtGrp = new THREE.Group();
+    tunicSkirtGrp.name = 'paralyticTunicSkirt';
+    tunicSkirtGrp.add(
+      createHeroClayMesh(getHeroTunicSkirtGeo(), pp.tunic, 0, 0, 0, { roughness: 0.88, metalness: 0.02 })
+    );
+
+    const tunicBodiceGrp = new THREE.Group();
+    tunicBodiceGrp.name = 'paralyticTunicBodice';
+    tunicBodiceGrp.add(
+      createHeroClayMesh(getHeroTunicBodiceGeo(), pp.tunic, 0, 0, 0, { roughness: 0.88, metalness: 0.02 })
+    );
+    const vNeckWedge = createHeroClayMesh(new THREE.ConeGeometry(0.056, 0.148, 3), pp.skin, 0, 1.445, 0.128, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    vNeckWedge.rotation.x = Math.PI;
+    vNeckWedge.scale.set(1.0, 1.0, 0.56);
+    const collarRimL = createHeroClayMesh(new THREE.CylinderGeometry(0.014, 0.016, 0.148, 5), pp.tunicTrim, -0.035, 1.452, 0.156, { roughness: 0.86, metalness: 0.02, castShadow: false });
+    collarRimL.rotation.set(0.32, 0, -0.36);
+    const collarRimR = createHeroClayMesh(new THREE.CylinderGeometry(0.014, 0.016, 0.148, 5), pp.tunicTrim,  0.035, 1.452, 0.156, { roughness: 0.86, metalness: 0.02, castShadow: false });
+    collarRimR.rotation.set(0.32, 0,  0.36);
+    tunicBodiceGrp.add(vNeckWedge, collarRimL, collarRimR);
+
+    const neck = createHeroClayMesh(new THREE.CylinderGeometry(0.088, 0.108, 0.22, 10), pp.skin, 0, 1.59, 0, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    const ropeBeltGrp = createParalyticRopeBeltGroup();
+    const lArm = createParalyticArm(true);
+    const rArm = createParalyticArm(false);
+
+    const head = new THREE.Group();
+    head.name = 'headPivot';
+    head.position.set(0, 1.88, 0);
+    const faceMesh = createHeroClayMesh(getHeroBoyHeadGeo(), pp.skin, 0, 0, 0, { roughness: 0.84, metalness: 0.02 });
+    faceMesh.name = 'headBase';
+
+    const facialFeatures = new THREE.Group();
+    facialFeatures.name = 'facialFeatures';
+    const eyeOpt   = { roughness: 0.48, metalness: 0.05, castShadow: false };
+    const browOpt  = { roughness: 0.86, metalness: 0.03, castShadow: false };
+    const noseOpt  = { roughness: 0.84, metalness: 0.02, castShadow: false };
+    const mouthOpt = { roughness: 0.78, metalness: 0.02, castShadow: false };
+
+    const eyeL = createHeroClayMesh(getHeroEyeGeo(), pp.eye, -0.098, -0.026, 0.243, eyeOpt);
+    eyeL.rotation.y = -0.11;
+    const eyeR = createHeroClayMesh(getHeroEyeGeo(), pp.eye,  0.098, -0.026, 0.243, eyeOpt);
+    eyeR.rotation.y =  0.11;
+    const browL = createHeroClayMesh(getHeroBrowGeo(true),  pp.brow, -0.102, 0.064, 0.244, browOpt);
+    browL.rotation.set(0, -0.11, 0);
+    const browR = createHeroClayMesh(getHeroBrowGeo(false), pp.brow,  0.102, 0.064, 0.244, browOpt);
+    browR.rotation.set(0,  0.11, 0);
+    const nose = createHeroClayMesh(getSculptedNoseGeo(false), pp.skin, 0, -0.066, 0.249, noseOpt);
+    nose.scale.set(0.78, 0.66, 0.64);
+    const smileMesh = createHeroClayMesh(getHeroSmileGeo(), pp.mouth, 0, -0.138, 0.236, mouthOpt);
+    smileMesh.rotation.x = 0.26;
+    facialFeatures.add(eyeL, eyeR, browL, browR, nose, smileMesh);
+
+    const earL = createHeroClayMesh(getSculptedEarGeo(true),  pp.skin, -0.282, -0.042, -0.018, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    const earR = createHeroClayMesh(getSculptedEarGeo(false), pp.skin,  0.282, -0.042, -0.018, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    earL.name = 'ear'; earR.name = 'ear';
+
+    head.add(
+      faceMesh, facialFeatures, earL, earR,
+      createParalyticHairAndHeadbandGroup(),
+      createTurnaroundDiscipleBeardGroup(pp.beard)
+    );
+
+    gHigh.add(lLeg, rLeg, tunicSkirtGrp);
+    wrapUpperBodyWithTorsoPivot(gHigh, [tunicBodiceGrp, neck, ropeBeltGrp, lArm, rArm, head]);
+
+    customUserData = collectCharacterJointRig(gHigh, {
+      walkPhase: idx * 0.9
+    });
   } else {
     const buildLeg = (isLeft) => {
       const legGrp = new THREE.Group();
@@ -6702,11 +7183,12 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   const isJesus = (preset === 'jesus');
   const isHero  = (preset === 'hero');
   const isZac   = (preset === 'zacchaeus');
+  const isParalytic = (preset === 'paralytic');
   const isTurnaroundDisciple = (preset === 'peter' || preset === 'james' || preset === 'john');
   const isClubKid = (preset === 'pathfinder' || preset === 'adventurer');
   const isHelmet = (!isJesus && !isFemale && cfg.headwear === 'helmet');
   const isHeadband = (!isJesus && !isFemale && cfg.headwear === 'headband');
-  const isHooded = (!isJesus && !isZac && !isTurnaroundDisciple && !isHelmet && !isHeadband && !isClubKid) && (isFemale || cfg.headwear !== 'none');
+  const isHooded = (!isJesus && !isZac && !isParalytic && !isTurnaroundDisciple && !isHelmet && !isHeadband && !isClubKid) && (isFemale || cfg.headwear !== 'none');
 
   const skinCol   = isJesus ? '#f0c4a0' : cfg.skin;
   const hairCol   = isJesus ? '#5a3824' : cfg.hair;
@@ -6714,13 +7196,13 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   const bodiceCol = isJesus ? '#eceae6' : (isClubKid ? cfg.shirt : (isFemale ? cfg.bodice : cfg.robe));
   const skirtCol  = isJesus ? '#eceae6' : (isClubKid ? cfg.shorts : (isFemale ? cfg.skirt : cfg.robe));
   const shawlCol  = isJesus ? '#c9382c' : (isClubKid ? cfg.scarf : cfg.shawl);
-  const sleeveCol = isJesus ? '#eceae6' : ((isClubKid || isHero || isZac || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
+  const sleeveCol = isJesus ? '#eceae6' : ((isClubKid || isHero || isZac || isParalytic || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
   const beltCol   = isJesus ? '#7c5638' : cfg.belt;
   const shoeCol   = isJesus ? '#452a19' : (isClubKid ? cfg.shoe : (isFemale ? cfg.shoe : cfg.sandal));
   const hasWings  = Boolean(cfg.hasWings);
 
   const key = [
-    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKid ? 'C' : (isFemale ? 'F' : 'M'))))),
+    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isParalytic ? 'P' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKid ? 'C' : (isFemale ? 'F' : 'M')))))),
     isClubKid ? preset : '',
     isHooded ? 'H' : (isHelmet ? 'K' : (isHeadband ? 'B' : 'U')),
     hasWings ? 'W' : 'N',
@@ -6773,6 +7255,9 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
     // 두건이 얼굴을 덮지 않고 머리 뒤·위·양옆을 감싸는 자연스러운 윤곽
     appendPart(new THREE.IcosahedronGeometry(0.295, 0), hoodCol, 0, 2.01, -0.095, 1.08, 1.12, 0.96);
     appendPart(new THREE.CylinderGeometry(0.27, 0.34, 0.38, 6), hoodCol, 0, 1.73, -0.105, 1.08, 1.0, 0.86);
+  } else if (isHeadband) {
+    appendPart(new THREE.IcosahedronGeometry(0.272, 0), hairCol, 0, 2.01, -0.03, 1.08, 0.96, 1.06);
+    appendPart(new THREE.TorusGeometry(0.285, 0.025, 5, 12), cfg.agal1 || '#9e7d56', 0, 2.01, -0.015, 1.0, 1.0, 0.96, Math.PI * 0.5, 0, 0);
   } else {
     appendPart(new THREE.IcosahedronGeometry(0.268, 0), hairCol, 0, 2.01, -0.03, 1.06, 0.95, 1.06);
   }
@@ -6784,7 +7269,7 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
     appendPart(new THREE.BoxGeometry(0.28, 0.62, 0.10), shawlCol, -0.14, 0.72,  0.265, 1.0, 1.0, 1.0, 0.22, 0, -0.44);
     appendPart(new THREE.BoxGeometry(0.24, 0.56, 0.10), shawlCol,  0.04, 1.24, -0.175, 1.0, 1.0, 1.0, -0.10, 0, -0.44);
     appendPart(new THREE.BoxGeometry(0.28, 0.62, 0.10), shawlCol, -0.14, 0.72, -0.265, 1.0, 1.0, 1.0, -0.22, 0, -0.44);
-  } else if (!isZac) {
+  } else if (!isZac && !isParalytic) {
     appendPart(new THREE.CylinderGeometry(0.19, 0.35, 0.22, 6), shawlCol, 0, 1.46, -0.01, 1.08, 1.0, 0.72);
   }
   appendPart(new THREE.CylinderGeometry(0.24, 0.25, 0.09, 6), beltCol, 0, 0.98, 0, 1.02, 1.0, 0.72);
@@ -6792,6 +7277,8 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   if (isJesus || (isTurnaroundDisciple && (preset === 'peter' || preset === 'james'))) {
     const tp = TURNAROUND_DISCIPLE_PALETTES[isJesus ? 'jesus' : preset];
     appendPart(new THREE.IcosahedronGeometry(0.165, 0), tp.beard, 0, 1.74, 0.12);
+  } else if (isParalytic) {
+    appendPart(new THREE.IcosahedronGeometry(0.168, 0), PARALYTIC_CLAY_PALETTE.beard, 0, 1.73, 0.12);
   } else if (isHero) {
     appendPart(new THREE.BoxGeometry(0.14, 0.20, 0.20), HERO_CLAY_PALETTE.pouchLeather, 0.30, 0.89, 0.05);
     appendPart(new THREE.CylinderGeometry(0.36, 0.42, 0.62, 6, 1, false, Math.PI * 0.55, Math.PI * 0.90), shawlCol, 0, 0.88, -0.05, 1.0, 1.0, 0.85);
@@ -6853,6 +7340,197 @@ function createLowPolyHarvestAxeMesh() {
   return g;
 }
 
+// =========================================================================
+// [중풍병자 옥상 지붕 뜯기 전용] 로우폴리 목수 망치 & 갈대 매트 들것 & 눕기 포즈 헬퍼
+// =========================================================================
+window.createLowPolyWoodHammerMesh = function (scale = 1.0) {
+  const g = new THREE.Group();
+  const s = scale || 1.0;
+  const handle = createLowPolyMesh(new THREE.CylinderGeometry(0.028 * s, 0.035 * s, 0.62 * s, 6), '#78492a', 0, -0.02 * s, 0.21 * s, false);
+  handle.rotation.x = Math.PI * 0.45;
+  const bind = createLowPolyMesh(new THREE.CylinderGeometry(0.044 * s, 0.044 * s, 0.12 * s, 6), '#bfa276', 0, -0.06 * s, 0.46 * s, false);
+  bind.rotation.x = Math.PI * 0.45;
+  const malletHead = createLowPolyMesh(new THREE.BoxGeometry(0.15 * s, 0.25 * s, 0.17 * s), '#9a6539', 0, -0.06 * s, 0.48 * s, true);
+  malletHead.rotation.x = -0.10;
+  const faceTop = createLowPolyMesh(new THREE.BoxGeometry(0.156 * s, 0.036 * s, 0.176 * s), '#5c3a1e', 0, 0.056 * s, 0.47 * s, false);
+  faceTop.rotation.x = -0.10;
+  const faceBot = createLowPolyMesh(new THREE.BoxGeometry(0.156 * s, 0.036 * s, 0.176 * s), '#5c3a1e', 0, -0.176 * s, 0.49 * s, false);
+  faceBot.rotation.x = -0.10;
+  g.add(handle, bind, malletHead, faceTop, faceBot);
+  return g;
+};
+
+let _wovenStrawMatMaterial = null;
+function getWovenStrawMatMaterial() {
+  if (_wovenStrawMatMaterial) return _wovenStrawMatMaterial;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#c9ab74';
+  ctx.fillRect(0, 0, 128, 256);
+
+  // 가로·세로 갈대 줄기가 교차하는 바스켓위브 패턴
+  for (let y = 0; y < 256; y += 16) {
+    for (let x = 0; x < 128; x += 16) {
+      const alt = ((x / 16 + y / 16) % 2 === 0);
+      ctx.fillStyle = alt ? '#dfc594' : '#b8945c';
+      ctx.fillRect(x + 1, y + 1, 14, 14);
+      ctx.fillStyle = alt ? '#efe0b8' : '#a37e47';
+      ctx.fillRect(x + 2, y + 4, 12, 5);
+      ctx.fillStyle = '#7e5d32';
+      ctx.fillRect(x, y, 16, 1);
+      ctx.fillRect(x, y, 1, 16);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 4);
+  if ('colorSpace' in tex && THREE.SRGBColorSpace) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  _wovenStrawMatMaterial = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.92,
+    metalness: 0.02,
+    emissive: '#c8a66e',
+    emissiveIntensity: 0.14
+  });
+  return _wovenStrawMatMaterial;
+}
+
+window.createParalyticStretcherMesh = function () {
+  const g = new THREE.Group();
+  g.name = 'paralyticStretcher';
+  const poleCol = '#7c5334';
+  const crossCol = '#6e472b';
+  const legCol = '#6b4426';
+  const ropeCol = '#bfa276';
+  const pillowCol = '#e6dcc8';
+  const pillowCurlCol = '#bfb096';
+
+  // 4개 짧은 목재 다리 (원점 y=0 이 바닥에 딱 닿음)
+  [[-0.44, -0.92], [0.44, -0.92], [-0.44, 0.92], [0.44, 0.92]].forEach(([lx, lz]) => {
+    const leg = createLowPolyMesh(new THREE.CylinderGeometry(0.044, 0.036, 0.18, 6), legCol, lx, 0.09, lz, true);
+    g.add(leg);
+  });
+
+  // 양쪽 긴 목재 운반 막대 (앞뒤 둥근 손잡이 돌출)
+  [-0.46, 0.46].forEach(px => {
+    const pole = createLowPolyMesh(new THREE.CylinderGeometry(0.050, 0.050, 3.32, 7), poleCol, px, 0.22, 0, true);
+    pole.rotation.x = Math.PI * 0.5;
+    const capF = createLowPolyMesh(new THREE.SphereGeometry(0.050, 6, 5), crossCol, px, 0.22,  1.66, false);
+    const capB = createLowPolyMesh(new THREE.SphereGeometry(0.050, 6, 5), crossCol, px, 0.22, -1.66, false);
+    g.add(pole, capF, capB);
+  });
+
+  // 머리쪽 / 발쪽 가로목 + 4모서리 대각선 X자 밧줄 결속 + 측면 보강 끈
+  [-0.92, 0.92].forEach(cz => {
+    const bar = createLowPolyMesh(new THREE.CylinderGeometry(0.042, 0.042, 1.04, 6), crossCol, 0, 0.22, cz, false);
+    bar.rotation.z = Math.PI * 0.5;
+    g.add(bar);
+    [-0.46, 0.46].forEach(cx => {
+      const lash1 = createLowPolyMesh(new THREE.TorusGeometry(0.068, 0.017, 5, 8), ropeCol, cx, 0.22, cz, false);
+      lash1.rotation.set(0.45, Math.PI * 0.25, 0.35);
+      const lash2 = createLowPolyMesh(new THREE.TorusGeometry(0.068, 0.017, 5, 8), ropeCol, cx, 0.22, cz, false);
+      lash2.rotation.set(-0.45, -Math.PI * 0.25, 0.35);
+      g.add(lash1, lash2);
+    });
+  });
+  [-0.46, 0.46].forEach(px => {
+    const midWrap = createLowPolyMesh(new THREE.CylinderGeometry(0.060, 0.060, 0.08, 7), ropeCol, px, 0.22, 0, false);
+    midWrap.rotation.x = Math.PI * 0.5;
+    g.add(midWrap);
+  });
+
+  // 갈대/짚 직조 매트 침상 (윗면 y = 0.282)
+  const matGeo = new THREE.BoxGeometry(0.86, 0.072, 1.80);
+  const matMesh = new THREE.Mesh(matGeo, getWovenStrawMatMaterial());
+  matMesh.position.set(0, 0.246, 0);
+  matMesh.castShadow = true;
+  matMesh.receiveShadow = true;
+  g.add(matMesh);
+
+  [-0.415, 0.415].forEach(rx => {
+    const rim = createLowPolyMesh(new THREE.BoxGeometry(0.045, 0.082, 1.82), '#b8955c', rx, 0.248, 0, false);
+    g.add(rim);
+  });
+
+  // 머리 아래 돌돌 만 리넨 베개 (양옆 말린 단면 디테일 포함)
+  const pillow = createLowPolyMesh(new THREE.CylinderGeometry(0.112, 0.112, 0.72, 10), pillowCol, 0, 0.342, -0.68, true);
+  pillow.rotation.z = Math.PI * 0.5;
+  pillow.scale.set(0.92, 1.0, 1.12);
+  [-0.362, 0.362].forEach(px => {
+    const spiral = createLowPolyMesh(new THREE.TorusGeometry(0.056, 0.014, 5, 10), pillowCurlCol, px, 0.342, -0.68, false);
+    spiral.rotation.y = Math.PI * 0.5;
+    const core = createLowPolyMesh(new THREE.CylinderGeometry(0.024, 0.024, 0.016, 6), '#9e8e74', px, 0.342, -0.68, false);
+    core.rotation.z = Math.PI * 0.5;
+    g.add(spiral, core);
+  });
+  g.add(pillow);
+
+  g.userData = {
+    poleLocalY: 0.22,
+    bedTopY: 0.282,
+    ropeKnots: [
+      [-0.46, 0.22, -0.92],
+      [ 0.46, 0.22, -0.92],
+      [-0.46, 0.22,  0.92],
+      [ 0.46, 0.22,  0.92]
+    ]
+  };
+  return g;
+};
+
+window.setParalyticLyingPose = function (mesh, isLying = true) {
+  if (!mesh || !mesh.userData) return;
+  const u = mesh.userData;
+  if (isLying) {
+    if (u.torsoPivot) u.torsoPivot.rotation.set(0, 0, 0);
+    if (u.lLeg) u.lLeg.rotation.set(0, 0, 0.03);
+    if (u.rLeg) u.rLeg.rotation.set(0, 0, -0.03);
+    if (u.lKnee) u.lKnee.rotation.set(0, 0, 0);
+    if (u.rKnee) u.rKnee.rotation.set(0, 0, 0);
+    if (u.lAnkle) u.lAnkle.rotation.set(0, 0, 0);
+    if (u.rAnkle) u.rAnkle.rotation.set(0, 0, 0);
+    if (u.head) u.head.rotation.set(0.12, 0, 0);
+    // 배 위로 양손을 포개어 올린 평온한 누운 자세
+    if (u.lArm) u.lArm.rotation.set(-0.22, 0, -0.08);
+    if (u.rArm) u.rArm.rotation.set(-0.22, 0,  0.08);
+    if (u.lElbow) u.lElbow.rotation.set(-1.16, 0,  0.64);
+    if (u.rElbow) u.rElbow.rotation.set(-1.16, 0, -0.64);
+  } else {
+    if (u.torsoPivot) u.torsoPivot.rotation.set(0, 0, 0);
+    if (u.lLeg) u.lLeg.rotation.set(0, 0, 0);
+    if (u.rLeg) u.rLeg.rotation.set(0, 0, 0);
+    if (u.lKnee) u.lKnee.rotation.set(0, 0, 0);
+    if (u.rKnee) u.rKnee.rotation.set(0, 0, 0);
+    if (u.lAnkle) u.lAnkle.rotation.set(0, 0, 0);
+    if (u.rAnkle) u.rAnkle.rotation.set(0, 0, 0);
+    if (u.head) u.head.rotation.set(0, 0, 0);
+    if (u.lArm) u.lArm.rotation.set(0, 0, 0);
+    if (u.rArm) u.rArm.rotation.set(0, 0, 0);
+    if (u.lElbow) u.lElbow.rotation.set(0, 0, 0);
+    if (u.rElbow) u.rElbow.rotation.set(0, 0, 0);
+  }
+  if (u._limbAnim) {
+    u._limbAnim.lArmX = u.lArm ? u.lArm.rotation.x : 0;
+    u._limbAnim.rArmX = u.rArm ? u.rArm.rotation.x : 0;
+    u._limbAnim.lArmZ = u.lArm ? u.lArm.rotation.z : 0;
+    u._limbAnim.rArmZ = u.rArm ? u.rArm.rotation.z : 0;
+    u._limbAnim.lElbowX = u.lElbow ? u.lElbow.rotation.x : 0;
+    u._limbAnim.rElbowX = u.rElbow ? u.rElbow.rotation.x : 0;
+    u._limbAnim.lLegX = 0;
+    u._limbAnim.rLegX = 0;
+    u._limbAnim.lKneeX = 0;
+    u._limbAnim.rKneeX = 0;
+    u._limbAnim.headX = u.head ? u.head.rotation.x : 0;
+    u._limbAnim.headY = 0;
+    u._limbAnim.moveBlend = 0;
+  }
+};
+
 // 플레이어 캐릭터 생성기 (항상 고해상도(LOD 0) 강제 추출 유지 + 멀티플레이 선택 캐릭터 반영)
 window.createMiracleHeroMesh = function () {
   const sel = window.selectedMiracleHeroPreset || { preset: 'hero', idx: 0 };
@@ -6861,10 +7539,14 @@ window.createMiracleHeroMesh = function () {
   const safeIdx = Number.isFinite(sel.idx) ? sel.idx : 0;
 
   const g = window.createLowPolyPersonMesh(safePreset, safeIdx);
-  const heroGrp = g.levels[0].object.clone();
+  const heroGrp = new THREE.Group();
+  const stanceRoot = g.levels[0].object.clone();
+  stanceRoot.name = 'stanceRoot';
+  heroGrp.add(stanceRoot);
   heroGrp.scale.copy(g.scale);
   // Object3D.clone()은 userData를 얕은 복사하므로 반드시 복제된 계층에서 이름으로 전신 다관절 피벗을 다시 탐색!
   const u = collectCharacterJointRig(heroGrp, {
+    stanceRoot,
     baseScale: g.scale.clone(),
     hasLongSash: (safePreset === 'peter' || safePreset === 'james' || safePreset === 'john'),
     episodeHero: 'miracle'
@@ -6876,7 +7558,7 @@ window.createMiracleHeroMesh = function () {
   if (toolAnchor) toolAnchor.add(toolGrp);
   carriedBlockGroup = new THREE.Group();
   carriedBlockGroup.position.set(0, 1.22, -0.36);
-  const torsoAttach = (u.torsoPivot && u.torsoPivot.getObjectByName('torsoPivotContent')) || heroGrp;
+  const torsoAttach = (u.torsoPivot && u.torsoPivot.getObjectByName('torsoPivotContent')) || stanceRoot;
   torsoAttach.add(carriedBlockGroup);
 
   playerLimbs = Object.assign({}, u, { axeTool: toolGrp });
@@ -7196,6 +7878,22 @@ class CharacterAnimator {
         target.lArmX = THREE.MathUtils.lerp(target.lArmX, -1.55 + bk * 0.25, ew);
         target.lElbowX = THREE.MathUtils.lerp(target.lElbowX, -0.75 + bk * 0.35, ew);
         target.lWristX = THREE.MathUtils.lerp(target.lWristX, -0.28 + bk * 0.30, ew);
+      } else if (this.emoteKind === 'pet_sheep') {
+        // 양젖 짜기 · 양털 깎기 전용 부드러운 쓰다듬기/돌보기 동작
+        const strokeA = Math.sin(tSec * 11.5);
+        const strokeB = Math.cos(tSec * 11.5);
+        target.torsoPitch = THREE.MathUtils.lerp(target.torsoPitch, 0.26, ew);
+        target.headX = THREE.MathUtils.lerp(target.headX, 0.24, ew);
+        target.lKneeX = THREE.MathUtils.lerp(target.lKneeX, 0.22, ew);
+        target.rKneeX = THREE.MathUtils.lerp(target.rKneeX, 0.22, ew);
+        target.lArmX = THREE.MathUtils.lerp(target.lArmX, -0.86 + strokeA * 0.18, ew);
+        target.rArmX = THREE.MathUtils.lerp(target.rArmX, -0.86 - strokeA * 0.18, ew);
+        target.lArmZ = THREE.MathUtils.lerp(target.lArmZ, 0.16, ew);
+        target.rArmZ = THREE.MathUtils.lerp(target.rArmZ, -0.16, ew);
+        target.lElbowX = THREE.MathUtils.lerp(target.lElbowX, -0.46 + strokeB * 0.16, ew);
+        target.rElbowX = THREE.MathUtils.lerp(target.rElbowX, -0.46 - strokeB * 0.16, ew);
+        target.lWristX = THREE.MathUtils.lerp(target.lWristX, strokeA * 0.22, ew);
+        target.rWristX = THREE.MathUtils.lerp(target.rWristX, -strokeA * 0.22, ew);
       }
     }
 
@@ -7439,16 +8137,26 @@ function createLowPolyAnimalMesh(kind = 'sheep', scale = 1.0) {
   }
 
   const woolMain = '#f8fafc', woolSub = '#e2e8f0', skinCol = '#334155';
+  // 몸통 양털 그룹 피벗을 몸통 중앙 (0, 0.68, 0.02)에 두어 양털 부피 조절 시에도 머리·목걸이·다리가 절대 분리되지 않음
+  const woolPivotX = 0, woolPivotY = 0.68, woolPivotZ = 0.02;
   const woolGroup = new THREE.Group();
+  woolGroup.name = 'sheepWool';
+  woolGroup.position.set(woolPivotX, woolPivotY, woolPivotZ);
   const puffs = [
-    { x:  0.0, y: 0.68, z:  0.0,  r: 0.44, sx: 1.05, sy: 0.90, sz: 1.25, c: woolMain },
-    { x: -0.22, y: 0.66, z: 0.12, r: 0.32, sx: 1.0,  sy: 0.95, sz: 1.1,  c: woolSub },
-    { x:  0.22, y: 0.66, z: 0.12, r: 0.32, sx: 1.0,  sy: 0.95, sz: 1.1,  c: woolMain },
-    { x:  0.0, y: 0.76, z:  0.28, r: 0.34, sx: 1.05, sy: 0.95, sz: 1.0,  c: woolMain },
-    { x:  0.0, y: 0.64, z: -0.34, r: 0.32, sx: 1.0,  sy: 0.90, sz: 1.0,  c: woolSub }
+    { x:  0.00, y: 0.68, z:  0.00, r: 0.44, sx: 1.05, sy: 0.90, sz: 1.25, c: woolMain },
+    { x: -0.22, y: 0.66, z:  0.12, r: 0.32, sx: 1.00, sy: 0.95, sz: 1.10, c: woolSub },
+    { x:  0.22, y: 0.66, z:  0.12, r: 0.32, sx: 1.00, sy: 0.95, sz: 1.10, c: woolMain },
+    { x:  0.00, y: 0.76, z:  0.28, r: 0.34, sx: 1.05, sy: 0.95, sz: 1.00, c: woolMain },
+    { x:  0.00, y: 0.64, z: -0.34, r: 0.32, sx: 1.00, sy: 0.90, sz: 1.00, c: woolSub }
   ];
   puffs.forEach((p, idx) => {
-    const m = createLowPolyMesh(new THREE.IcosahedronGeometry(p.r, 0), p.c, p.x, p.y, p.z);
+    const m = createLowPolyMesh(
+      new THREE.IcosahedronGeometry(p.r, 0),
+      p.c,
+      p.x - woolPivotX,
+      p.y - woolPivotY,
+      p.z - woolPivotZ
+    );
     m.scale.set(p.sx, p.sy, p.sz);
     m.rotation.set(idx * 0.4, idx * 0.7, 0);
     woolGroup.add(m);
@@ -7472,7 +8180,7 @@ function createLowPolyAnimalMesh(kind = 'sheep', scale = 1.0) {
   g.add(woolGroup, headGroup, flLeg, frLeg, blLeg, brLeg);
   g.scale.set(scale, scale, scale);
   g.traverse(ch => { if (ch.isMesh) { ch.castShadow = true; ch.receiveShadow = true; } });
-  g.userData = { flLeg, frLeg, blLeg, brLeg, headGroup, walkPhase: Math.random() * 6.28 };
+  g.userData = { flLeg, frLeg, blLeg, brLeg, headGroup, woolGroup, walkPhase: Math.random() * 6.28 };
   return g;
 }
 
