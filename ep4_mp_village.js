@@ -5,7 +5,7 @@
 // - 2단계: 갈릴리 낚시 · 우물 연동 5단계 농사 · 양떼 목장 · 상점 납품/NPC 손님 판매(달란트) · 5단계 성전 건축 · 마을 꾸미기 4종
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.1';
 
 (function () {
   const MAX_NEWS_ITEMS = 20;
@@ -455,29 +455,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
   // -------------------------------------------------------------------------
   // 1세기 유대 석회암 벽돌 텍스처 · 거친 황마 천막 · 상징 그림 간판 팩토리 (캐시 공유)
   // -------------------------------------------------------------------------
-  const _judeanBrickMatCache = {};
-  function _getJudeanBrickMaterial(variant = 0) {
-    const key = Math.abs(variant) % 3;
-    if (_judeanBrickMatCache[key]) return _judeanBrickMatCache[key];
-    const palettes = [
-      {
-        mortar: '#9b8a6f',
-        stones: ['#e7d8bc', '#dcc7a1', '#d0b68c', '#eee2cb', '#c4a87e', '#dfd0b2', '#cbb490'],
-        courses: [88, 62, 78, 54, 92, 66, 72]
-      },
-      {
-        mortar: '#928066',
-        stones: ['#e2cfa9', '#d6bc90', '#c8aa7c', '#eae0c8', '#be9f72', '#d9c39b', '#ccb087'],
-        courses: [74, 90, 58, 82, 64, 86, 58]
-      },
-      {
-        mortar: '#a39276',
-        stones: ['#ece1ca', '#e1cfb0', '#d4be96', '#c8ae82', '#e7dac0', '#cbb48c', '#d8c39b'],
-        courses: [82, 60, 94, 68, 56, 84, 68]
-      }
-    ];
-    const pal = palettes[key];
-    let mat;
+  let _rawLimestoneStoneMat = null;
+  function _getRawLimestoneStoneMaterial() {
+    if (_rawLimestoneStoneMat) return _rawLimestoneStoneMat;
     if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
       const S = 512;
       const cv = document.createElement('canvas');
@@ -490,195 +470,94 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
       const bctx = bcv.getContext('2d');
 
       const hash = (n) => {
-        const s = Math.sin(n * 127.1 + key * 37.3) * 43758.5453;
+        const s = Math.sin(n * 127.1 + 73.9) * 43758.5453;
         return s - Math.floor(s);
       };
 
-      // 따뜻한 모래 회반죽 베이스 + 저대비 입자 (현대 격자 느낌 제거)
-      ctx.fillStyle = pal.mortar;
+      // 순수 예루살렘 석회암 암석 표면(벽돌 격자 없음 → 각 3D 돌블록이 vertexColor × 암석 질감으로 결합)
+      ctx.fillStyle = '#ece5d6';
       ctx.fillRect(0, 0, S, S);
-      bctx.fillStyle = 'rgb(42, 42, 42)';
+      bctx.fillStyle = 'rgb(150, 150, 150)';
       bctx.fillRect(0, 0, S, S);
-      for (let g = 0; g < 650; g++) {
-        const gx = hash(g * 13 + 1) * S;
-        const gy = hash(g * 17 + 2) * S;
-        const gr = 1 + hash(g * 19 + 3) * 2.5;
-        ctx.fillStyle = (g % 2 === 0) ? 'rgba(255,245,225,0.08)' : 'rgba(62,48,30,0.09)';
-        ctx.fillRect(gx, gy, gr, gr);
-      }
 
-      // 7단 불균일 파형 코스 누적 Y (0/512 경계에서 주기적으로 정확히 이어짐)
-      const courses = pal.courses;
-      const courseY = [0];
-      for (let r = 0; r < courses.length; r++) courseY.push(courseY[r] + courses[r]);
-      const waveY = (x, r) => {
-        if (r === 0 || r === courses.length) {
-          return Math.sin((x / S) * Math.PI * 2 * 2 + key * 1.1) * 4.5;
-        }
-        return Math.sin((x / S) * Math.PI * 2 * 2 + r * 1.7 + key) * 6.0
-             + Math.cos((x / S) * Math.PI * 2 * 3 + r * 2.3) * 3.0;
-      };
-
-      const traceRoundedPoly = (c, pts, offX, offY) => {
-        const n = pts.length;
-        c.beginPath();
-        const mid0X = (pts[n - 1][0] + pts[0][0]) * 0.5 + offX;
-        const mid0Y = (pts[n - 1][1] + pts[0][1]) * 0.5 + offY;
-        c.moveTo(mid0X, mid0Y);
-        for (let i = 0; i < n; i++) {
-          const cur = pts[i];
-          const nxt = pts[(i + 1) % n];
-          const mx = (cur[0] + nxt[0]) * 0.5 + offX;
-          const my = (cur[1] + nxt[1]) * 0.5 + offY;
-          c.quadraticCurveTo(cur[0] + offX, cur[1] + offY, mx, my);
-        }
-        c.closePath();
-      };
-
-      const drawFieldstone = (x0, x1, yTopBase, yBotBase, slantTop, slantBot, seedBase) => {
-        const wCell = x1 - x0;
-        const hCell = yBotBase - yTopBase;
-        if (wCell < 18 || hCell < 18) return;
-
-        const padX = 3.2 + hash(seedBase + 1) * 2.2;
-        const padY = 3.2 + hash(seedBase + 2) * 2.2;
-        const lx = x0 + padX;
-        const rx = x1 - padX;
-        const xm = (lx + rx) * 0.5 + (hash(seedBase + 3) - 0.5) * wCell * 0.14;
-        const q1x = lx + (rx - lx) * (0.28 + (hash(seedBase + 4) - 0.5) * 0.08);
-        const q2x = lx + (rx - lx) * (0.72 + (hash(seedBase + 5) - 0.5) * 0.08);
-
-        const tlY = yTopBase + waveY(lx, seedBase % courses.length) + padY;
-        const trY = yTopBase + waveY(rx, seedBase % courses.length) + padY;
-        const tmY = (tlY + trY) * 0.5 + (hash(seedBase + 6) - 0.5) * 4.5;
-        const blY = yBotBase + waveY(lx, (seedBase + 1) % courses.length) - padY;
-        const brY = yBotBase + waveY(rx, (seedBase + 1) % courses.length) - padY;
-        const bmY = (blY + brY) * 0.5 + (hash(seedBase + 7) - 0.5) * 4.5;
-
-        const tlX = lx + slantTop;
-        const trX = rx + slantBot;
-        const blX = lx - slantTop * 0.85;
-        const brX = rx - slantBot * 0.85;
-        const lMidY = (tlY + blY) * 0.5 + (hash(seedBase + 8) - 0.5) * 4.0;
-        const rMidY = (trY + brY) * 0.5 + (hash(seedBase + 9) - 0.5) * 4.0;
-        const lMidX = (tlX + blX) * 0.5 + (hash(seedBase + 10) - 0.5) * 5.0;
-        const rMidX = (trX + brX) * 0.5 + (hash(seedBase + 11) - 0.5) * 5.0;
-
-        // 12점 자연 수제 석재 윤곽
-        const pts = [
-          [tlX, tlY],
-          [q1x, (tlY + tmY) * 0.5 + (hash(seedBase + 12) - 0.5) * 3.5],
-          [xm, tmY],
-          [q2x, (tmY + trY) * 0.5 + (hash(seedBase + 13) - 0.5) * 3.5],
-          [trX, trY],
-          [rMidX, rMidY],
-          [brX, brY],
-          [q2x, (bmY + brY) * 0.5 + (hash(seedBase + 14) - 0.5) * 3.5],
-          [xm, bmY],
-          [q1x, (blY + bmY) * 0.5 + (hash(seedBase + 15) - 0.5) * 3.5],
-          [blX, blY],
-          [lMidX, lMidY]
-        ];
-
-        const cx = (tlX + trX + brX + blX) * 0.25;
-        const cy = (tlY + trY + brY + blY) * 0.25;
-        const shrinkPts = (scale) => pts.map(([px, py]) => [cx + (px - cx) * scale, cy + (py - cy) * scale]);
-        const ptsMid = shrinkPts(0.84);
-        const ptsCore = shrinkPts(0.56);
-
-        const stoneHex = pal.stones[Math.floor(hash(seedBase + 21) * pal.stones.length) % pal.stones.length];
-        const bumpVal = 195 + Math.floor(hash(seedBase + 22) * 50);
-
-        // 타일 경계 래핑을 위해 필요한 오프셋에만 반복 페인트
-        const offXs = [0];
-        if (x0 < 20) offXs.push(S);
-        if (x1 > S - 20) offXs.push(-S);
-        const offYs = [0];
-        if (yTopBase < 20) offYs.push(S);
-        if (yBotBase > S - 20) offYs.push(-S);
-
-        offXs.forEach(ox => {
-          offYs.forEach(oy => {
-            // 컬러: 기본 석재 + 상단 미세 하이라이트 + 자연 석회암 반점/기공
-            traceRoundedPoly(ctx, pts, ox, oy);
-            const grad = ctx.createLinearGradient(cx + ox - wCell * 0.25, cy + oy - hCell * 0.35, cx + ox + wCell * 0.25, cy + oy + hCell * 0.40);
-            grad.addColorStop(0, '#fff7e6');
-            grad.addColorStop(0.24, stoneHex);
-            grad.addColorStop(1, stoneHex);
-            ctx.fillStyle = grad;
+      // 퇴적암 층리·큰 얼룩 패치 (심리스 래핑)
+      for (let p = 0; p < 90; p++) {
+        const px = hash(p * 11 + 1) * S;
+        const py = hash(p * 17 + 2) * S;
+        const rx = 20 + hash(p * 23 + 3) * 44;
+        const ry = 10 + hash(p * 29 + 4) * 26;
+        const rot = (hash(p * 31 + 5) - 0.5) * 0.5;
+        const light = (p % 2 === 0);
+        [-S, 0, S].forEach(ox => {
+          [-S, 0, S].forEach(oy => {
+            if (px + ox < -rx || px + ox > S + rx || py + oy < -ry || py + oy > S + ry) return;
+            ctx.save();
+            ctx.translate(px + ox, py + oy);
+            ctx.rotate(rot);
+            ctx.fillStyle = light ? 'rgba(255, 250, 238, 0.16)' : 'rgba(128, 102, 70, 0.13)';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
             ctx.fill();
-            ctx.lineWidth = 1.6;
-            ctx.strokeStyle = 'rgba(78, 58, 36, 0.24)';
-            ctx.stroke();
+            ctx.restore();
 
-            // 질감 암석 공극 및 광물 얼룩
-            for (let sp = 0; sp < 12; sp++) {
-              const sx = cx + ox + (hash(seedBase * 17 + sp * 7) - 0.5) * wCell * 0.58;
-              const sy = cy + oy + (hash(seedBase * 23 + sp * 11) - 0.5) * hCell * 0.52;
-              const sr = 1.4 + hash(seedBase + sp * 3) * 2.4;
-              ctx.fillStyle = (sp % 2 === 0) ? 'rgba(92, 68, 40, 0.14)' : 'rgba(255, 248, 232, 0.18)';
-              ctx.beginPath();
-              ctx.arc(sx, sy, sr, 0, Math.PI * 2);
-              ctx.fill();
-            }
-
-            // BumpMap: 3단계 동심 볼록 릴리프(바깥 베벨 → 중간 → 중앙 볼록면 + 기공)
-            traceRoundedPoly(bctx, pts, ox, oy);
-            bctx.fillStyle = `rgb(${Math.max(125, bumpVal - 58)}, ${Math.max(125, bumpVal - 58)}, ${Math.max(125, bumpVal - 58)})`;
+            bctx.save();
+            bctx.translate(px + ox, py + oy);
+            bctx.rotate(rot);
+            bctx.fillStyle = light ? 'rgba(235, 235, 235, 0.22)' : 'rgba(72, 72, 72, 0.22)';
+            bctx.beginPath();
+            bctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
             bctx.fill();
-            traceRoundedPoly(bctx, ptsMid, ox, oy);
-            bctx.fillStyle = `rgb(${Math.max(150, bumpVal - 22)}, ${Math.max(150, bumpVal - 22)}, ${Math.max(150, bumpVal - 22)})`;
-            bctx.fill();
-            traceRoundedPoly(bctx, ptsCore, ox, oy);
-            bctx.fillStyle = `rgb(${bumpVal}, ${bumpVal}, ${bumpVal})`;
-            bctx.fill();
-
-            for (let sp = 0; sp < 8; sp++) {
-              const sx = cx + ox + (hash(seedBase * 17 + sp * 7) - 0.5) * wCell * 0.54;
-              const sy = cy + oy + (hash(seedBase * 23 + sp * 11) - 0.5) * hCell * 0.48;
-              bctx.fillStyle = (sp % 2 === 0) ? 'rgb(112, 112, 112)' : 'rgb(248, 248, 248)';
-              bctx.beginPath();
-              bctx.arc(sx, sy, 1.5 + (sp % 2), 0, Math.PI * 2);
-              bctx.fill();
-            }
+            bctx.restore();
           });
         });
-      };
+      }
 
-      for (let r = 0; r < courses.length; r++) {
-        const yTop = courseY[r];
-        const yBot = courseY[r + 1];
-        const rowH = yBot - yTop;
-        const edges = [0];
-        let xCur = (r % 2 === 1) ? 28 + Math.floor(hash(r * 19) * 26) : 0;
-        if (xCur > 0) edges.push(xCur);
-        let seg = 0;
-        while (xCur < S - 64) {
-          const step = 52 + Math.floor(hash(r * 43 + seg * 17) * 76);
-          if (xCur + step >= S - 36) break;
-          xCur += step;
-          edges.push(xCur);
-          seg++;
-        }
-        edges.push(S);
+      // 돌 표면 치즐 흔적 및 모래 입자
+      for (let g = 0; g < 1800; g++) {
+        const gx = hash(g * 13 + 7) * S;
+        const gy = hash(g * 19 + 11) * S;
+        const gw = 2 + hash(g * 23 + 13) * 7;
+        const gh = 1.5 + hash(g * 29 + 17) * 3.2;
+        const dark = (g % 3 !== 0);
+        ctx.fillStyle = dark ? 'rgba(84, 62, 38, 0.16)' : 'rgba(255, 251, 240, 0.22)';
+        ctx.fillRect(gx, gy, gw, gh);
+        bctx.fillStyle = dark ? 'rgb(88, 88, 88)' : 'rgb(225, 225, 225)';
+        bctx.fillRect(gx, gy, gw, gh);
+      }
 
-        for (let c = 0; c < edges.length - 1; c++) {
-          const x0 = edges[c];
-          const x1 = edges[c + 1];
-          const cw = x1 - x0;
-          const sBase = r * 101 + c * 37;
-          const slantL = (hash(sBase + 51) < 0.22) ? (hash(sBase + 52) - 0.5) * 14 : (hash(sBase + 52) - 0.5) * 4;
-          const slantR = (hash(sBase + 53) < 0.22) ? (hash(sBase + 54) - 0.5) * 14 : (hash(sBase + 54) - 0.5) * 4;
-          // ~28% 넓은/높은 칸은 2단 작은 끼움돌(납작돌 2개 적층)로 분할해 비정형 고대 석축 리듬 생성
-          if (rowH >= 66 && cw >= 56 && hash(sBase + 60) < 0.28) {
-            const splitRatio = 0.42 + hash(sBase + 61) * 0.18;
-            const yMid = yTop + rowH * splitRatio;
-            drawFieldstone(x0, x1, yTop, yMid, slantL, slantR, sBase * 3);
-            drawFieldstone(x0, x1, yMid, yBot, -slantL * 0.5, slantR * 0.6, sBase * 3 + 50);
-          } else {
-            drawFieldstone(x0, x1, yTop, yBot, slantL, slantR, sBase);
-          }
+      // 풍화 암석 기공(구멍) & 미세 자연 균열
+      for (let k = 0; k < 220; k++) {
+        const kx = hash(k * 37 + 5) * S;
+        const ky = hash(k * 41 + 9) * S;
+        const kr = 1.4 + hash(k * 43 + 13) * 3.8;
+        ctx.fillStyle = 'rgba(74, 54, 32, 0.22)';
+        ctx.beginPath();
+        ctx.arc(kx, ky, kr, 0, Math.PI * 2);
+        ctx.fill();
+        bctx.fillStyle = 'rgb(42, 42, 42)';
+        bctx.beginPath();
+        bctx.arc(kx, ky, kr, 0, Math.PI * 2);
+        bctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(78, 58, 34, 0.18)';
+      ctx.lineWidth = 1.4;
+      bctx.strokeStyle = 'rgb(60, 60, 60)';
+      bctx.lineWidth = 1.8;
+      for (let cr = 0; cr < 28; cr++) {
+        let cx0 = hash(cr * 53 + 1) * S;
+        let cy0 = hash(cr * 59 + 2) * S;
+        ctx.beginPath();
+        bctx.beginPath();
+        ctx.moveTo(cx0, cy0);
+        bctx.moveTo(cx0, cy0);
+        for (let st = 0; st < 4; st++) {
+          cx0 += 12 + hash(cr * 11 + st * 7) * 18;
+          cy0 += (hash(cr * 13 + st * 9) - 0.5) * 16;
+          ctx.lineTo(cx0, cy0);
+          bctx.lineTo(cx0, cy0);
         }
+        ctx.stroke();
+        bctx.stroke();
       }
 
       const tex = new THREE.CanvasTexture(cv);
@@ -689,109 +568,452 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
       bumpTex.wrapS = THREE.RepeatWrapping;
       bumpTex.wrapT = THREE.RepeatWrapping;
       bumpTex.needsUpdate = true;
-      mat = new THREE.MeshPhongMaterial({
+      _rawLimestoneStoneMat = new THREE.MeshPhongMaterial({
         map: tex,
         bumpMap: bumpTex,
-        bumpScale: 0.22,
+        bumpScale: 0.14,
+        vertexColors: true,
         flatShading: true,
         shininess: 2,
         specular: 0x111111
       });
     } else {
-      mat = new THREE.MeshPhongMaterial({ color: pal.stones[0], flatShading: true, shininess: 0, specular: 0x000000 });
+      _rawLimestoneStoneMat = new THREE.MeshPhongMaterial({ color: '#e6d8be', vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 });
     }
-    _judeanBrickMatCache[key] = mat;
-    return mat;
+    return _rawLimestoneStoneMat;
   }
 
-  function _addSculptedStoneRelief(targetGrp, w, h, d, baseY, seed, opts = {}) {
-    const stoneCols = ['#e2cba5', '#d5ba8d', '#c7a778', '#ead9ba', '#b99768', '#d9c096'];
-    const zOff = opts.zOffset || 0;
+  let _cobbleStoneMat = null;
+  function _getCobbleStoneMaterial() {
+    if (_cobbleStoneMat) return _cobbleStoneMat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S;
+      cv.height = S;
+      const ctx = cv.getContext('2d');
+      const bcv = document.createElement('canvas');
+      bcv.width = S;
+      bcv.height = S;
+      const bctx = bcv.getContext('2d');
+
+      const hash = (n) => {
+        const s = Math.sin(n * 97.3 + 41.7) * 43758.5453;
+        return s - Math.floor(s);
+      };
+
+      // 발길에 마모된 길가 석회암 판석 표면
+      ctx.fillStyle = '#e7dfd0';
+      ctx.fillRect(0, 0, S, S);
+      bctx.fillStyle = 'rgb(160, 160, 160)';
+      bctx.fillRect(0, 0, S, S);
+
+      for (let p = 0; p < 110; p++) {
+        const px = hash(p * 17 + 3) * S;
+        const py = hash(p * 23 + 7) * S;
+        const rx = 18 + hash(p * 31 + 11) * 42;
+        const ry = 14 + hash(p * 37 + 13) * 34;
+        const bright = (p % 2 === 0);
+        [-S, 0, S].forEach(ox => {
+          [-S, 0, S].forEach(oy => {
+            if (px + ox < -rx || px + ox > S + rx || py + oy < -ry || py + oy > S + ry) return;
+            ctx.fillStyle = bright ? 'rgba(255, 250, 240, 0.16)' : 'rgba(130, 108, 78, 0.13)';
+            ctx.beginPath();
+            ctx.ellipse(px + ox, py + oy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fill();
+            bctx.fillStyle = bright ? 'rgba(230, 230, 230, 0.24)' : 'rgba(85, 85, 85, 0.22)';
+            bctx.beginPath();
+            bctx.ellipse(px + ox, py + oy, rx, ry, 0, 0, Math.PI * 2);
+            bctx.fill();
+          });
+        });
+      }
+
+      for (let g = 0; g < 1500; g++) {
+        const gx = hash(g * 19 + 5) * S;
+        const gy = hash(g * 29 + 9) * S;
+        const r = 1.2 + hash(g * 31 + 17) * 2.8;
+        const dark = (g % 2 === 0);
+        ctx.fillStyle = dark ? 'rgba(92, 72, 46, 0.17)' : 'rgba(255, 250, 238, 0.20)';
+        ctx.beginPath();
+        ctx.arc(gx, gy, r, 0, Math.PI * 2);
+        ctx.fill();
+        bctx.fillStyle = dark ? 'rgb(82, 82, 82)' : 'rgb(228, 228, 228)';
+        bctx.beginPath();
+        bctx.arc(gx, gy, r, 0, Math.PI * 2);
+        bctx.fill();
+      }
+
+      ctx.strokeStyle = 'rgba(82, 64, 42, 0.22)';
+      ctx.lineWidth = 1.6;
+      bctx.strokeStyle = 'rgb(52, 52, 52)';
+      bctx.lineWidth = 2.0;
+      for (let cr = 0; cr < 34; cr++) {
+        let cx0 = hash(cr * 61 + 3) * S;
+        let cy0 = hash(cr * 67 + 5) * S;
+        ctx.beginPath();
+        bctx.beginPath();
+        ctx.moveTo(cx0, cy0);
+        bctx.moveTo(cx0, cy0);
+        for (let st = 0; st < 4; st++) {
+          cx0 += (hash(cr * 17 + st * 5) - 0.35) * 28;
+          cy0 += (hash(cr * 23 + st * 11) - 0.35) * 28;
+          ctx.lineTo(cx0, cy0);
+          bctx.lineTo(cx0, cy0);
+        }
+        ctx.stroke();
+        bctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      const bumpTex = new THREE.CanvasTexture(bcv);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.needsUpdate = true;
+      _cobbleStoneMat = new THREE.MeshPhongMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: 0.16,
+        vertexColors: true,
+        flatShading: true,
+        shininess: 3,
+        specular: 0x141414
+      });
+    } else {
+      _cobbleStoneMat = new THREE.MeshPhongMaterial({ color: '#dcd0b8', vertexColors: true, flatShading: true, shininess: 0, specular: 0x000000 });
+    }
+    return _cobbleStoneMat;
+  }
+
+  function _mergeTexturedStoneGroup(rootGrp, mat, opts = {}) {
+    if (!rootGrp) return rootGrp;
+    const uvScale = opts.uvScale || 1.65;
+    const registerWall = Boolean(opts.registerWall);
+    const castShadow = opts.castShadow !== false;
+    const receiveShadow = opts.receiveShadow !== false;
+
+    const getLocalMat = (obj) => {
+      if (typeof obj.updateMatrix === 'function') {
+        obj.updateMatrix();
+        if (obj.matrix && obj.matrix.elements) return obj.matrix;
+      }
+      return new THREE.Matrix4();
+    };
+    const getDet3 = (m) => {
+      if (typeof m.determinant === 'function') return m.determinant();
+      const e = m.elements;
+      return e[0] * (e[5] * e[10] - e[6] * e[9])
+           - e[4] * (e[1] * e[10] - e[2] * e[9])
+           + e[8] * (e[1] * e[6]  - e[2] * e[5]);
+    };
+
+    const items = [];
+    const disposableGeos = new Set();
+    const walk = (obj, parentMat) => {
+      if (!obj || obj.visible === false) return;
+      for (let i = 0; i < obj.children.length; i++) {
+        const ch = obj.children[i];
+        if (!ch || ch.visible === false) continue;
+        const relMat = new THREE.Matrix4().multiplyMatrices(parentMat, getLocalMat(ch));
+        if (ch.isMesh && ch.geometry) {
+          const chMat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          items.push({ mesh: ch, mat: chMat, relMat });
+          if (!(ch.geometry.userData && ch.geometry.userData._cached)) {
+            disposableGeos.add(ch.geometry);
+          }
+        }
+        if (ch.children && ch.children.length > 0) walk(ch, relMat);
+      }
+    };
+    walk(rootGrp, new THREE.Matrix4());
+    if (items.length === 0) return rootGrp;
+
+    let totalVerts = 0;
+    const prepared = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const src = it.mesh.geometry;
+      const g = (src.index && typeof src.toNonIndexed === 'function') ? src.toNonIndexed() : src;
+      const pos = g.attributes && g.attributes.position;
+      if (!pos || pos.count < 3) {
+        if (g !== src && typeof g.dispose === 'function') g.dispose();
+        continue;
+      }
+      totalVerts += pos.count;
+      const seedVal = (it.mesh.userData && it.mesh.userData.uvSeed !== undefined) ? it.mesh.userData.uvSeed : (i + 1);
+      prepared.push({ g, owned: (g !== src), mat: it.mat, relMat: it.relMat, flip: getDet3(it.relMat) < 0, seed: seedVal });
+    }
+    if (totalVerts < 3) return rootGrp;
+
+    const positions = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const colors = new Float32Array(totalVerts * 3);
+    const tmpCol = new THREE.Color();
+    const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3();
+    let vOff = 0, uOff = 0;
+
+    for (let p = 0; p < prepared.length; p++) {
+      const item = prepared[p];
+      const posAttr = item.g.attributes.position;
+      const colAttr = item.g.attributes.color;
+      if (item.mat && item.mat.color) tmpCol.copy(item.mat.color);
+      else tmpCol.setRGB(1, 1, 1);
+      const mr = tmpCol.r, mg = tmpCol.g, mb = tmpCol.b;
+      const cnt = posAttr.count;
+      const m = item.relMat;
+      // 돌마다 고유 랜덤 UV 오프셋을 주어 인접 돌이 같은 무늬로 보이지 않게 분산
+      const su = Math.abs(Math.sin(item.seed * 12.9898) * 43758.5453) % 1;
+      const sv = Math.abs(Math.sin(item.seed * 78.233) * 43758.5453) % 1;
+
+      for (let v = 0; v + 2 < cnt; v += 3) {
+        const i0 = v;
+        const i1 = item.flip ? v + 2 : v + 1;
+        const i2 = item.flip ? v + 1 : v + 2;
+        p0.set(posAttr.getX(i0), posAttr.getY(i0), posAttr.getZ(i0)).applyMatrix4(m);
+        p1.set(posAttr.getX(i1), posAttr.getY(i1), posAttr.getZ(i1)).applyMatrix4(m);
+        p2.set(posAttr.getX(i2), posAttr.getY(i2), posAttr.getZ(i2)).applyMatrix4(m);
+        e1.subVectors(p1, p0);
+        e2.subVectors(p2, p0);
+        nrm.crossVectors(e1, e2);
+        const ax = Math.abs(nrm.x), ay = Math.abs(nrm.y), az = Math.abs(nrm.z);
+
+        const triPts = [p0, p1, p2];
+        const triIdxs = [i0, i1, i2];
+        for (let k = 0; k < 3; k++) {
+          const vp = triPts[k];
+          const vi = triIdxs[k];
+          positions[vOff]     = vp.x;
+          positions[vOff + 1] = vp.y;
+          positions[vOff + 2] = vp.z;
+          if (ay >= ax && ay >= az) {
+            uvs[uOff]     = vp.x / uvScale + su;
+            uvs[uOff + 1] = vp.z / uvScale + sv;
+          } else if (ax >= ay && ax >= az) {
+            uvs[uOff]     = vp.z / uvScale + su;
+            uvs[uOff + 1] = vp.y / uvScale + sv;
+          } else {
+            uvs[uOff]     = vp.x / uvScale + su;
+            uvs[uOff + 1] = vp.y / uvScale + sv;
+          }
+          if (colAttr) {
+            colors[vOff]     = colAttr.getX(vi) * mr;
+            colors[vOff + 1] = colAttr.getY(vi) * mg;
+            colors[vOff + 2] = colAttr.getZ(vi) * mb;
+          } else {
+            colors[vOff]     = mr;
+            colors[vOff + 1] = mg;
+            colors[vOff + 2] = mb;
+          }
+          vOff += 3;
+          uOff += 2;
+        }
+      }
+      if (item.owned && typeof item.g.dispose === 'function') item.g.dispose();
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions.subarray(0, vOff), 3));
+    mergedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.subarray(0, uOff), 2));
+    mergedGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors.subarray(0, vOff), 3));
+    if (typeof mergedGeo.computeVertexNormals === 'function') mergedGeo.computeVertexNormals();
+    if (typeof mergedGeo.computeBoundingSphere === 'function') mergedGeo.computeBoundingSphere();
+
+    const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+    mergedMesh.castShadow = castShadow;
+    mergedMesh.receiveShadow = receiveShadow;
+    if (registerWall && Array.isArray(wallMeshes)) wallMeshes.push(mergedMesh);
+
+    while (rootGrp.children.length > 0) rootGrp.remove(rootGrp.children[0]);
+    disposableGeos.forEach(g => { try { if (typeof g.dispose === 'function') g.dispose(); } catch (e) {} });
+    rootGrp.add(mergedMesh);
+    return rootGrp;
+  }
+
+  function _buildTexturedStoneBrickShell(stoneGrp, w, h, d, baseY, seed, opts = {}) {
+    const stonePalette = ['#f1e2c6', '#e4cfa8', '#d7bc8e', '#cbb082', '#ebd9b8', '#c1a272', '#dfcba3'];
+    const mortarCol = '#9b886c';
+    const offsetX = opts.offsetX || 0;
+    const offsetZ = opts.offsetZ || 0;
     const hash = (n) => {
       const s = Math.sin(n * 79.3 + seed * 17.1) * 43758.5453;
       return s - Math.floor(s);
     };
     const mkStone = (bw, bh, bd, col, x, y, z, sd, rotZ = 0) => {
       const geo = (typeof createOrganicBoxGeo === 'function')
-        ? createOrganicBoxGeo(bw, bh, bd, sd, 0.085, 0.92, 1)
+        ? createOrganicBoxGeo(bw, bh, bd, sd, 0.085, 0.93, 1)
         : new THREE.BoxGeometry(bw, bh, bd);
       const m = createLowPolyMesh(geo, col, x, y, z, true);
       if (rotZ) m.rotation.z = rotZ;
+      m.userData.uvSeed = sd;
       return m;
     };
 
-    // 1) 네 모서리 불규칙 돌출 굄돌 (Quoins)
-    const qSteps = Math.max(4, Math.floor(h / 0.72));
-    for (let qi = 0; qi < qSteps; qi++) {
-      const qy = baseY + 0.36 + qi * (h / qSteps);
-      const qh = (h / qSteps) * 0.76;
-      const qW = 0.34 + hash(qi * 11) * 0.14;
-      const qD = 0.30 + hash(qi * 13 + 3) * 0.14;
-      const qc1 = stoneCols[(qi + seed) % stoneCols.length];
-      const qc2 = stoneCols[(qi + seed + 2) % stoneCols.length];
-      targetGrp.add(
-        mkStone(qW, qh, qD, qc1, -w * 0.5 + qW * 0.36, qy, zOff + d * 0.5 - qD * 0.30, seed + 10 + qi, (hash(qi + 3) - 0.5) * 0.05),
-        mkStone(qW, qh, qD, qc2,  w * 0.5 - qW * 0.36, qy, zOff + d * 0.5 - qD * 0.30, seed + 40 + qi, (hash(qi + 7) - 0.5) * 0.05),
-        mkStone(qW, qh, qD, qc2, -w * 0.5 + qW * 0.36, qy, zOff - d * 0.5 + qD * 0.30, seed + 70 + qi, (hash(qi + 9) - 0.5) * 0.05),
-        mkStone(qW, qh, qD, qc1,  w * 0.5 - qW * 0.36, qy, zOff - d * 0.5 + qD * 0.30, seed + 90 + qi, (hash(qi + 11) - 0.5) * 0.05)
+    // 1) 속채움 회반죽 코어 (돌 사이 틈새로 자연스럽게 비침)
+    if (opts.openFront) {
+      stoneGrp.add(
+        mkStone(w - 0.16, h, 0.36, mortarCol, offsetX, baseY + h * 0.5, offsetZ - d * 0.5 + 0.28, seed + 1),
+        mkStone(0.36, h, d - 0.16, mortarCol, offsetX - w * 0.5 + 0.28, baseY + h * 0.5, offsetZ, seed + 2),
+        mkStone(0.36, h, d - 0.16, mortarCol, offsetX + w * 0.5 - 0.28, baseY + h * 0.5, offsetZ, seed + 3),
+        mkStone(1.12, h, 0.42, mortarCol, offsetX - 2.55, baseY + h * 0.5, offsetZ + d * 0.5 - 0.32, seed + 4),
+        mkStone(1.12, h, 0.42, mortarCol, offsetX + 2.55, baseY + h * 0.5, offsetZ + d * 0.5 - 0.32, seed + 5),
+        mkStone(3.84, Math.max(0.4, h - 2.68), 0.42, mortarCol, offsetX, baseY + 2.68 + Math.max(0.4, h - 2.68) * 0.5, offsetZ + d * 0.5 - 0.32, seed + 6)
       );
+    } else {
+      stoneGrp.add(mkStone(w - 0.18, h, d - 0.18, mortarCol, offsetX, baseY + h * 0.5, offsetZ, seed + 1));
     }
 
-    // 2) 정면 벽체 엇갈린 입체 돌출 석재 (비정형 자연 석축)
-    const rows = Math.max(3, Math.floor(h / 0.68));
-    for (let r = 0; r < rows; r++) {
-      const ry = baseY + 0.38 + r * (h / rows);
-      const count = 4;
-      for (let c = 0; c < count; c++) {
-        const s = seed + r * 31 + c * 19;
-        if (hash(s) < 0.34) continue;
-        const rx = -w * 0.36 + (c / (count - 1)) * (w * 0.72) + (hash(s + 1) - 0.5) * 0.35;
-        if (opts.openFront && Math.abs(rx) < 2.05 && (ry - baseY) < 2.75) continue;
-        if (opts.skipCenterDoor && Math.abs(rx + 0.9) < 1.15 && (ry - baseY) < 2.55) continue;
-        if (opts.closedShop && Math.abs(rx) < 1.85 && (ry - baseY) < 2.65) continue;
-        if (typeof opts.skipWindowX === 'number' && Math.abs(rx - opts.skipWindowX) < 0.85 && (ry - baseY) > 0.65 && (ry - baseY) < 2.15) continue;
-        const sw = 0.58 + hash(s + 2) * 0.30;
-        const sh = 0.28 + hash(s + 3) * 0.12;
-        const sd = 0.10 + hash(s + 4) * 0.08;
-        const col = stoneCols[Math.floor(hash(s + 5) * stoneCols.length) % stoneCols.length];
-        targetGrp.add(mkStone(sw, sh, sd, col, rx, ry, zOff + d * 0.5 + sd * 0.18, s, (hash(s + 8) - 0.5) * 0.07));
+    // 2) 불균일 층고 계산 (전체 높이 h에 정확히 합산)
+    const numCourses = Math.max(4, Math.round(h / 0.48));
+    const rawH = [];
+    let rawSum = 0;
+    for (let r = 0; r < numCourses; r++) {
+      const rh = 0.40 + hash(seed + r * 23) * 0.18;
+      rawH.push(rh);
+      rawSum += rh;
+    }
+    const courseHeights = rawH.map(v => (v / rawSum) * h);
+    const courseBottoms = [0];
+    for (let r = 0; r < numCourses; r++) courseBottoms.push(courseBottoms[r] + courseHeights[r]);
+
+    const isCutout = (lx, ly, isZFace, sideSign) => {
+      if (!(isZFace && sideSign === 1)) return false;
+      if (opts.openFront && Math.abs(lx) < 1.94 && ly < 2.66) return true;
+      if (opts.closedShop && Math.abs(lx) < 1.62 && ly < 2.56) return true;
+      if (typeof opts.doorX === 'number' && Math.abs(lx - opts.doorX) < 0.80 && ly < 2.38) return true;
+      if (opts.winCutout && Math.abs(lx - opts.winCutout.x) < 0.52 && Math.abs(ly - opts.winCutout.y) < 0.54) return true;
+      return false;
+    };
+
+    const layFace = (spanLen, fixedHalf, isZFace, sideSign) => {
+      for (let row = 0; row < numCourses; row++) {
+        const ch = courseHeights[row];
+        const cyRel = courseBottoms[row] + ch * 0.5;
+        const cy = baseY + cyRel;
+        const stagger = (row % 2 === 1) ? 0.34 : 0.0;
+        let cursor = -spanLen * 0.5;
+        let colIdx = 0;
+
+        if (stagger > 0.05) {
+          const bw0 = 0.68 + hash(seed + row * 19 + sideSign) * 0.24;
+          const bc0 = cursor + bw0 * 0.5;
+          cursor += bw0 + 0.025;
+          if (!isCutout(bc0, cyRel, isZFace, sideSign)) {
+            const s0 = seed + row * 37 + (isZFace ? 11 : 29) + sideSign * 7;
+            const bd0 = 0.24 + hash(s0 + 1) * 0.08;
+            const col0 = stonePalette[Math.floor(hash(s0 + 2) * stonePalette.length) % stonePalette.length];
+            const surf0 = fixedHalf - bd0 * 0.18;
+            stoneGrp.add(mkStone(
+              isZFace ? bw0 : bd0, ch * 0.92, isZFace ? bd0 : bw0, col0,
+              offsetX + (isZFace ? bc0 : sideSign * surf0),
+              cy,
+              offsetZ + (isZFace ? sideSign * surf0 : bc0),
+              s0, (hash(s0 + 3) - 0.5) * 0.035
+            ));
+          }
+        }
+
+        while (cursor < spanLen * 0.5 - 0.14) {
+          const s = seed + row * 61 + colIdx * 17 + (isZFace ? 100 : 400) + sideSign * 23;
+          const remain = spanLen * 0.5 - cursor;
+          const rawW = (colIdx === 0 || remain < 1.15) ? (0.64 + hash(s) * 0.34) : (0.48 + hash(s) * 0.64);
+          const bw = (remain < 1.05) ? remain : Math.min(rawW, remain - 0.03);
+          const bc = cursor + bw * 0.5;
+          cursor += bw + 0.025;
+          colIdx++;
+          if (bw < 0.22 || isCutout(bc, cyRel, isZFace, sideSign)) continue;
+
+          // ~22% 셀은 작은 납작 끼움돌 2개로 상하 분할
+          if (ch >= 0.45 && bw >= 0.58 && hash(s + 11) < 0.22) {
+            const rSplit = 0.45 + hash(s + 12) * 0.12;
+            const hTop = ch * (1 - rSplit) * 0.90;
+            const hBot = ch * rSplit * 0.90;
+            [
+              { yOff: (ch * rSplit) * 0.5, bh: hTop, subS: s * 3 + 1 },
+              { yOff: -(ch * (1 - rSplit)) * 0.5, bh: hBot, subS: s * 3 + 2 }
+            ].forEach(sub => {
+              const bd = 0.22 + hash(sub.subS) * 0.09;
+              const bCol = stonePalette[Math.floor(hash(sub.subS + 5) * stonePalette.length) % stonePalette.length];
+              const surf = fixedHalf - bd * 0.18;
+              stoneGrp.add(mkStone(
+                isZFace ? bw : bd, sub.bh, isZFace ? bd : bw, bCol,
+                offsetX + (isZFace ? bc : sideSign * surf),
+                cy + sub.yOff + (hash(sub.subS + 7) - 0.5) * 0.015,
+                offsetZ + (isZFace ? sideSign * surf : bc),
+                sub.subS, (hash(sub.subS + 9) - 0.5) * 0.04
+              ));
+            });
+          } else {
+            const bd = 0.22 + hash(s + 4) * 0.10;
+            const bCol = stonePalette[Math.floor(hash(s + 5) * stonePalette.length) % stonePalette.length];
+            const surf = fixedHalf - bd * 0.18;
+            stoneGrp.add(mkStone(
+              isZFace ? bw : bd, ch * (0.89 + hash(s + 6) * 0.09), isZFace ? bd : bw, bCol,
+              offsetX + (isZFace ? bc : sideSign * surf),
+              cy + (hash(s + 7) - 0.5) * 0.018,
+              offsetZ + (isZFace ? sideSign * surf : bc),
+              s, (hash(s + 8) - 0.5) * 0.04
+            ));
+          }
+        }
       }
-    }
+    };
 
-    // 3) 지붕 파라펫 불규칙 캡스톤
+    layFace(w, d * 0.5, true,  1);
+    layFace(w, d * 0.5, true, -1);
+    if (!opts.skipLeft)  layFace(d, w * 0.5, false, -1);
+    if (!opts.skipRight) layFace(d, w * 0.5, false,  1);
+
+    // 3) 2층 전면 돌벽 파라펫 (2단 비정형 석재)
     if (!opts.skipParapet) {
-      for (let pi = 0; pi < 5; pi++) {
-        const s = seed + 200 + pi * 17;
-        const px = -w * 0.42 + (pi / 4) * (w * 0.84);
-        targetGrp.add(mkStone(0.85 + hash(s) * 0.35, 0.20, 0.42, stoneCols[(pi + seed) % stoneCols.length], px, baseY + h + 0.56, zOff + d * 0.5 - 0.14, s, (hash(s + 2) - 0.5) * 0.04));
+      const pz = offsetZ + d * 0.5 - 0.17;
+      for (let pr = 0; pr < 2; pr++) {
+        let pxCur = -w * 0.5;
+        let pc = 0;
+        const py = baseY + h + 0.14 + pr * 0.28;
+        while (pxCur < w * 0.5 - 0.12) {
+          const ps = seed + 500 + pr * 41 + pc * 13;
+          const rem = w * 0.5 - pxCur;
+          const pw = (rem < 1.1) ? rem : Math.min(0.68 + hash(ps) * 0.45, rem - 0.03);
+          const pCol = stonePalette[Math.floor(hash(ps + 3) * stonePalette.length) % stonePalette.length];
+          stoneGrp.add(mkStone(pw, 0.26, 0.34 + (hash(ps + 4) - 0.5) * 0.04, pCol, offsetX + pxCur + pw * 0.5, py, pz, ps, (hash(ps + 5) - 0.5) * 0.03));
+          pxCur += pw + 0.025;
+          pc++;
+        }
       }
     }
   }
 
-  function _createBrickBoxMesh(w, h, d, x, y, z, variant = 0, castShadow = true) {
-    const geo = new THREE.BoxGeometry(w, h, d);
-    const uv = geo.attributes && geo.attributes.uv;
-    if (uv) {
-      // Face order in Three.js BoxGeometry: +X(dx=d,dy=h), -X(dx=d,dy=h), +Y(dx=w,dy=d), -Y(dx=w,dy=d), +Z(dx=w,dy=h), -Z(dx=w,dy=h)
-      const faceDims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-      const tileScale = 3.2; // 3.2m당 비정형 석축 타일 1반복
-      for (let f = 0; f < 6; f++) {
-        const [fw, fh] = faceDims[f];
-        const base = f * 4;
-        for (let k = 0; k < 4; k++) {
-          const idx = base + k;
-          if (idx < uv.count) {
-            uv.setXY(idx, uv.getX(idx) * (fw / tileScale), uv.getY(idx) * (fh / tileScale));
-          }
-        }
-      }
-      uv.needsUpdate = true;
+  function _createIrregularCobbleGeo(rx, rz, thickness, seed = 1) {
+    const hash = (n) => {
+      const s = Math.sin(n * 113.7 + seed * 29.3) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    const sides = 5 + (Math.abs(seed) % 3); // 5·6·7각형 비정형 자연 판석
+    const shape = new THREE.Shape();
+    const a0 = hash(1) * Math.PI * 2;
+    for (let i = 0; i < sides; i++) {
+      const ang = a0 + (i / sides) * Math.PI * 2 + (hash(10 + i) - 0.5) * (Math.PI / sides) * 0.65;
+      const radMod = 0.74 + hash(30 + i) * 0.42;
+      const px = Math.cos(ang) * rx * radMod;
+      const py = Math.sin(ang) * rz * radMod;
+      if (i === 0) shape.moveTo(px, py);
+      else shape.lineTo(px, py);
     }
-    const m = new THREE.Mesh(geo, _getJudeanBrickMaterial(variant));
-    m.position.set(x, y, z);
-    m.castShadow = castShadow;
-    m.receiveShadow = true;
-    return m;
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.035,
+      bevelSegments: 1,
+      curveSegments: 1
+    });
+    geo.rotateX(-Math.PI * 0.5);
+    return geo;
   }
 
   const _burlapMatCache = {};
@@ -3115,37 +3337,38 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         return;
       }
 
-      // Stage 1+: BumpMap 석회암 벽돌 기초 단상 + 모서리 돌기둥 + 카운터 뼈대 + 3D 굄돌
+      // Stage 1+: 실제 3D 비정형 돌 + 석회암 텍스처 기초 단상·모서리 돌기둥·카운터 뼈대
       const staticShop = new THREE.Group();
-      grp.add(_createBrickBoxMesh(w + 0.16, floorY, d + 0.16, 0, floorY * 0.5, 0, brickVariant, true));
-      grp.add(
-        _createBrickBoxMesh(0.75, 1.8, 0.75, -w * 0.5 + 0.37, floorY + 0.9, -d * 0.5 + 0.37, brickVariant),
-        _createBrickBoxMesh(0.75, 1.8, 0.75,  w * 0.5 - 0.37, floorY + 0.9, -d * 0.5 + 0.37, brickVariant),
-        _createBrickBoxMesh(0.75, 1.8, 0.75, -w * 0.5 + 0.37, floorY + 0.9,  d * 0.5 - 0.37, brickVariant),
-        _createBrickBoxMesh(0.75, 1.8, 0.75,  w * 0.5 - 0.37, floorY + 0.9,  d * 0.5 - 0.37, brickVariant)
-      );
+      const stoneShopGrp = new THREE.Group();
+      const mkStoneUnit = (bw, bh, bd, col, x, y, z, sd) => {
+        const geo = (typeof createOrganicBoxGeo === 'function')
+          ? createOrganicBoxGeo(bw, bh, bd, sd, 0.055, 0.96, 1)
+          : new THREE.BoxGeometry(bw, bh, bd);
+        const m = createLowPolyMesh(geo, col, x, y, z, true);
+        m.userData.uvSeed = sd;
+        return m;
+      };
+      stoneShopGrp.add(mkStoneUnit(w + 0.16, floorY + 0.08, d + 0.16, '#cbb48e', 0, (floorY + 0.08) * 0.5 - 0.04, 0, 400 + proj.order));
+      [[-w * 0.5 + 0.37, -d * 0.5 + 0.37], [w * 0.5 - 0.37, -d * 0.5 + 0.37], [-w * 0.5 + 0.37, d * 0.5 - 0.37], [w * 0.5 - 0.37, d * 0.5 - 0.37]].forEach(([px, pz], ci) => {
+        for (let b = 0; b < 4; b++) {
+          stoneShopGrp.add(mkStoneUnit(0.76, 0.44, 0.76, b % 2 === 0 ? '#e6d3b1' : '#d2b68a', px, floorY + 0.22 + b * 0.44, pz, 405 + proj.order * 13 + ci * 7 + b));
+        }
+      });
       staticShop.add(mkOrg(3.4, 0.92, 0.78, '#7c4722', 0, floorY + 0.46, 1.85, 405 + proj.order * 20));
 
-      // Stage 2+: 1세기 석회암 벽돌 1층 상점 + 3D 울퉁불퉁 돌출 석재 + 2층 바닥 테라스
+      // Stage 2+: 3D 비정형 돌벽돌 1층 상점 외벽(개별 돌 석재 텍스처 적용) + 2층 바닥 테라스
       if (stage >= 2) {
-        grp.add(
-          _createBrickBoxMesh(w, h, 0.54, 0, floorY + h * 0.5, -d * 0.5 + 0.27, brickVariant),
-          _createBrickBoxMesh(0.54, h, d - 0.54, -w * 0.5 + 0.27, floorY + h * 0.5, 0.27, brickVariant),
-          _createBrickBoxMesh(0.54, h, d - 0.54,  w * 0.5 - 0.27, floorY + h * 0.5, 0.27, brickVariant),
-          _createBrickBoxMesh(1.30, h, 0.64, -2.55, floorY + h * 0.5, d * 0.5 - 0.32, brickVariant),
-          _createBrickBoxMesh(1.30, h, 0.64,  2.55, floorY + h * 0.5, d * 0.5 - 0.32, brickVariant),
-          _createBrickBoxMesh(3.80, h - 2.65, 0.64, 0, floorY + 2.65 + (h - 2.65) * 0.5, d * 0.5 - 0.32, brickVariant),
-          // 2층 바닥 슬래브 & 앞쪽 파라펫 (연접된 옆 건물 옥상과 동일 높이 y = 4.35로 이어짐)
-          _createBrickBoxMesh(w + 0.08, 0.26, d + 0.08, 0, floorY + h - 0.05, 0, brickVariant),
-          _createBrickBoxMesh(w + 0.04, 0.56, 0.34, 0, floorY + h + 0.34, d * 0.5 - 0.17, brickVariant)
-        );
-        // 3D 비정형 돌출 석재 껍질 (평면 벽지 느낌 제거)
-        _addSculptedStoneRelief(staticShop, w, h, d, floorY, 410 + proj.order * 37, { openFront: true });
+        _buildTexturedStoneBrickShell(stoneShopGrp, w, h, d, floorY, 410 + proj.order * 37, { openFront: true });
+        stoneShopGrp.add(mkStoneUnit(w + 0.08, 0.26, d + 0.08, '#decba8', 0, floorY + h - 0.05, 0, 440 + proj.order));
 
         staticShop.add(
           mkOrg(4.25, 0.28, 0.72, '#5c3114', 0, floorY + 2.66, d * 0.5 - 0.31, 441),
           mkOrg(w + 0.08, 0.16, 0.20, stoneTrim, 0, floorY + h + 0.62, d * 0.5 - 0.14, 442, false)
         );
+        // 1층 처마 목재 서까래 끝단 돌출
+        [-2.75, -1.65, -0.55, 0.55, 1.65, 2.75].forEach((rx, ri) => {
+          staticShop.add(createLowPolyMesh(new THREE.BoxGeometry(0.14, 0.14, 0.46), woodCol, rx, floorY + h - 0.06, d * 0.5 + 0.16, false));
+        });
         // 실내 목재 바닥 + 3단 뒷선반(안쪽 공간) + 카운터
         staticShop.add(
           mkOrg(5.3, 0.08, 3.9, '#4a2b13', 0, floorY + 0.04, -0.1, 444, false),
@@ -3164,16 +3387,20 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         pushShopPlat(localBoxToWorldPlat(-w * 0.5, w * 0.5, d * 0.5 - 0.34, d * 0.5, { topY: sy + floorY + h + 0.78, passUnderY: sy + floorY + h - 0.55, wallOnly: true }));
       }
 
-      // Stage 3: 완공 (2층 다락방 · 건물 앞 천막 · 실내 상인과 물건 · 벽부착 상징 명판 · 돌출 간판 없음)
+      // Stage 3: 완공 (3D 비정형 돌벽돌 2층 다락방 · 벽 밀착 & 지면 접지 천막 · 실내 상인 · 벽부착 명판)
       if (stage >= 3) {
         // 0) 2층 뒤쪽 다락방 (front +0.2~+2.5m는 2층 테라스 통행 구간으로 개방)
         const uW = w * 0.92, uH = 2.70, uD = d * 0.54;
         const uZ = -d * 0.5 + uD * 0.5 + 0.08;
-        grp.add(
-          _createBrickBoxMesh(uW, uH, uD, 0, floorY + h + uH * 0.5 + 0.08, uZ, (brickVariant + 1) % 3),
-          _createBrickBoxMesh(uW + 0.14, 0.22, uD + 0.14, 0, floorY + h + uH + 0.16, uZ, (brickVariant + 1) % 3)
-        );
-        _addSculptedStoneRelief(staticShop, uW, uH, uD, floorY + h + 0.08, 495 + proj.order * 19, { skipParapet: true, zOffset: uZ, skipWindowX: 1.0 });
+        _buildTexturedStoneBrickShell(stoneShopGrp, uW, uH, uD, floorY + h + 0.08, 495 + proj.order * 19, {
+          offsetZ: uZ,
+          skipParapet: true,
+          winCutout: { x: 1.0, y: 1.38 }
+        });
+        stoneShopGrp.add(mkStoneUnit(uW + 0.14, 0.22, uD + 0.14, '#decba8', 0, floorY + h + uH + 0.16, uZ, 497 + proj.order));
+        [-2.2, -1.1, 0, 1.1, 2.2].forEach(rx => {
+          staticShop.add(createLowPolyMesh(new THREE.BoxGeometry(0.12, 0.12, 0.40), woodCol, rx, floorY + h + uH + 0.10, uZ + uD * 0.5 + 0.12, false));
+        });
         if (typeof createOrganicWindowGroup === 'function') {
           const uw = createOrganicWindowGroup(0.86, 0.98, '#cfa876', stoneTrim, '#23170f', 498 + proj.order);
           uw.position.set(1.0, floorY + h + 1.38, uZ + uD * 0.5 + 0.05);
@@ -3183,23 +3410,26 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         staticShop.add(mkOrg(1.5, 0.05, 1.2, '#b91c1c', -1.5, floorY + h + 0.12, 1.3, 499 + proj.order, false));
         pushShopPlat(localBoxToWorldPlat(-uW * 0.5, uW * 0.5, uZ - uD * 0.5, uZ + uD * 0.5, { topY: sy + floorY + h + uH + 0.25, passUnderY: sy + floorY + h - 0.55, wallOnly: true }));
 
-        // 1) 건물 앞 황마/아마포 경사 천막(골목 폭을 맞춰 2.05m 돌출 → x = ±3.8까지) + 통나무 기둥 + 대각선 버팀목
+        // 1) 건물 앞 황마 경사 천막 — 뒷단을 외벽 받침보 안으로 고정하고 앞 기둥은 지면 아래(-0.06m)까지 완전히 박아 띄움 제거
         const canopyMat = _getBurlapAwningMaterial(proj.order || 0);
-        const canopyMesh = _createDrapedCanopyMesh(6.0, 2.10, canopyMat, 420 + proj.order, 0.12);
-        canopyMesh.position.set(0, floorY + 2.86, d * 0.5 + 1.00);
+        const canopyMesh = _createDrapedCanopyMesh(6.0, 2.10, canopyMat, 420 + proj.order, 0.10);
+        canopyMesh.position.set(0, floorY + 2.86, d * 0.5 + 0.94);
         canopyMesh.rotation.x = 0.24;
         grp.add(canopyMesh);
 
+        // 벽 고정 수평 받침보 + 경사 서까래 + 벽 부착 대각선 목재 브래킷 + 지면 매립 앞 기둥
+        staticShop.add(mkOrg(6.1, 0.16, 0.18, '#5c3114', 0, floorY + 3.08, d * 0.5 + 0.02, 439));
+        const poleH = floorY + 2.66;
         [-2.72, 2.72].forEach((px) => {
           staticShop.add(
-            createLowPolyMesh(new THREE.CylinderGeometry(0.085, 0.105, 2.58, 6), woodCol, px, floorY + 1.29, d * 0.5 + 1.92, true)
+            createLowPolyMesh(new THREE.CylinderGeometry(0.085, 0.105, poleH, 6), woodCol, px, poleH * 0.5 - 0.06, d * 0.5 + 1.92, true)
           );
-          const brace = createLowPolyMesh(new THREE.CylinderGeometry(0.06, 0.065, 1.05, 5), woodCol, px, floorY + 2.52, d * 0.5 + 0.44, false);
-          brace.rotation.x = -0.82;
-          staticShop.add(brace);
+          const corbel = createLowPolyMesh(new THREE.CylinderGeometry(0.06, 0.07, 1.05, 5), woodCol, px, floorY + 2.58, d * 0.5 + 0.36, false);
+          corbel.rotation.x = Math.PI * 0.24;
+          staticShop.add(corbel);
         });
         [-2.7, -0.9, 0.9, 2.7].forEach(rx => {
-          const raf = createLowPolyMesh(new THREE.CylinderGeometry(0.055, 0.065, 2.15, 5), woodCol, rx, floorY + 2.80, d * 0.5 + 0.98, false);
+          const raf = createLowPolyMesh(new THREE.CylinderGeometry(0.055, 0.065, 2.18, 5), woodCol, rx, floorY + 2.81, d * 0.5 + 0.92, false);
           raf.rotation.x = Math.PI * 0.5 + 0.24;
           staticShop.add(raf);
         });
@@ -3306,6 +3536,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
       if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
         mergeStaticLowPolyGroupToVertexColor(staticShop, { registerWall: false, castShadow: true });
       }
+      _mergeTexturedStoneGroup(stoneShopGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: true, receiveShadow: true, uvScale: 1.65 });
+      grp.add(stoneShopGrp);
       grp.add(staticShop);
 
       // Stage 1 미완공 골조만 1층 충돌 박스 유지 (Stage 2+는 높이 기반 platforms로 1층 차단 & 2층 앞 테라스 자유 통행)
@@ -3345,59 +3577,64 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
       const trimCol = '#cbb591';
       const darkVoid = '#23170f';
 
-      // 1) 비정형 돌바닥 + 건물/아치/천막 그림자 정상 투영 (receiveShadow = true + _isGroundSurface = true)
+      // 1) 다각형(5·6·7각형) 비정형 돌바닥 + 마모된 석재 텍스처 + 그림자 정상 투영
       const paveGrp = new THREE.Group();
-      const paverCols = ['#e3d5bc', '#d6c4a4', '#cab491', '#ebe0cb', '#bfa884', '#dcccb0'];
+      const paverCols = ['#e6dac3', '#d9c8aa', '#ceb996', '#efe4cf', '#c4ae8a', '#dfd0b4', '#d4c19f'];
       const hashP = (v) => {
         const s = Math.sin(v * 91.7 + 157.3) * 43758.5453;
         return s - Math.floor(s);
       };
-      const addCobble = (px, pz, pw, pd, seed) => {
+      const addPolyCobble = (px, pz, rx, rz, seed) => {
         const gy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px, pz) : 0.25;
         const gx1 = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px + 0.6, pz) : gy;
         const gz1 = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(px, pz + 0.6) : gy;
         const col = paverCols[Math.floor(hashP(seed) * paverCols.length) % paverCols.length];
-        const geo = (typeof createOrganicBoxGeo === 'function')
-          ? createOrganicBoxGeo(pw, 0.16, pd, seed, 0.06, 0.95, 1)
-          : new THREE.BoxGeometry(pw, 0.16, pd);
-        const slab = createLowPolyMesh(geo, col, px, gy - 0.035 + (hashP(seed + 1) - 0.5) * 0.022, pz, false);
-        slab.rotation.y = (hashP(seed + 2) - 0.5) * 0.22;
-        slab.rotation.z = Math.atan2(gx1 - gy, 0.6) * 0.6;
-        slab.rotation.x = -Math.atan2(gz1 - gy, 0.6) * 0.6;
+        const geo = _createIrregularCobbleGeo(rx, rz, 0.14, seed);
+        const slab = createLowPolyMesh(geo, col, px, gy - 0.055 + (hashP(seed + 1) - 0.5) * 0.024, pz, false);
+        slab.rotation.y = hashP(seed + 2) * Math.PI * 2;
+        slab.rotation.z = Math.atan2(gx1 - gy, 0.6) * 0.62;
+        slab.rotation.x = -Math.atan2(gz1 - gy, 0.6) * 0.62;
+        slab.userData.uvSeed = seed;
         paveGrp.add(slab);
       };
       let cSeed = 31;
       let rIdx = 0;
-      for (let gz = -36.5; gz <= 26.5; gz += 1.38, rIdx++) {
+      for (let gz = -36.5; gz <= 26.5; gz += 1.24, rIdx++) {
         const inCross = (gz >= -8.0 && gz <= -1.6);
         const inPlaza = (gz < -27.5 || gz > 18.0);
         const xSpan = inCross ? 10.8 : (inPlaza ? 6.4 : 5.6);
-        const stag = (rIdx % 2 === 1) ? 0.68 : 0.0;
-        for (let gx = -xSpan + stag; gx <= xSpan - 0.3; gx += 1.48) {
-          const pw = 1.14 + hashP(cSeed) * 0.42;
-          const pd = 0.96 + hashP(cSeed + 3) * 0.36;
-          addCobble(gx + (hashP(cSeed + 5) - 0.5) * 0.18, gz + (hashP(cSeed + 7) - 0.5) * 0.16, pw, pd, cSeed);
-          cSeed += 7;
+        const stag = (rIdx % 2 === 1) ? 0.64 : 0.0;
+        for (let gx = -xSpan + stag; gx <= xSpan - 0.3; gx += 1.32) {
+          const rx = 0.52 + hashP(cSeed) * 0.28;
+          const rz = 0.44 + hashP(cSeed + 3) * 0.24;
+          const cx = gx + (hashP(cSeed + 5) - 0.5) * 0.38;
+          const cz = gz + (hashP(cSeed + 7) - 0.5) * 0.34;
+          addPolyCobble(cx, cz, rx, rz, cSeed);
+          // 돌 사이 빈 틈에 작은 다각형 끼움돌 추가
+          if (hashP(cSeed + 9) < 0.58) {
+            const fx = cx + (hashP(cSeed + 11) - 0.5) * 0.95;
+            const fz = cz + 0.55 + (hashP(cSeed + 13) - 0.5) * 0.32;
+            addPolyCobble(fx, fz, 0.20 + hashP(cSeed + 15) * 0.14, 0.18 + hashP(cSeed + 17) * 0.12, cSeed + 19);
+          }
+          cSeed += 11;
         }
       }
-      if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
-        mergeStaticLowPolyGroupToVertexColor(paveGrp, { registerWall: false, castShadow: false });
-        paveGrp.traverse(ch => {
-          if (ch.isMesh) {
-            ch.castShadow = false;
-            ch.receiveShadow = true;
-          }
-        });
-      }
+      _mergeTexturedStoneGroup(paveGrp, _getCobbleStoneMaterial(), { registerWall: false, castShadow: false, receiveShadow: true, uvScale: 1.85 });
+      paveGrp.traverse(ch => {
+        if (ch.isMesh) {
+          ch.castShadow = false;
+          ch.receiveShadow = true;
+        }
+      });
       paveGrp.userData._isGroundSurface = true;
       mGrp.add(paveGrp);
 
-      // 2) 북측(z = -27.2) · 남측(z = +17.6) 완전 반원형 1세기 석조 거리 아치문 — 스팬드럴 일체형 ExtrudeGeometry + 13개 홍예석!
+      // 2) 북측(z = -27.2) · 남측(z = +17.6) 완전 반원형 1세기 석조 거리 아치문 — 스팬드럴 코어 + 3D 비정형 돌 적층 + 13개 홍예석 + 석회암 텍스처
       [-27.2, 17.6].forEach((az, ai) => {
         const ay = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(0, az) : 0.25;
         const archGrp = new THREE.Group();
         archGrp.position.set(0, ay, az);
-        const halfW = 5.85, archR = 3.10, springY = 2.55, topY = 7.05, archDepth = 2.40;
+        const halfW = 5.85, archR = 3.10, springY = 2.55, topY = 7.05, archDepth = 2.26;
         const archShape = new THREE.Shape();
         archShape.moveTo(-halfW, 0);
         archShape.lineTo(-archR, 0);
@@ -3412,30 +3649,62 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         const extGeo = new THREE.ExtrudeGeometry(archShape, {
           depth: archDepth,
           bevelEnabled: true,
-          bevelThickness: 0.05,
-          bevelSize: 0.04,
+          bevelThickness: 0.04,
+          bevelSize: 0.03,
           bevelSegments: 1,
           curveSegments: 18
         });
         extGeo.translate(0, 0, -archDepth * 0.5);
-        const uvAttr = extGeo.attributes && extGeo.attributes.uv;
-        if (uvAttr) {
-          const uvScale = 1 / 3.2;
-          for (let ui = 0; ui < uvAttr.count; ui++) {
-            uvAttr.setXY(ui, uvAttr.getX(ui) * uvScale, uvAttr.getY(ui) * uvScale);
-          }
-          uvAttr.needsUpdate = true;
-        }
-        const archBody = new THREE.Mesh(extGeo, _getJudeanBrickMaterial(ai % 3));
-        archBody.castShadow = true;
-        archBody.receiveShadow = true;
-        archGrp.add(archBody);
+        const archStoneGrp = new THREE.Group();
+        const archCore = createLowPolyMesh(extGeo, '#9b886c', 0, 0, 0, true);
+        archCore.userData.uvSeed = 600 + ai;
+        archStoneGrp.add(archCore);
 
         // 좌우 기둥 충돌체 (통로 폭 6.2m, 2층 앞 테라스 x=+-6.14 밖과 겹치지 않음)
         pushCol({ minX: -5.85, maxX: -3.10, minZ: az - 1.25, maxZ: az + 1.25 });
         pushCol({ minX:  3.10, maxX:  5.85, minZ: az - 1.25, maxZ: az + 1.25 });
 
-        const aStatic = new THREE.Group();
+        const aCols = ['#efe0c3', '#e2cca4', '#d5b98b', '#cbb082', '#e7d6b6', '#c2a474'];
+        const hashA = (n) => {
+          const s = Math.sin(n * 83.1 + ai * 29.7) * 43758.5453;
+          return s - Math.floor(s);
+        };
+        const mkArchStone = (bw, bh, bd, col, x, y, z, sd, rotZ = 0) => {
+          const geo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(bw, bh, bd, sd, 0.07, 0.94, 1)
+            : new THREE.BoxGeometry(bw, bh, bd);
+          const m = createLowPolyMesh(geo, col, x, y, z, true);
+          if (rotZ) m.rotation.z = rotZ;
+          m.userData.uvSeed = sd;
+          return m;
+        };
+
+        // 아치 앞/뒤 면 3D 비정형 돌 적층 (반원 개구부는 비움)
+        const aCourses = 14;
+        const aCourseH = topY / aCourses;
+        [-1, 1].forEach(zSign => {
+          const fz = zSign * (archDepth * 0.5 + 0.02);
+          for (let r = 0; r < aCourses; r++) {
+            const cy = (r + 0.5) * aCourseH;
+            let cx = -halfW + (r % 2 === 1 ? 0.32 : 0.0);
+            let colIdx = 0;
+            while (cx < halfW - 0.15) {
+              const s = 610 + ai * 300 + r * 47 + colIdx * 13 + (zSign > 0 ? 500 : 0);
+              const bw = Math.min(0.56 + hashA(s) * 0.44, halfW - cx);
+              const bx = cx + bw * 0.5;
+              cx += bw + 0.025;
+              colIdx++;
+              const inOpening = (cy < springY + 0.14)
+                ? (Math.abs(bx) < archR + 0.16 + bw * 0.42)
+                : (Math.hypot(bx, cy - springY) < archR + 0.34 + bw * 0.30);
+              if (!inOpening && bw > 0.24) {
+                const bd = 0.22 + hashA(s + 2) * 0.08;
+                archStoneGrp.add(mkArchStone(bw, aCourseH * 0.90, bd, aCols[Math.floor(hashA(s + 3) * aCols.length)], bx, cy, fz, s, (hashA(s + 4) - 0.5) * 0.035));
+              }
+            }
+          }
+        });
+
         // 반원 곡선 전체를 빈틈없이 감싸는 13개 쐐기 홍예석(Voussoirs) + 중앙 쐐기돌(Keystone)
         for (let k = 0; k <= 12; k++) {
           const theta = Math.PI * (k / 12);
@@ -3443,52 +3712,50 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
           const rPos = archR + 0.24;
           const vx = Math.cos(theta) * rPos;
           const vy = springY + Math.sin(theta) * rPos;
-          const vGeo = (typeof createOrganicBoxGeo === 'function')
-            ? createOrganicBoxGeo(isKey ? 0.68 : 0.62, isKey ? 0.64 : 0.48, archDepth + (isKey ? 0.28 : 0.18), 620 + ai * 30 + k, 0.045, 0.96, 1)
-            : new THREE.BoxGeometry(isKey ? 0.68 : 0.62, isKey ? 0.64 : 0.48, archDepth + (isKey ? 0.28 : 0.18));
-          const vStone = createLowPolyMesh(vGeo, isKey ? '#e8d7b8' : ((k % 2 === 0) ? '#dfd0b4' : '#cfb892'), vx, vy, 0, true);
-          vStone.rotation.z = theta - Math.PI * 0.5;
-          aStatic.add(vStone);
+          archStoneGrp.add(mkArchStone(
+            isKey ? 0.68 : 0.62, isKey ? 0.64 : 0.48, archDepth + (isKey ? 0.32 : 0.22),
+            isKey ? '#eee0c4' : ((k % 2 === 0) ? '#e2d2b5' : '#cfb892'),
+            vx, vy, 0, 620 + ai * 30 + k, theta - Math.PI * 0.5
+          ));
         }
         // 기둥 임포스트 받침돌 & 상단 불규칙 파라펫 코핑
         [-4.48, 4.48].forEach((ix, ii) => {
-          const iGeo = (typeof createOrganicBoxGeo === 'function')
-            ? createOrganicBoxGeo(2.85, 0.26, archDepth + 0.22, 650 + ai * 10 + ii, 0.04, 0.96, 1)
-            : new THREE.BoxGeometry(2.85, 0.26, archDepth + 0.22);
-          aStatic.add(createLowPolyMesh(iGeo, '#d7c099', ix, springY, 0, true));
+          archStoneGrp.add(mkArchStone(2.85, 0.26, archDepth + 0.26, '#d8c29a', ix, springY, 0, 650 + ai * 10 + ii));
         });
         for (let ci = -4; ci <= 4; ci++) {
-          const cGeo = (typeof createOrganicBoxGeo === 'function')
-            ? createOrganicBoxGeo(1.18, 0.28, archDepth + 0.16, 680 + ai * 20 + ci, 0.045, 0.96, 1)
-            : new THREE.BoxGeometry(1.18, 0.28, archDepth + 0.16);
-          aStatic.add(createLowPolyMesh(cGeo, (ci % 2 === 0) ? '#e0cca9' : '#cfb790', ci * 1.24, topY + 0.14, 0, true));
+          archStoneGrp.add(mkArchStone(1.18, 0.28, archDepth + 0.20, (ci % 2 === 0) ? '#e4d1af' : '#cfb790', ci * 1.24, topY + 0.14, 0, 680 + ai * 20 + ci));
         }
-        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
-          mergeStaticLowPolyGroupToVertexColor(aStatic, { registerWall: false, castShadow: true });
-        }
-        archGrp.add(aStatic);
+        _mergeTexturedStoneGroup(archStoneGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: true, receiveShadow: true, uvScale: 1.7 });
+        archGrp.add(archStoneGrp);
         mGrp.add(archGrp);
       });
 
-      // 3) 건물 이음새 석조 필라스터(x = ±5.85) 및 양벽 밀착 상공 황마 천막 4기 (시작·끝이 양쪽 건물에 정확히 부착!)
+      // 3) 양쪽 2층 석조 벽체에 직접 매립되는 상공 가로 차양 천막 4기 (허공 막대·임시 기둥 제거, 벽 고정 코벨 브래킷 추가!)
       [-20.8, -14.4, 4.8, 11.2].forEach((sz, si) => {
         const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(0, sz) : 0.25;
-        [-5.85, 5.85].forEach(px => {
-          mGrp.add(_createBrickBoxMesh(0.62, 5.9, 0.62, px, sy + 2.95, sz, si % 3));
-        });
         const shadeGrp = new THREE.Group();
-        shadeGrp.position.set(0, sy + 5.55, sz);
-        const beam1 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.2, 5), woodCol, 0, 0.12, -1.0, false);
+        shadeGrp.position.set(0, sy + 4.48, sz);
+        // 막대기 양끝(x = ±6.05)을 좌우 건물 석조 벽(x = ±5.80) 속으로 완전히 매립
+        const beam1 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.10, 5), woodCol, 0, 0.10, -1.0, true);
         beam1.rotation.z = Math.PI * 0.5;
-        const beam2 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.2, 5), woodCol, 0, 0.12, 1.0, false);
+        const beam2 = createLowPolyMesh(new THREE.CylinderGeometry(0.08, 0.09, 12.10, 5), woodCol, 0, 0.10, 1.0, true);
         beam2.rotation.z = Math.PI * 0.5;
         shadeGrp.add(beam1, beam2);
-        const cloth = _createDrapedCanopyMesh(11.8, 2.45, _getBurlapAwningMaterial(si), 700 + si, 0.26);
+        // 양쪽 벽면(x = ±5.80) 막대기 하단에 레퍼런스 스타일 목재 벽 코벨 브래킷 결합
+        [-1.0, 1.0].forEach(bz => {
+          [-1, 1].forEach(side => {
+            const wallPad = createLowPolyMesh(new THREE.BoxGeometry(0.24, 0.22, 0.20), woodCol, side * 5.74, 0.08, bz, false);
+            const strut = createLowPolyMesh(new THREE.CylinderGeometry(0.055, 0.065, 0.88, 5), woodCol, side * 5.56, -0.24, bz, false);
+            strut.rotation.z = side * Math.PI * 0.25;
+            shadeGrp.add(wallPad, strut);
+          });
+        });
+        const cloth = _createDrapedCanopyMesh(11.90, 2.45, _getBurlapAwningMaterial(si), 700 + si, 0.20);
         shadeGrp.add(cloth);
         mGrp.add(shadeGrp);
       });
 
-      // 공용 1세기 2층 연접 석조 가옥 빌더 (3D 돌출 석재 + BumpMap 벽돌 + 2층 옥상 테라스/다락방)
+      // 공용 1세기 2층 연접 석조 가옥 빌더 (실제 3D 비정형 돌 외벽 + 석회암 텍스처 + 벽 밀착 천막 + 2층 옥상 테라스/다락방)
       const buildLimestoneBuildingShell = (opts) => {
         const {
           x, z, yaw, w, h, d, variant = 0, twoStory = true, ladder = false,
@@ -3499,23 +3766,27 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         bGrp.position.set(x, by, z);
         bGrp.rotation.y = yaw || 0;
 
-        // 1층 본체 + 바닥/천장
-        bGrp.add(
-          _createBrickBoxMesh(w, h, d, 0, h * 0.5, 0, variant),
-          _createBrickBoxMesh(w + 0.08, 0.24, d + 0.08, 0, h + 0.04, 0, variant),
-          _createBrickBoxMesh(w + 0.04, 0.54, 0.34, 0, h + 0.36, d * 0.5 - 0.17, variant)
-        );
         const isCrossAlleyBay = !backRow && (Math.abs(z - (-11.2)) < 0.5 || Math.abs(z - 1.6) < 0.5);
         const uW = isCrossAlleyBay ? w * 0.60 : w * 0.90;
         const uH = 2.70;
         const uD = d * 0.54;
         const uZ = -d * 0.5 + uD * 0.5 + 0.08;
-        if (twoStory) {
-          bGrp.add(
-            _createBrickBoxMesh(uW, uH, uD, 0, h + uH * 0.5 + 0.12, uZ, (variant + 1) % 3),
-            _createBrickBoxMesh(uW + 0.14, 0.22, uD + 0.14, 0, h + uH + 0.20, uZ, (variant + 1) % 3)
-          );
-        }
+        const bSeed = Math.abs(Math.round(x * 13 + z * 19)) + variant * 17;
+
+        const bStoneGrp = new THREE.Group();
+        const mkBSlab = (bw, bh, bd, col, lx, ly, lz, sd) => {
+          const geo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(bw, bh, bd, sd, 0.04, 0.98, 1)
+            : new THREE.BoxGeometry(bw, bh, bd);
+          const m = createLowPolyMesh(geo, col, lx, ly, lz, true);
+          m.userData.uvSeed = sd;
+          return m;
+        };
+        _buildTexturedStoneBrickShell(bStoneGrp, w, h, d, 0, bSeed, {
+          closedShop: Boolean(closedShopSymbol),
+          doorX: closedShopSymbol ? null : -0.9
+        });
+        bStoneGrp.add(mkBSlab(w + 0.08, 0.24, d + 0.08, '#decba8', 0, h + 0.04, 0, bSeed + 40));
 
         const decStatic = new THREE.Group();
         const mkDec = (bw, bh, bd, col, lx, ly, lz, sd) => {
@@ -3525,16 +3796,23 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
           return createLowPolyMesh(geo, col, lx, ly, lz, false);
         };
 
-        _addSculptedStoneRelief(decStatic, w, h, d, 0, Math.abs(Math.round(x * 13 + z * 19)) + variant, {
-          closedShop: Boolean(closedShopSymbol),
-          skipCenterDoor: !closedShopSymbol
+        // 1층 처마 목재 서까래 돌출
+        [-2.75, -1.65, -0.55, 0.55, 1.65, 2.75].forEach(rx => {
+          decStatic.add(createLowPolyMesh(new THREE.BoxGeometry(0.14, 0.14, 0.44), woodCol, rx, h - 0.02, d * 0.5 + 0.15, false));
         });
+
         if (twoStory) {
           const uWinX = isCrossAlleyBay ? 0.55 : 1.0;
-          _addSculptedStoneRelief(decStatic, uW, uH, uD, h + 0.12, Math.abs(Math.round(x * 7 + z * 23)) + 99, {
+          _buildTexturedStoneBrickShell(bStoneGrp, uW, uH, uD, h + 0.12, bSeed + 99, {
+            offsetZ: uZ,
             skipParapet: true,
-            zOffset: uZ,
-            skipWindowX: uWinX
+            winCutout: { x: uWinX, y: 1.30 }
+          });
+          bStoneGrp.add(mkBSlab(uW + 0.14, 0.22, uD + 0.14, '#decba8', 0, h + uH + 0.20, uZ, bSeed + 120));
+          [-1.6, -0.6, 0.6, 1.6].forEach(rx => {
+            if (Math.abs(rx) < uW * 0.45) {
+              decStatic.add(createLowPolyMesh(new THREE.BoxGeometry(0.12, 0.12, 0.38), woodCol, rx, h + uH + 0.14, uZ + uD * 0.5 + 0.12, false));
+            }
           });
           if (typeof createOrganicWindowGroup === 'function') {
             const uw = createOrganicWindowGroup(0.84, 0.96, '#cfa876', trimCol, darkVoid, Math.abs(Math.round(x + z)) + 51);
@@ -3542,19 +3820,32 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
             decStatic.add(uw);
           }
         }
+        _mergeTexturedStoneGroup(bStoneGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: true, receiveShadow: true, uvScale: 1.65 });
+        bGrp.add(bStoneGrp);
 
         if (closedShopSymbol) {
-          // 추후 개장 예정 상점: 닫힌 목재 상점 덧문 + 천막 + 벽부착 상징 명판(돌출 간판 제거!)
+          // 추후 개장 예정 상점: 닫힌 목재 상점 덧문 + 벽 고정 경사 천막(벽 받침보+서까래+코벨) + 벽부착 명판
           decStatic.add(
             mkDec(3.2, 2.55, 0.22, darkVoid, 0, 1.32, d * 0.5 + 0.04, 801),
             mkDec(1.48, 2.42, 0.14, '#7c4722', -0.78, 1.28, d * 0.5 + 0.12, 802),
             mkDec(1.48, 2.42, 0.14, '#703e1d',  0.78, 1.28, d * 0.5 + 0.12, 803),
-            mkDec(3.8, 0.28, 0.42, '#5c3114', 0, 2.72, d * 0.5 + 0.14, 804)
+            mkDec(3.8, 0.28, 0.42, '#5c3114', 0, 2.72, d * 0.5 + 0.14, 804),
+            mkDec(5.3, 0.14, 0.18, '#5c3114', 0, 3.12, d * 0.5 + 0.02, 805)
           );
           const foldedCloth = _createDrapedCanopyMesh(5.2, 1.05, _getBurlapAwningMaterial(awningTone), 810, 0.08);
-          foldedCloth.position.set(0, 2.90, d * 0.5 + 0.52);
+          foldedCloth.position.set(0, 2.90, d * 0.5 + 0.44);
           foldedCloth.rotation.x = 0.48;
           bGrp.add(foldedCloth);
+          [-2.25, 0, 2.25].forEach((rx, ri) => {
+            const raf = createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.055, 1.05, 5), woodCol, rx, 2.86, d * 0.5 + 0.44, false);
+            raf.rotation.x = Math.PI * 0.5 + 0.48;
+            decStatic.add(raf);
+            if (ri !== 1) {
+              const cor = createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.78, 5), woodCol, rx, 2.56, d * 0.5 + 0.26, false);
+              cor.rotation.x = Math.PI * 0.25;
+              decStatic.add(cor);
+            }
+          });
           if (typeof createBuildingAmphoraProp === 'function') {
             const j1 = createBuildingAmphoraProp(0.95, '#c26533', '#8f471e');
             j1.position.set(-2.25, 0, d * 0.5 + 0.65);
@@ -3659,14 +3950,14 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
         buildLimestoneBuildingShell(db);
       });
 
-      // 6) 상점 건물 2층 등반용 외부 9단 돌계단 4기 (4개 연접 블록 각각 중앙 횡단 골목 외벽 부착 · 원래 가옥 스타일!)
+      // 6) 상점 건물 2층 등반용 외부 9단 돌계단 4기 (석회암 질감 적용 · 외벽 난간 일체형)
       const stairConfigs = [
-        { sideX: -1, zCenter: -7.25 }, // 서북 블록 남측 외벽
-        { sideX:  1, zCenter: -7.25 }, // 동북 블록 남측 외벽
-        { sideX: -1, zCenter: -2.35 }, // 서남 블록 북측 외벽
-        { sideX:  1, zCenter: -2.35 }  // 동남 블록 북측 외벽
+        { sideX: -1, zCenter: -7.25 },
+        { sideX:  1, zCenter: -7.25 },
+        { sideX: -1, zCenter: -2.35 },
+        { sideX:  1, zCenter: -2.35 }
       ];
-      const alleySignForZ = (zc) => (zc < -5.0 ? -1 : 1); // -7.25 -> +Z가 골목 중앙 방향, -2.35 -> -Z가 골목 중앙 방향
+      const alleySignForZ = (zc) => (zc < -5.0 ? -1 : 1);
       stairConfigs.forEach((sc, sci) => {
         const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(sc.sideX * 8.3, sc.zCenter) : 0.25;
         const stGrp = new THREE.Group();
@@ -3684,15 +3975,18 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
           const sh = (totalRise / stepCount) * s;
           const sxPos = sc.sideX * (6.0 + (s - 0.5) * stepRun);
           const geo = (typeof createOrganicBoxGeo === 'function')
-            ? createOrganicBoxGeo(stepRun + 0.05, sh, stepW, 910 + sci * 30 + s, 0.03, 0.98, 1)
+            ? createOrganicBoxGeo(stepRun + 0.05, sh, stepW, 910 + sci * 30 + s, 0.04, 0.97, 1)
             : new THREE.BoxGeometry(stepRun + 0.05, sh, stepW);
-          stStatic.add(createLowPolyMesh(geo, (s % 2 === 0) ? trimCol : '#d6c3a4', sxPos, by + sh * 0.5, sc.zCenter, true));
-          // 계단 외곽 일체형 돌벽 난간
+          const stM = createLowPolyMesh(geo, (s % 2 === 0) ? '#dfd0b4' : '#cfb892', sxPos, by + sh * 0.5, sc.zCenter, true);
+          stM.userData.uvSeed = 910 + sci * 30 + s;
+          stStatic.add(stM);
           const railH = sh + 0.44;
           const railGeo = (typeof createOrganicBoxGeo === 'function')
-            ? createOrganicBoxGeo(stepRun + 0.06, railH, 0.22, 950 + sci * 30 + s, 0.03, 0.98, 1)
+            ? createOrganicBoxGeo(stepRun + 0.06, railH, 0.22, 950 + sci * 30 + s, 0.04, 0.97, 1)
             : new THREE.BoxGeometry(stepRun + 0.06, railH, 0.22);
-          stStatic.add(createLowPolyMesh(railGeo, '#cbb796', sxPos, by + railH * 0.5, sc.zCenter + outerDirZ * (stepW * 0.5 - 0.10), false));
+          const rM = createLowPolyMesh(railGeo, '#c6ae87', sxPos, by + railH * 0.5, sc.zCenter + outerDirZ * (stepW * 0.5 - 0.10), false);
+          rM.userData.uvSeed = 950 + sci * 30 + s;
+          stStatic.add(rM);
 
           pushPlat({
             minX: sxPos - stepRun * 0.62,
@@ -3702,7 +3996,6 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
             topY: by + sh
           });
         }
-        // 계단 꼭대기 → 인접 2층 상점 테라스 연결 착지 발판
         const topX = sc.sideX * 10.6;
         const connZ0 = (sc.zCenter < -5.0) ? -9.2 : -3.1;
         const connZ1 = (sc.zCenter < -5.0) ? -6.5 : -0.4;
@@ -3714,9 +4007,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.16.0';
           topY: by + totalRise,
           passUnderY: by + totalRise - 0.75
         });
-        if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
-          mergeStaticLowPolyGroupToVertexColor(stStatic, { registerWall: true, castShadow: true });
-        }
+        _mergeTexturedStoneGroup(stStatic, _getRawLimestoneStoneMaterial(), { registerWall: true, castShadow: true, receiveShadow: true, uvScale: 1.7 });
         stGrp.add(stStatic);
         mGrp.add(stGrp);
       });
