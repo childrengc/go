@@ -6643,6 +6643,7 @@ function updateMiracleMainStage3Frame(dt, now) {
             speaker: '십자가를 지신 예수님',
             category: 'story',
             text: '"예수님께서 무거운 십자가를 등에 지고 힘겹게 골고다 언덕으로 걸어가고 계세요! 구레네 시몬처럼 예수님 대신 내가 십자가를 들고 갈까요?"',
+            voiceKey: 'ep4_st3_carry_01',
             showCancel: true,
             cancelText: '잠시 뒤에 들기',
             btnText: '✝️ 내가 들기 (십자가 대신 지기)',
@@ -8927,6 +8928,13 @@ REGISTER_EPISODE('miracle', {
     updateMiracleNotebookHudBadge();
     const timerBox = document.getElementById('hud-timer-box');
     if (timerBox) { timerBox.classList.add('hidden'); timerBox.classList.remove('flex'); }
+    if (window.isMiracleMultiplayerMode) {
+      badge.textContent = '온라인 마을';
+      countIcon.textContent = '🏘️';
+      countText.textContent = '함께 세우는 마을';
+      missionText.textContent = '온라인 마을에 오신 것을 환영해요! 아치문 게시판에서 공동 과업을 확인하고 친구들과 함께 마을을 세워 보세요!';
+      return;
+    }
     if (miracleSubMode === 'openworld') {
       const clearedCnt = Object.values(miracleMainStagesCleared).filter(Boolean).length;
       const nextSt = (typeof getNextActiveMainStageNumber === 'function') ? getNextActiveMainStageNumber() : 1;

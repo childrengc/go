@@ -644,8 +644,8 @@ const MiracleMultiplayer = {
                     class="mp-char-flip-btn">↻ 뒷모습</button>
           </div>
           <div class="mp-char-meta">
-            <div class="font-jua text-xs sm:text-sm text-amber-950 truncate">${c.icon} ${c.name}</div>
-            <div class="text-[10px] text-slate-600 truncate">${c.desc}</div>
+            <div class="mp-char-name font-jua text-xs sm:text-sm text-amber-950 truncate">${c.icon} ${c.name}</div>
+            <div class="mp-char-desc text-[10px] text-slate-600 truncate">${c.desc}</div>
           </div>
         </div>
       </div>
@@ -669,7 +669,7 @@ const MiracleMultiplayer = {
         </div>
 
         <div class="mp-room-row bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-2 mb-2 text-left shrink-0">
-          <label for="mp-room-input" class="mp-room-label block font-jua text-xs text-amber-900 mb-1">🏠 함께 들어갈 방 이름 (같은 방 이름 입력 시 친구와 연결)</label>
+          <label for="mp-room-input" class="mp-room-label block font-jua text-xs text-amber-900 mb-1">🏠 방 이름<span class="mp-room-label-extra"> (같은 방 이름 입력 시 친구와 연결)</span></label>
           <input id="mp-room-input" type="text" maxlength="16" value="광릉내1방"
                  style="user-select: text; -webkit-user-select: text; touch-action: auto;"
                  class="w-full px-3 py-1.5 rounded-xl border-2 border-amber-400 bg-white font-bold text-slate-900 text-sm" />
@@ -711,9 +711,76 @@ const MiracleMultiplayer = {
     document.body.appendChild(modal);
     const track = document.getElementById('mp-char-track');
     this.bindCharTrackSwipeInteraction(track);
+    if (!this._entryLayoutResizeBound) {
+      this._entryLayoutResizeBound = true;
+      const scheduleLayout = () => {
+        if (this._entryLayoutRaf) cancelAnimationFrame(this._entryLayoutRaf);
+        this._entryLayoutRaf = (typeof requestAnimationFrame === 'function')
+          ? requestAnimationFrame(() => {
+              this._entryLayoutRaf = 0;
+              this.updateEntryModalLayout();
+            })
+          : 0;
+        if (!this._entryLayoutRaf) this.updateEntryModalLayout();
+      };
+      window.addEventListener('resize', scheduleLayout, { passive: true });
+      window.addEventListener('orientationchange', scheduleLayout, { passive: true });
+      if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', scheduleLayout, { passive: true });
+      }
+      if (typeof ResizeObserver === 'function') {
+        const cardEl = modal.querySelector('.mp-entry-card');
+        if (cardEl) {
+          this._entryCardResizeObs = new ResizeObserver(scheduleLayout);
+          this._entryCardResizeObs.observe(cardEl);
+        }
+      }
+    }
     this.refreshAllCharacterPortraits();
     this.selectCharacter(this.selectedCharId, { scroll: true, instant: true, silent: true });
+    this.updateEntryModalLayout();
     return modal;
+  },
+
+  updateEntryModalLayout() {
+    const modal = document.getElementById('mp-entry-modal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    const entryCard = modal.querySelector('.mp-entry-card');
+    const carouselWrap = modal.querySelector('.mp-char-carousel-wrap');
+    const track = document.getElementById('mp-char-track');
+    if (!entryCard || !carouselWrap || !track) return;
+
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 600;
+    const maxModalH = Math.max(180, Math.floor(vh * 0.95));
+    entryCard.style.maxHeight = maxModalH + 'px';
+
+    const wrapH = carouselWrap.clientHeight;
+    const wrapW = carouselWrap.clientWidth;
+    if (wrapH <= 0 || wrapW <= 0) return;
+
+    // 캐러셀 외 나머지 요소(헤더·방 입력·버튼 등)의 높이를 제외해 피드백 루프 없는 실제 가용 높이 계산
+    const modalCs = window.getComputedStyle ? window.getComputedStyle(modal) : null;
+    const outerPadY = modalCs ? ((parseFloat(modalCs.paddingTop) || 0) + (parseFloat(modalCs.paddingBottom) || 0)) : 16;
+    const chromeH = Math.max(0, entryCard.offsetHeight - wrapH);
+    const availH = Math.max(68, Math.min(vh - outerPadY, maxModalH) - chromeH);
+
+    const safeH = Math.max(62, availH - 16);
+    const metaH = (availH < 150) ? 20 : (availH < 205 ? 26 : 42);
+    const maxPortraitH = Math.max(44, safeH / 1.03 - metaH);
+    const wFromH = maxPortraitH * 0.8;
+    const wFromW = Math.max(60, wrapW * 0.46);
+    const cardW = Math.round(Math.max(58, Math.min(204, wFromH, wFromW)));
+
+    track.style.setProperty('--mp-card-w', cardW + 'px');
+    track.style.setProperty('--mp-card-scale', (cardW / 184).toFixed(3));
+    modal.classList.toggle('mp-entry-compact', cardW < 132);
+    modal.classList.toggle('mp-entry-mini', cardW < 104);
+
+    if (cardW !== this._lastEntryCardW || wrapW !== this._lastEntryWrapW) {
+      this._lastEntryCardW = cardW;
+      this._lastEntryWrapW = wrapW;
+      this.scrollToCharacter(this.selectedCharId, true);
+    }
   },
 
   toggleQuestCard() {
@@ -724,7 +791,22 @@ const MiracleMultiplayer = {
     if (tog) tog.textContent = this.questCollapsed ? '▾' : '▴';
   },
 
+  dockOnlineBadgeInTopHud() {
+    const badge = document.getElementById('mp-online-badge');
+    const progressBox = document.getElementById('hud-progress-box');
+    if (!badge || !progressBox || !progressBox.parentElement) return false;
+    const row = progressBox.parentElement;
+    if (badge.parentElement !== row || badge.nextElementSibling !== progressBox) {
+      row.insertBefore(badge, progressBox);
+    }
+    badge.classList.remove('fixed', 'right-2', 'sm:right-3', 'z-30');
+    badge.classList.add('flex', 'items-center', 'gap-1', 'sm:gap-1.5', 'px-2', 'sm:px-2.5', 'py-1', 'rounded-full', 'bg-slate-900/90', 'border', 'border-emerald-400', 'text-white', 'shadow-lg', 'backdrop-blur-sm', 'pointer-events-auto', 'shrink-0');
+    badge.style.top = '';
+    return true;
+  },
+
   positionRightHud() {
+    const docked = this.dockOnlineBadgeInTopHud();
     const badge = document.getElementById('mp-online-badge');
     const hud = document.getElementById('miracle-mp-hud');
     const hudTopRight = document.getElementById('hud-top-right');
@@ -733,36 +815,39 @@ const MiracleMultiplayer = {
       const r = hudTopRight.getBoundingClientRect();
       if (r && r.bottom > 0) safeTop = Math.max(44, Math.ceil(r.bottom) + 6);
     }
-    if (badge) {
+    if (badge && !docked) {
       badge.style.top = `${safeTop}px`;
     }
     if (hud) {
-      let hudTopY = safeTop + 32;
-      if (badge && !badge.classList.contains('hidden')) {
-        const br = badge.getBoundingClientRect();
-        if (br && br.bottom > 0) hudTopY = Math.ceil(br.bottom) + 6;
+      let hudTopY = safeTop;
+      if (!docked) {
+        hudTopY = safeTop + 32;
+        if (badge && !badge.classList.contains('hidden')) {
+          const br = badge.getBoundingClientRect();
+          if (br && br.bottom > 0) hudTopY = Math.ceil(br.bottom) + 6;
+        }
       }
       hud.style.top = `${hudTopY}px`;
     }
   },
 
   ensureMultiplayerHUD() {
-    // 1) 항상 화면에 고정되는 [접속자 수 · 방 이름] 전용 상단 배지 (퀘스트창을 접어도 항상 표시!)
+    // 1) 항상 화면에 고정되는 [접속자 수 · 방 이름] 전용 상단 배지 (우측 상단 '함께 세우는 마을' 바로 왼쪽에 도킹!)
     let badge = document.getElementById('mp-online-badge');
     if (!badge) {
       badge = document.createElement('div');
       badge.id = 'mp-online-badge';
-      badge.className = 'hidden fixed right-2 sm:right-3 z-30 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-emerald-400 text-white shadow-lg backdrop-blur-sm pointer-events-auto';
-      badge.style.top = '52px';
+      badge.className = 'hidden flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-slate-900/90 border border-emerald-400 text-white shadow-lg backdrop-blur-sm pointer-events-auto shrink-0';
       badge.innerHTML = `
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-        <span id="mp-online-count-text" class="font-jua text-[11px] text-emerald-200 whitespace-nowrap">접속 중 1명</span>
-        <span id="mp-online-room-text" class="text-[10px] text-slate-300 truncate max-w-[78px]">· 광릉내1방</span>
+        <span id="mp-online-count-text" class="font-jua text-[10px] sm:text-[11px] text-emerald-200 whitespace-nowrap">접속 중 1명</span>
+        <span id="mp-online-room-text" class="text-[10px] text-slate-300 truncate max-w-[68px] sm:max-w-[84px]">· 광릉내1방</span>
         <button type="button" onclick="window.MiracleMultiplayer.exitToOpening()"
                 class="ml-0.5 px-1.5 py-0.5 rounded-full bg-slate-700 hover:bg-slate-600 text-[9px] font-jua text-slate-200 shrink-0">나가기</button>
       `;
       document.body.appendChild(badge);
     }
+    this.dockOnlineBadgeInTopHud();
 
     // 2) 컴팩트 공동 퀘스트 미니창 (접기/펼치기 지원 · 향후 다중 공동 퀘스트 확장 대비 구조) + 초소형 감정표현/인사 바
     let hud = document.getElementById('miracle-mp-hud');
@@ -858,9 +943,13 @@ const MiracleMultiplayer = {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     this.refreshAllCharacterPortraits();
+    this.updateEntryModalLayout();
     this.selectCharacter(this.selectedCharId, { scroll: true, instant: true, silent: true });
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => this.scrollToCharacter(this.selectedCharId, true));
+      requestAnimationFrame(() => {
+        this.updateEntryModalLayout();
+        this.scrollToCharacter(this.selectedCharId, true);
+      });
     }
   },
 
@@ -955,6 +1044,12 @@ const MiracleMultiplayer = {
     if (typeof showToast === 'function') {
       showToast(`📌 [${this.roomId}] 입장! 아치문 양쪽 벽면 게시판에서 공동 과업과 마을 소식을 확인하고, 상점 거리로 들어가 보세요!`);
     }
+    const mpWelcomeFallback = '온라인 마을에 오신 것을 환영해요! 아치문 게시판에서 공동 과업을 확인하고 친구들과 함께 마을을 세워 보세요!';
+    if (typeof window.playEp4Voice === 'function') {
+      window.playEp4Voice('mp_welcome_01', mpWelcomeFallback, { slot: '__activeNpcAudio' });
+    } else if (typeof speakText === 'function') {
+      speakText(mpWelcomeFallback);
+    }
   },
 
   exitToOpening() {
@@ -964,6 +1059,7 @@ const MiracleMultiplayer = {
   },
 
   leaveRoom() {
+    if (typeof window.stopAllEp4VoiceAudio === 'function') window.stopAllEp4VoiceAudio();
     if (this.active) {
       this.broadcastMessage({ type: 'leave', peerId: this.peerId });
       this.deleteMyPlayerFromFirebase(false);
@@ -1735,6 +1831,16 @@ const MiracleMultiplayer = {
       return;
     }
 
+    if (tgt.kind === 'offer_dorcas' && v) {
+      if (typeof v.openDorcasOfferModal === 'function') {
+        v.openDorcasOfferModal();
+      }
+      this.syncHUD();
+      this.updateHarvestButtonUI();
+      this.harvestCooldown = 0.28;
+      return;
+    }
+
     if (tgt.kind === 'fish_spot' && v) {
       if (typeof v.startFishingMinigame === 'function') {
         v.startFishingMinigame();
@@ -1953,7 +2059,10 @@ const MiracleMultiplayer = {
       btn.textContent = `${proj ? proj.icon : '🏗️'} ${proj ? proj.name : '반석 위'}에 쌓기! (🪵+${cw} 🪨+${cs})`;
       btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
     } else if (tgt.kind === 'deliver_goods') {
-      btn.textContent = `${tgt.good.icon} ${tgt.project.name}에 납품하기! (${tgt.qty}개 · 개당 🪙${tgt.good.price})`;
+      const unitPrice = (v && typeof v.getGoodUnitPrice === 'function') ? v.getGoodUnitPrice(tgt.goodId) : tgt.good.price;
+      const isNightShop = Boolean(v && typeof v.isNightTimeNow === 'function' && v.isNightTimeNow());
+      const priceTag = (isNightShop && unitPrice !== tgt.good.price) ? `밤 🪙${unitPrice}` : `개당 🪙${unitPrice}`;
+      btn.textContent = `${tgt.good.icon} ${tgt.project.name}에 납품하기! (${tgt.qty}개 · ${priceTag})`;
       btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
     } else if (tgt.kind === 'offer_temple') {
       if (tgt.templeCompleted) {
@@ -1965,10 +2074,23 @@ const MiracleMultiplayer = {
           ? 'mc-btn px-5 py-2.5 rounded-2xl bg-yellow-300 hover:bg-yellow-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse'
           : 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-200 hover:bg-amber-100 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
       }
+    } else if (tgt.kind === 'offer_dorcas') {
+      if (tgt.status === 'healed') {
+        btn.textContent = `💝 완치 완료! 다음 도움까지 ${Math.max(1, tgt.daysLeft || 1)}일 남음`;
+        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-emerald-200 border-2 border-white text-emerald-950 font-jua text-xs sm:text-sm shadow-2xl';
+      } else {
+        btn.textContent = `💝 도르가 헌금하기 (🪙${tgt.offered}/${tgt.target} · 보유 🪙${tgt.availableTalents})`;
+        btn.className = tgt.canOffer
+          ? 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-400 hover:bg-rose-300 border-2 border-white text-white font-jua text-xs sm:text-sm shadow-2xl animate-pulse'
+          : 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-200 hover:bg-rose-100 border-2 border-white text-rose-950 font-jua text-xs sm:text-sm shadow-2xl';
+      }
     } else if (tgt.kind === 'fish_spot') {
       if (!tgt.unlocked) {
         btn.textContent = '🔒 생선 가게 완공 시 낚시터 해금';
         btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap';
+      } else if (tgt.isNight) {
+        btn.textContent = '🌙🎣 갈릴리 밤바다 대어 낚시! (더 빨리 · 2~3마리!)';
+        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 border-2 border-amber-200 text-white font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap animate-pulse';
       } else {
         btn.textContent = '🎣 갈릴리 바다 낚시 시작!';
         btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap';
@@ -2014,9 +2136,17 @@ const MiracleMultiplayer = {
       if (!tgt.unlocked) {
         btn.textContent = tgt.careKind === 'milk' ? '🔒 양젖 가게 완공 시 해금' : '🔒 옷가게 완공 시 해금';
         btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-sm sm:text-base shadow-2xl';
+      } else if (tgt.isNight && tgt.careKind === 'milk') {
+        btn.textContent = '🌙💤 잠든 양 (낮에 양젖 짜기 가능)';
+        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-700 border-2 border-slate-300 text-slate-100 font-jua text-xs sm:text-sm shadow-2xl';
       } else if (tgt.sheep && tgt.sheep.cooldown > 0) {
         btn.textContent = `🐑 쉬는 중 (${Math.ceil(tgt.sheep.cooldown)}초)`;
         btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-200 border-2 border-white text-slate-700 font-jua text-sm sm:text-base shadow-2xl';
+      } else if (tgt.isNight && tgt.careKind === 'wool') {
+        btn.textContent = tgt.nightWait
+          ? '🌙 조심조심 깎는 중...'
+          : `🌙🧶 잠든 양털 천천히 깎기 (${tgt.nightHits || 0}/3)`;
+        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-indigo-400 hover:bg-indigo-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl';
       } else {
         btn.textContent = tgt.careKind === 'milk' ? '🥛 신선한 양젖 짜기!' : '🧶 포근한 양털 깎기!';
         btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';

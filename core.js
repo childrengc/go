@@ -5539,9 +5539,17 @@ function setPlayerMeshVisibilityForCamera(isFpsMode) {
     }
   });
 }
+window.setPlayerMeshVisibilityForCamera = setPlayerMeshVisibilityForCamera;
 
 window.setGlobalCameraViewMode = function (mode = 'default') {
-  const valid = (mode === 'default' || mode === 'topdown' || mode === 'fps' || mode === 'lookup') ? mode : 'default';
+  const isFishingActive = Boolean(
+    window.MiracleMpVillage &&
+    window.MiracleMpVillage.mpFishing &&
+    window.MiracleMpVillage.mpFishing.active
+  );
+  const valid = isFishingActive
+    ? 'default'
+    : ((mode === 'default' || mode === 'topdown' || mode === 'fps' || mode === 'lookup') ? mode : 'default');
   window.globalCameraViewMode = valid;
   const btn = ensureGlobalCameraViewToggleUI();
   if (btn) {
@@ -5559,6 +5567,10 @@ window.setGlobalCameraViewMode = function (mode = 'default') {
 };
 
 window.cycleGlobalCameraViewMode = function () {
+  if (window.MiracleMpVillage && window.MiracleMpVillage.mpFishing && window.MiracleMpVillage.mpFishing.active) {
+    if (typeof showToast === 'function') showToast('🎣 낚시 중에는 시점을 바꿀 수 없어요!');
+    return;
+  }
   // 에피소드 4 스테이지 1·2·3에서는 항상 기본 시점 카메라로 고정!
   const isMiracleLockedDefaultCam = (
     currentEpisode === 'miracle' &&
@@ -5619,6 +5631,7 @@ function applyCoreCameraByMode() {
   if (typeof miracleAscensionState !== 'undefined' && miracleAscensionState.active) return;
   if (typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneCameraActive) return;
   if (window.MiracleMpVillage && window.MiracleMpVillage.mpFishing && window.MiracleMpVillage.mpFishing.active) return;
+  if (window.MiracleMpVillage && window.MiracleMpVillage.dorcasCutscene && window.MiracleMpVillage.dorcasCutscene.active) return;
 
   const sinY = Math.sin(cameraYaw);
   const cosY = Math.cos(cameraYaw);
@@ -6306,17 +6319,29 @@ function updateStageHUD() {
   const isBlocked = isAnyGlobalIntroOrCutsceneBlockingGuide();
 
   // 인트로·암전·카운트다운·대화창이 모두 끝났을 때만 음성을 출력하도록 조건 통합
-  // (에피소드 4 주간 스테이지 1 "깊은 곳으로!"는 전용 녹음 MP3 음성만 사용하므로 HUD 자동 TTS 억제)
-  const suppressStage1HudTts = (
-    currentEpisode === 'miracle' &&
-    typeof miracleSubMode !== 'undefined' &&
-    miracleSubMode === 'main1_galilee'
-  );
-  if (isHudVisible && lastSpokenStageKey !== stageKey && !isBlocked) {
-    lastSpokenStageKey = stageKey;
-    if (!suppressStage1HudTts) {
-      speakText(missionText.textContent);
+  // (에피소드 4: 오픈월드 첫 진입만 전용 MP3/폴백 TTS 출력, 내부 스테이지·온라인 모드에서는 HUD 자동 TTS 억제)
+  if (currentEpisode === 'miracle') {
+    if (window.isMiracleMultiplayerMode) {
+      // 온라인 마을 진입 음성은 ep4_multiplayer.js enterMultiplayerWorld()에서 전용 재생
+    } else if (typeof miracleSubMode !== 'undefined' && miracleSubMode === 'openworld') {
+      const owVoiceKey = (currentMode === 'timeattack')
+        ? 'ep4_ow_intro_free_01'
+        : ((typeof miracleIsPostResurrection !== 'undefined' && miracleIsPostResurrection)
+          ? 'ep4_ow_intro_post_01'
+          : 'ep4_ow_intro_01');
+      const owStageKey = `miracle_ow_${owVoiceKey}`;
+      if (isHudVisible && lastSpokenStageKey !== owStageKey && !isBlocked) {
+        lastSpokenStageKey = owStageKey;
+        if (typeof window.playEp4Voice === 'function') {
+          window.playEp4Voice(owVoiceKey, missionText.textContent, { slot: '__activeNpcAudio' });
+        } else {
+          speakText(missionText.textContent);
+        }
+      }
     }
+  } else if (isHudVisible && lastSpokenStageKey !== stageKey && !isBlocked) {
+    lastSpokenStageKey = stageKey;
+    speakText(missionText.textContent);
   }
 }
 
@@ -6446,21 +6471,25 @@ function openStageClearModal(st) {
   if (currentEpisode === 'noah') {
     speakText(info.verse);
   } else if (currentEpisode === 'miracle' && (info.verseAudioUrl || info.audioUrl)) {
-    if (window.__activeVerseAudio) {
-      try { window.__activeVerseAudio.pause(); } catch (e) {}
-      window.__activeVerseAudio = null;
-    }
-    if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
-    }
     const targetAudioUrl = info.verseAudioUrl || info.audioUrl;
-    window.__activeVerseAudio = new Audio(targetAudioUrl);
-    window.__activeVerseAudio.volume = window.EP4_VOICE_VOLUME ?? 0.75;
-    window.__activeVerseAudio.play().catch(() => {
-      if (typeof speakText === 'function' && info.verse) {
-        speakText(info.verse);
+    if (typeof window.playEp4Voice === 'function') {
+      window.playEp4Voice(targetAudioUrl, info.verse, { slot: '__activeVerseAudio' });
+    } else {
+      if (window.__activeVerseAudio) {
+        try { window.__activeVerseAudio.pause(); } catch (e) {}
+        window.__activeVerseAudio = null;
       }
-    });
+      if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      window.__activeVerseAudio = new Audio(targetAudioUrl);
+      window.__activeVerseAudio.volume = window.EP4_VOICE_VOLUME ?? 0.75;
+      window.__activeVerseAudio.play().catch(() => {
+        if (typeof speakText === 'function' && info.verse) {
+          speakText(info.verse);
+        }
+      });
+    }
   } else if (currentEpisode === 'miracle') {
     speakText(info.verse);
   }
@@ -6509,12 +6538,16 @@ function proceedNextStage() {
   const modal = document.getElementById('stage-modal');
   modal.classList.add('hidden'); modal.classList.remove('flex');
   // 모달이 닫힐 때 성경절 오디오 및 TTS 재생 중단
-  if (window.__activeVerseAudio) {
-    try { window.__activeVerseAudio.pause(); } catch (e) {}
-    window.__activeVerseAudio = null;
-  }
-  if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
-    try { window.speechSynthesis.cancel(); } catch (e) {}
+  if (typeof window.stopAllEp4VoiceAudio === 'function') {
+    window.stopAllEp4VoiceAudio();
+  } else {
+    if (window.__activeVerseAudio) {
+      try { window.__activeVerseAudio.pause(); } catch (e) {}
+      window.__activeVerseAudio = null;
+    }
+    if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
   }
   syncOverlayModalBodyClass();
   setHudMenuOpen(false);

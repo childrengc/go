@@ -6,6 +6,24 @@
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
 window.__GAME_BUILD_VERSIONS__.ep4_base = '3.21.0';
 window.EP4_VOICE_VOLUME = 0.75;
+window.EP4_VOICE_CONFIG = window.EP4_VOICE_CONFIG || {
+  mode: 'auto', // 'auto' | 'manifest'
+  basePath: 'assets/voice/',
+  missingUrls: new Set(),
+  readyKeys: new Set()
+};
+window.__ep4VoicePlayToken = window.__ep4VoicePlayToken || 0;
+
+window.resolveEp4VoiceUrl = function (voiceKeyOrUrl) {
+  if (!voiceKeyOrUrl) return null;
+  const raw = String(voiceKeyOrUrl).trim();
+  if (!raw) return null;
+  if (raw.includes('/') || /\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(raw)) {
+    return raw;
+  }
+  const basePath = (window.EP4_VOICE_CONFIG && window.EP4_VOICE_CONFIG.basePath) || 'assets/voice/';
+  return basePath + raw + '.mp3';
+};
 
 // =========================================================================
 // 🎬 [에피소드 4 오프닝 · 엔딩 영상 주소 설정]
@@ -3532,9 +3550,10 @@ function addWalkableJerichoInn(cx, cz) {
   patient.scale.set(0.84, 0.84, 0.84);
   patient.rotation.x = -Math.PI * 0.5;
   patient.position.set(0, 0.12, 0.90);
+  let patientBandage = null;
   if (patient.userData && patient.userData.head) {
-    const bandage = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 8), '#f8fafc', 0, 0.10, 0, false);
-    patient.userData.head.add(bandage);
+    patientBandage = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 8), '#f8fafc', 0, 0.10, 0, false);
+    patient.userData.head.add(patientBandage);
   }
   patientWrap.rotation.y = -Math.PI * 0.5;
   patientWrap.add(patient);
@@ -3577,7 +3596,12 @@ function addWalkableJerichoInn(cx, cz) {
     group: innGrp,
     bedWorldPos: new THREE.Vector3(cx + bedX - 0.6, by, cz + bedZ + 0.9),
     doorWorldPos: new THREE.Vector3(cx, by, cz + d * 0.5 + 1.4),
-    patientWrap
+    patientWrap,
+    patient,
+    bandage: patientBandage,
+    bedLocalPos: { x: bedX, y: 0.78, z: bedZ },
+    innCenter: { x: cx, y: by, z: cz },
+    innSize: { w, h, d }
   };
 }
 
@@ -6530,6 +6554,7 @@ window.closeMiracleNotebookModal = function () {
 };
 
 window.stopAllEp4VoiceAudio = function () {
+  window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
   ['__activeNpcAudio', '__activeVerseAudio', '__activeEndingAudio'].forEach(key => {
     if (window[key]) {
       try {
@@ -6545,6 +6570,100 @@ window.stopAllEp4VoiceAudio = function () {
   }
 };
 
+window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
+  const slot = (opts && opts.slot) ? opts.slot : '__activeNpcAudio';
+  const onEnd = (opts && typeof opts.onEnd === 'function') ? opts.onEnd : null;
+  const allowTtsFallback = !(opts && opts.allowTtsFallback === false);
+  const cfg = window.EP4_VOICE_CONFIG || {};
+
+  if (!opts || opts.stopAll !== false) {
+    window.stopAllEp4VoiceAudio();
+  } else {
+    window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
+    if (window[slot]) {
+      try {
+        window[slot].onended = null;
+        window[slot].onerror = null;
+        window[slot].pause();
+      } catch (e) {}
+      window[slot] = null;
+    }
+    if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  const myToken = window.__ep4VoicePlayToken;
+  const rawKey = voiceKeyOrUrl ? String(voiceKeyOrUrl).trim() : '';
+  const url = (typeof window.resolveEp4VoiceUrl === 'function') ? window.resolveEp4VoiceUrl(rawKey) : null;
+  const isExplicitUrl = Boolean(rawKey && (rawKey.includes('/') || /\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(rawKey)));
+  const allowedByMode = isExplicitUrl || cfg.mode !== 'manifest' || (cfg.readyKeys && cfg.readyKeys.has(rawKey));
+  const isKnownMissing = Boolean(url && cfg.missingUrls && cfg.missingUrls.has(url));
+
+  const runTtsOrEnd = () => {
+    if (myToken !== window.__ep4VoicePlayToken) return;
+    if (allowTtsFallback && fallbackText && typeof speakText === 'function') {
+      speakText(fallbackText, onEnd ? { onEnd } : undefined);
+    } else if (onEnd) {
+      try { onEnd(); } catch (e) {}
+    }
+  };
+
+  if (url && allowedByMode && !isKnownMissing) {
+    let finished = false;
+    let fellBack = false;
+    const aud = new Audio(url);
+    aud.volume = (opts && typeof opts.volume === 'number') ? opts.volume : (window.EP4_VOICE_VOLUME ?? 0.75);
+    window[slot] = aud;
+
+    const invokeFallback = (errOrEvent, markMissing) => {
+      if (fellBack || finished || myToken !== window.__ep4VoicePlayToken) return;
+      fellBack = true;
+      try {
+        aud.onended = null;
+        aud.onerror = null;
+        aud.pause();
+      } catch (e) {}
+      if (window[slot] === aud) window[slot] = null;
+
+      const errName = errOrEvent && errOrEvent.name;
+      if (markMissing && cfg.missingUrls && errName !== 'NotAllowedError' && errName !== 'AbortError') {
+        cfg.missingUrls.add(url);
+      }
+      runTtsOrEnd();
+    };
+
+    aud.onended = () => {
+      if (finished || fellBack) return;
+      finished = true;
+      if (window[slot] === aud) window[slot] = null;
+      if (myToken === window.__ep4VoicePlayToken && onEnd) {
+        try { onEnd(); } catch (e) {}
+      }
+    };
+    aud.onerror = (ev) => {
+      invokeFallback(ev, true);
+    };
+
+    try {
+      const p = aud.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          const isPolicy = Boolean(err && (err.name === 'NotAllowedError' || err.name === 'AbortError'));
+          invokeFallback(err, !isPolicy);
+        });
+      }
+    } catch (e) {
+      const isPolicy = Boolean(e && (e.name === 'NotAllowedError' || e.name === 'AbortError'));
+      invokeFallback(e, !isPolicy);
+    }
+    return { token: myToken, audio: aud, url };
+  }
+
+  runTtsOrEnd();
+  return { token: myToken, audio: null, url: null };
+};
+
 function _hideMiracleDialogOverlay() {
   const ov = document.getElementById('miracle-dialog-overlay');
   const modal = document.getElementById('miracle-dialog-modal');
@@ -6553,9 +6672,14 @@ function _hideMiracleDialogOverlay() {
     ov.classList.remove('is-quiz-overlay');
   }
   if (modal) modal.classList.add('hidden');
-  // 대화창이 닫히면 재생 중인 NPC 음성 및 TTS 즉시 중지
+  // 대화창이 닫히면 대기 중이던 404 폴백 포함 재생 중인 NPC 음성 및 TTS 즉시 중지
+  window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
   if (window.__activeNpcAudio) {
-    try { window.__activeNpcAudio.pause(); } catch (e) {}
+    try {
+      window.__activeNpcAudio.onended = null;
+      window.__activeNpcAudio.onerror = null;
+      window.__activeNpcAudio.pause();
+    } catch (e) {}
     window.__activeNpcAudio = null;
   }
   if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
@@ -6613,20 +6737,10 @@ function openMiracleDialog(options) {
   badgeEl.textContent = options.badgeLabel || catMeta.label;
   badgeEl.className = `px-2.5 py-0.5 rounded-full font-jua text-[11px] ${options.badgeCls || catMeta.cls}`;
   textEl.textContent = options.text || '';
-  // 기존 NPC 음성 정리 후 MP3 오디오 URL이 있으면 재생, 없으면 기존 TTS 사용
-  if (window.__activeNpcAudio) {
-    try { window.__activeNpcAudio.pause(); } catch (e) {}
-    window.__activeNpcAudio = null;
-  }
-  if (options.audioUrl) {
-    if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
-      try { window.speechSynthesis.cancel(); } catch (e) {}
-    }
-    window.__activeNpcAudio = new Audio(options.audioUrl);
-    window.__activeNpcAudio.volume = window.EP4_VOICE_VOLUME ?? 0.75;
-    window.__activeNpcAudio.play().catch(() => {
-      speakText(options.text || ''); // 재생 실패 시 TTS 폴백
-    });
+  // 기존 NPC 음성 정리 후 MP3 오디오 URL/voiceKey가 있으면 통합 엔진으로 재생, 없으면 TTS 폴백
+  const voiceTarget = options.audioUrl || options.voiceKey || null;
+  if (typeof window.playEp4Voice === 'function') {
+    window.playEp4Voice(voiceTarget, options.text || '', { slot: '__activeNpcAudio' });
   } else {
     speakText(options.text || '');
   }

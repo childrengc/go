@@ -573,7 +573,8 @@ function buildTempleIrregularStonePavement() {
   let pSeed = 11;
   // 1) 성전 입구 길 일정 구간(z = 22 ~ 45.5): 순례길을 따라 넓게 깔린 비정형 큰벽돌 포장 도로
   let rowIdx = 0;
-  for (let pz = 22.0; pz <= 45.5; pz += 1.65) {
+  const paverStartZ = window.isMiracleMultiplayerMode ? 28.0 : 22.0;
+  for (let pz = paverStartZ; pz <= 45.5; pz += 1.65) {
     rowIdx++;
     const roadCx = getMiracleMainRoadCenterX(pz);
     const nextCx = getMiracleMainRoadCenterX(pz + 1.65);
@@ -905,13 +906,20 @@ function buildSoftLowPolyWorldTerrain() {
   platforms.push({ minX: -96.5, maxX: -83.5, minZ: -70.0, maxZ: -66.0, topY: 0.36 });
 
   const dockedBoat = createLowPolyGalileeBoat(0.95);
-  dockedBoat.position.set(-99.5, -0.38, -68.0);
-  dockedBoat.rotation.y = Math.PI * 0.15;
+  if (window.isMiracleMultiplayerMode) {
+    // 온라인 모드: 선착장 정면(-X, z=-68) 낚시줄·찌와 돛이 겹치지 않도록 선착장 북쪽 옆 깊은 바다로 이격 정박
+    dockedBoat.position.set(-101.0, -0.38, -76.5);
+    dockedBoat.rotation.y = Math.PI * 0.18;
+  } else {
+    dockedBoat.position.set(-99.5, -0.38, -68.0);
+    dockedBoat.rotation.y = Math.PI * 0.15;
+  }
   worldGroup.add(dockedBoat);
   miracleAmbientProps.push({ kind: 'boat', mesh: dockedBoat, baseY: -0.38, phase: 0.5 });
 
-  // 북부~중부 순례길 위 돌판석 장식 (z = 22부터는 성전 입구 큰벽돌 포장이 이어짐)
+  // 북부~중부 순례길 위 돌판석 장식 (z = 22부터는 성전 입구 큰벽돌 포장이 이어짐 · 온라인 모드에서는 상점거리 바닥 구간 제외)
   for (let pz = -96; pz < 21; pz += 9) {
+    if (window.isMiracleMultiplayerMode && pz >= -39 && pz <= 27) continue;
     const rx = getMiracleMainRoadCenterX(pz);
     const ry = getMiracleOpenWorldGroundHeight(rx, pz);
     for (let k = -1; k <= 1; k++) {
@@ -938,9 +946,12 @@ function isNearMpVillageZone(x, z, pad = 7.5) {
   if (Math.hypot(x - 0.0, z + 31.8) < Math.max(6.0, pad)) return true; // 북쪽 아치 앞 중앙 게시판 광장
   if (Math.hypot(x + 32.0, z - 4.0) < Math.max(8.5, pad + 1.5)) return true; // 5단계 우물 연동 농사 밭
   if (Math.hypot(x - 32.0, z + 30.0) < Math.max(9.0, pad + 2.0)) return true; // 양떼 목장
-  if (Math.hypot(x - 0.0, z - 26.8) < Math.max(6.8, pad)) return true; // 남쪽 거목 랜드마크 광장 보호
+  if (Math.hypot(x - 0.0, z - 26.8) < Math.max(6.0, pad - 1.0)) return true; // 남쪽 성전 앞 진입로 보호
+  if (Math.hypot(x + 50.0, z + 28.0) < Math.max(13.5, pad + 5.0)) return true; // 서북쪽 초대형 은혜의 거목 랜드마크 광장 보호
   if (Math.hypot(x - 0.0, z - 34.5) < Math.max(5.5, pad - 1.5)) return true; // 남쪽 성전 앞 진입 광장 비움
   if (Math.abs(x) < 22.0 && z > 39.5 && z < 86.5) return true; // 온라인 거대 성전산 기단·쌍둥이 계단·헌금 광장 보호
+  if (x > -41.0 && x < -25.0 && z > 40.5 && z < 53.5) return true; // 온라인 마가의 다락방 구역 보호
+  if (x > -31.5 && x < -10.5 && z > 89.5 && z < 103.5) return true; // 온라인 동산 빈 무덤 구역 보호
   if (x > 45.0 && x < 74.5 && z > 11.0 && z < 38.0) return true; // 반석 위의 집 + 잔치집 앞마당(문 밖 물항아리 포함) 증축 보호
   const backHouses = [
     { x: -19.5, z: -20.5 }, { x: 19.5, z: -20.5 },
@@ -1007,8 +1018,10 @@ function buildMiracleRoadsideVillagesAndForests() {
     ]),
     { x: -15.0, z:  36.6, v: 1, yaw:  Math.PI / 2, sc: 0.96 },
     { x:  15.5, z:  32.0, v: 2, yaw: -Math.PI / 2, sc: 0.95 },
-    // [클러스터 8: 예루살렘 성전 외곽 거리 — 성전에서 충분히 뒤로 물러나 배치]
-    { x: -24.5, z:  42.5, v: 0, yaw:  Math.PI / 2, sc: 0.96, m: 'stonebrick' },
+    // [클러스터 8: 예루살렘 성전 외곽 거리 — 성전에서 충분히 뒤로 물러나 배치 (온라인에서는 마가의 다락방 배치 위해 -24.5, 42.5 생략)]
+    ...(isMpMode ? [] : [
+      { x: -24.5, z:  42.5, v: 0, yaw:  Math.PI / 2, sc: 0.96, m: 'stonebrick' }
+    ]),
     { x:  28.0, z:  44.0, v: 1, yaw: -Math.PI / 2, sc: 0.98 },
     { x:  29.0, z:  55.2, v: 3, yaw: -Math.PI / 2, sc: 0.98, m: 'stonebrick' },
     { x:  35.5, z:  68.5, v: 4, yaw: -Math.PI / 2, sc: 0.96 },
@@ -1052,11 +1065,15 @@ function buildMiracleRoadsideVillagesAndForests() {
     [[74, -92, 1.35], [98, -76, 1.35], [-48, -32, 1.25], [58, -22, 1.25], [94, 68, 1.30]].forEach(([tx, tz, sc]) => {
       if (isNearSowerFarmPlot(tx, tz, 9.0)) return;
       if (isNearMustardPlot(tx, tz, 6.5)) return;
+      if (isNearMpVillageZone(tx, tz, 7.5)) return;
       const m = addLowPolyCanopyTree(tx, tz, sc, true);
       if (typeof recordMiracleWorldTree === 'function') recordMiracleWorldTree(tx, tz, 'canopy', sc);
       registerMiracleHarvestNode('wood', tx, tz, m, sc);
     });
   }
+
+  const tombClearX = isMpMode ? -20.7 : -22.0;
+  const tombClearZ = isMpMode ? 95.3 : 91.0;
 
   const oliveSpots = [
     [-42, -88], [-26, -88], [26, -84], [48, -88], [66, -98], [100, -92],
@@ -1072,8 +1089,8 @@ function buildMiracleRoadsideVillagesAndForests() {
     [22,   98], [-64,  96], [-86, 26], [-84, -46], [82,  36], [42,  60]
   ];
   oliveSpots.forEach(([tx, tz], i) => {
-    // 예수님 동산 무덤(-22, 91) 반경 13m, 씨 뿌리기 산기슭 밭 반경 9m, 확장 반석 부지(63, 18) 반경 12m 이내에는 배치 금지
-    if (Math.hypot(tx + 22, tz - 91) < 13.0) return;
+    // 예수님 동산 무덤 반경 13.5m, 씨 뿌리기 산기슭 밭 반경 9m, 확장 반석 부지(63, 18) 반경 12m 이내에는 배치 금지
+    if (Math.hypot(tx - tombClearX, tz - tombClearZ) < 13.5) return;
     if (isNearSowerFarmPlot(tx, tz, 9.0)) return;
     if (isNearMustardPlot(tx, tz, 6.2)) return;
     if (isNearMpVillageZone(tx, tz, 7.5)) return;
@@ -1093,7 +1110,7 @@ function buildMiracleRoadsideVillagesAndForests() {
     [99,   38], [96,  72], [82,  99], [40,  99], [14,  99], [-68, 98]
   ];
   cypressSpots.forEach(([cx, cz], i) => {
-    if (Math.hypot(cx + 22, cz - 91) < 13.0) return;
+    if (Math.hypot(cx - tombClearX, cz - tombClearZ) < 13.5) return;
     if (isNearSowerFarmPlot(cx, cz, 9.0)) return;
     if (isNearMustardPlot(cx, cz, 6.2)) return;
     if (isNearMpVillageZone(cx, cz, 7.5)) return;
@@ -1108,7 +1125,7 @@ function buildMiracleRoadsideVillagesAndForests() {
     [ 62,   2], [ 36,  14], [ -8,  42], [  8,  42]
   ];
   palmSpots.forEach(([px, pz], i) => {
-    if (Math.hypot(px + 22, pz - 91) < 13.0) return;
+    if (Math.hypot(px - tombClearX, pz - tombClearZ) < 13.5) return;
     if (isNearSowerFarmPlot(px, pz, 9.0)) return;
     if (isNearMustardPlot(px, pz, 6.2)) return;
     if (isNearMpVillageZone(px, pz, 7.5)) return;
@@ -1137,6 +1154,7 @@ function buildMiracleRoadsideVillagesAndForests() {
     [72,  62, 1.7], [94,  68, 1.9], [-30, 88, 1.8]
   ];
   rockSpots.forEach(([rx, rz, rad], idx) => {
+    if (Math.hypot(rx - tombClearX, rz - tombClearZ) < 13.0) return;
     if (isNearSowerFarmPlot(rx, rz, 8.0)) return;
     if (isNearMustardPlot(rx, rz, 6.0)) return;
     if (isNearMpVillageZone(rx, rz, 7.5)) return;
@@ -1159,7 +1177,7 @@ function buildMiracleRoadsideVillagesAndForests() {
   outerGiantBoulders.forEach(([bx, bz, brad], idx) => {
     if (isNearSowerFarmPlot(bx, bz, 9.5)) return;
     if (isNearMustardPlot(bx, bz, 6.2)) return;
-    if (Math.hypot(bx + 22, bz - 91) < 13.0) return;
+    if (Math.hypot(bx - tombClearX, bz - tombClearZ) < 13.5) return;
     if (Math.hypot(bx - 63, bz - 18) < 12.5) return;
     const col = idx % 3 === 0 ? '#94a3b8' : (idx % 3 === 1 ? '#78716c' : '#a8a29e');
     const m = addLowPolyRock(bx, bz, brad, 0.88, col, true);
@@ -1206,7 +1224,9 @@ function buildMiracleRoadsideVillagesAndForests() {
     { kind: 'deer',   x: -56, z: -52, rad: 9.0, spd: 2.1 },
     { kind: 'deer',   x:  64, z: -86, rad: 9.0, spd: 2.1 },
     { kind: 'deer',   x:  92, z: -66, rad: 8.5, spd: 2.0 },
-    { kind: 'deer',   x: -42, z: -24, rad: 8.5, spd: 2.0 },
+    isMpMode
+      ? { kind: 'deer',   x: -62, z: -42, rad: 7.5, spd: 2.0 }
+      : { kind: 'deer',   x: -42, z: -24, rad: 8.5, spd: 2.0 },
     { kind: 'deer',   x:  72, z:  42, rad: 9.0, spd: 2.1 },
     { kind: 'deer',   x:  82, z:  84, rad: 8.5, spd: 2.0 },
     { kind: 'sheep',  x: -54, z:   4, rad: 8.0, spd: 1.6 },
@@ -1938,23 +1958,26 @@ function buildMiracleRegionalLandmarks() {
         // 대형 반석 위의 집(동측 계단 + 잔치집 앞마당·문 밖 물항아리 포함) · 농사 밭 · 양떼 목장 · 은혜의 거목 랜드마크 · 야곱의 우물 · 동산 무덤
         { minX:  47.4, maxX:  71.3, minZ:  13.5, maxZ:  35.8, cx:  60.0, cz:  24.5 },
         { minX: -37.0, maxX: -27.0, minZ:   0.2, maxZ:   7.8, cx: -32.0, cz:   4.0 },
-        { minX:  26.0, maxX:  38.0, minZ: -35.0, maxZ: -25.0, cx:  32.0, cz: -30.0 },
-        { minX:  -4.6, maxX:   4.6, minZ:  22.2, maxZ:  31.4, cx:   0.0, cz:  26.8 },
+        { minX:  24.5, maxX:  39.5, minZ: -36.0, maxZ: -24.0, cx:  32.0, cz: -30.0 },
+        { minX: -59.5, maxX: -40.5, minZ: -37.5, maxZ: -18.5, cx: -50.0, cz: -28.0 },
         { minX: -34.6, maxX: -29.4, minZ: -14.6, maxZ:  -9.4, cx: -32.0, cz: -12.0 },
-        { minX: -30.5, maxX: -13.2, minZ:  87.0, maxZ:  98.0, cx: -22.0, cz:  92.0 }
+        { minX: -29.2, maxX: -11.9, minZ:  91.3, maxZ: 102.3, cx: -20.7, cz:  96.3 }
       );
     }
   }
 
-  // 3) 마가의 다락방 2층 실내 진입 가능 가옥 (x = -24, z = 58)
+  // 3) 마가의 다락방 2층 실내 진입 가능 가옥 (싱글: -24, 58 / 온라인: 거대 성전 서쪽 광장과 겹치지 않도록 -33.5, 46.5 이동)
+  const upperRoomX = window.isMiracleMultiplayerMode ? -33.5 : -24;
+  const upperRoomZ = window.isMiracleMultiplayerMode ? 46.5 : 58;
   if (typeof addWalkableUpperRoomHouse === 'function') {
-    window.miracleUpperRoomInfo = addWalkableUpperRoomHouse(-24, 58);
+    window.miracleUpperRoomInfo = addWalkableUpperRoomHouse(upperRoomX, upperRoomZ);
   } else {
-    addLowPolyVillageHouse(-24, 58, 8.8, 4.3, 7.0, '#f2e3c9', '#c89654', true, 1, 0);
+    addLowPolyVillageHouse(upperRoomX, upperRoomZ, 8.8, 4.3, 7.0, '#f2e3c9', '#c89654', true, 1, 0);
   }
 
-  // 4) 넓어진 골고다 언덕(x = -62, z = 78) 위의 비정형 소프트 로우폴리 세 십자가 — 개인 탐험 스테이지 3 클리어 후 등장 (온라인 마을 제외)
-  const isStage3Cleared = !window.isMiracleMultiplayerMode && Boolean(miracleMainStagesCleared[3] || miracleMainStagesCleared[4] || miracleIsPostResurrection);
+  // 4) 넓어진 골고다 언덕(x = -62, z = 78) 위의 비정형 소프트 로우폴리 세 십자가 — 개인 탐험 스테이지 3 클리어 후 등장 · 온라인 마을 상시 유지
+  const isStage3Cleared = Boolean(miracleMainStagesCleared[3] || miracleMainStagesCleared[4] || miracleIsPostResurrection);
+  const showCrossesAndTomb = Boolean(window.isMiracleMultiplayerMode) || isStage3Cleared;
   miracleGolgothaCrossesGroup = new THREE.Group();
   [[-62, 78, 1.38, 0.0], [-68.5, 79.5, 1.05, 0.22], [-55.5, 79.5, 1.05, -0.20]].forEach(([cx, cz, sc, ry], ci) => {
     const cy = getMiracleOpenWorldGroundHeight(cx, cz);
@@ -1972,17 +1995,22 @@ function buildMiracleRegionalLandmarks() {
       miracleGolgothaCrossesGroup.add(mound, vBeam, hBeam);
     }
   });
-  miracleGolgothaCrossesGroup.visible = isStage3Cleared;
+  miracleGolgothaCrossesGroup.visible = showCrossesAndTomb;
   worldGroup.add(miracleGolgothaCrossesGroup);
 
-  // 5) 동산의 빈 무덤 — 디테일 비정형 소프트 로우폴리 석회암 바위굴·아치 문틀·내부 돌침상/세마포·굴려진 비정형 돌문 (x = -22, z = 92)
-  //    - 스테이지 3 클리어 전까지는 풀·덤불 위장막으로 가려지고, 클리어 시 돌 무덤이 공개됨!
-  const tombY = getMiracleOpenWorldGroundHeight(-22, 92);
+  // 5) 동산의 빈 무덤 — 디테일 비정형 소프트 로우폴리 석회암 바위굴·아치 문틀·내부 돌침상/세마포·굴려진 비정형 돌문
+  //    - 싱글: (-21.8, 90.2) 스테이지 3 클리어 후 공개 / 온라인: 성전 남벽(z=84.8)과 6.8m 통로 확보를 위해 (-20.5, 94.5)에 상시 공개
+  const isMpTomb = Boolean(window.isMiracleMultiplayerMode);
+  const tombShiftX = isMpTomb ? 1.3 : 0.0;
+  const tombShiftZ = isMpTomb ? 4.3 : 0.0;
+  const tombBaseX = -22.0 + tombShiftX;
+  const tombBaseZ = 92.0 + tombShiftZ;
+  const tombY = getMiracleOpenWorldGroundHeight(tombBaseX, tombBaseZ);
 
   miracleOpenWorldTombGroup = new THREE.Group();
   if (typeof createDetailedOrganicTombGroup === 'function') {
     const tombDetail = createDetailedOrganicTombGroup({ scale: 0.96, openGlow: false, seed: 740 });
-    tombDetail.position.set(-21.8, tombY - 0.08, 90.2);
+    tombDetail.position.set(-21.8 + tombShiftX, tombY - 0.08, 90.2 + tombShiftZ);
     tombDetail.rotation.y = Math.PI; // 입구가 북쪽 마을 길(-Z) 방향을 바라보도록 배치
     miracleOpenWorldTombGroup.add(tombDetail);
     miracleOpenWorldTombGroup.userData.tombStyle = tombDetail.userData.tombStyle;
@@ -1990,18 +2018,18 @@ function buildMiracleRegionalLandmarks() {
       wallMeshes.push(...tombDetail.userData.wallRocks);
     }
   } else {
-    const tombMoundBack = createLowPolyMesh(new THREE.DodecahedronGeometry(4.8, 0), '#94a3b8', -22, tombY + 2.4, 94.0);
+    const tombMoundBack = createLowPolyMesh(new THREE.DodecahedronGeometry(4.8, 0), '#94a3b8', tombBaseX, tombY + 2.4, 94.0 + tombShiftZ);
     tombMoundBack.scale.set(1.42, 0.90, 0.85);
     miracleOpenWorldTombGroup.add(tombMoundBack);
     wallMeshes.push(tombMoundBack);
   }
-  miracleOpenWorldTombGroup.visible = isStage3Cleared;
+  miracleOpenWorldTombGroup.visible = showCrossesAndTomb;
   worldGroup.add(miracleOpenWorldTombGroup);
   // 무덤 본체·뒷절벽·좌우 가장자리 바위(leftFlank/rightFlank)·문틀 기둥·굴려진 돌문 전체를 빈틈없이 차단하여 가장자리 바위 통과 원천 봉쇄!
   colliders.push(
-    { minX: -29.8, maxX: -13.8, minZ: 89.2, maxZ: 97.6 }, // 무덤 본체 및 뒷절벽 바위 전체
-    { minX: -19.8, maxX: -13.4, minZ: 87.5, maxZ: 93.8 }, // 동쪽 가장자리 바위(leftFlank/jambL)
-    { minX: -30.2, maxX: -23.1, minZ: 87.3, maxZ: 93.8 }  // 서쪽 가장자리 바위(rightFlank/jambR) 및 굴려진 돌문
+    { minX: -29.8 + tombShiftX, maxX: -13.8 + tombShiftX, minZ: 89.2 + tombShiftZ, maxZ: 97.6 + tombShiftZ }, // 무덤 본체 및 뒷절벽 바위 전체
+    { minX: -19.8 + tombShiftX, maxX: -13.4 + tombShiftX, minZ: 87.5 + tombShiftZ, maxZ: 93.8 + tombShiftZ }, // 동쪽 가장자리 바위(leftFlank/jambL)
+    { minX: -30.2 + tombShiftX, maxX: -23.1 + tombShiftX, minZ: 87.3 + tombShiftZ, maxZ: 93.8 + tombShiftZ }  // 서쪽 가장자리 바위(rightFlank/jambR) 및 굴려진 돌문
   );
 
   // 무덤 위장용 우거진 풀·관목·야생 수풀 (스테이지 3 클리어 전까지 무덤 자리에 배치)
@@ -2045,8 +2073,10 @@ function buildMiracleRegionalLandmarks() {
     const tx = Math.cos(ang) * rad;
     const tz = Math.sin(ang) * rad;
     if (tx < -76) continue;
-    // 예수님 동산 무덤(-22, 91) 반경 13m, 씨 뿌리기 산기슭 밭 반경 9.5m, 확장 반석 부지(63, 18) 반경 13m 이내 스킵
-    if (Math.hypot(tx + 22, tz - 91) < 13.0) continue;
+    // 예수님 동산 무덤 반경 13.5m, 씨 뿌리기 산기슭 밭 반경 9.5m, 확장 반석 부지(63, 18) 반경 13m 이내 스킵
+    const outerTombX = window.isMiracleMultiplayerMode ? -20.7 : -22.0;
+    const outerTombZ = window.isMiracleMultiplayerMode ? 95.3 : 91.0;
+    if (Math.hypot(tx - outerTombX, tz - outerTombZ) < 13.5) continue;
     if (isNearSowerFarmPlot(tx, tz, 9.5)) continue;
     if (isNearMustardPlot(tx, tz, 6.2)) continue;
     if (Math.hypot(tx - 63, tz - 18) < 13.5) continue;
@@ -2246,16 +2276,16 @@ function syncMiracleMainStageSequentialBeams() {
     }
   });
 
-  const isStage3Cleared = Boolean(allUnlocked || miracleMainStagesCleared[3] || miracleMainStagesCleared[4] || miracleIsPostResurrection);
+  const showCrossesAndTomb = Boolean(window.isMiracleMultiplayerMode) || Boolean(allUnlocked || miracleMainStagesCleared[3] || miracleMainStagesCleared[4] || miracleIsPostResurrection);
   if (miracleGolgothaCrossesGroup) {
-    // 십자가 언덕의 세 십자가는 십자가 스테이지(스테이지 3) 해결 후에만 등장!
-    miracleGolgothaCrossesGroup.visible = isStage3Cleared;
+    // 십자가 언덕의 세 십자가는 싱글 스테이지 3 해결 후 또는 온라인 마을에서 상시 표시!
+    miracleGolgothaCrossesGroup.visible = showCrossesAndTomb;
   }
   if (miracleOpenWorldTombGroup) {
-    miracleOpenWorldTombGroup.visible = isStage3Cleared;
+    miracleOpenWorldTombGroup.visible = showCrossesAndTomb;
   }
   if (miracleTombCoverGroup) {
-    miracleTombCoverGroup.visible = !isStage3Cleared;
+    miracleTombCoverGroup.visible = !window.isMiracleMultiplayerMode && !showCrossesAndTomb;
   }
 }
 
@@ -2991,6 +3021,7 @@ window.isPlayerMovementLocked = function() {
   return locked || 
          (miracleActiveFieldEvent && (miracleActiveFieldEvent.cutsceneActive || miracleActiveFieldEvent.type === 'breakfast_fish_cook')) || 
          Boolean(window.MiracleMpVillage && window.MiracleMpVillage.mpFishing && window.MiracleMpVillage.mpFishing.active) ||
+         Boolean(window.MiracleMpVillage && window.MiracleMpVillage.dorcasCutscene && window.MiracleMpVillage.dorcasCutscene.active) ||
          (miracleDialogState && miracleDialogState.active) ||
          Boolean(window.__ep4OpeningVideoActive) ||
          Boolean(window.miracleOpenWorldIntroFlyover && window.miracleOpenWorldIntroFlyover.active);
@@ -3002,6 +3033,9 @@ window.isPlayerJumpLocked = function () {
     return true;
   }
   if (window.MiracleMpVillage && window.MiracleMpVillage.mpFishing && window.MiracleMpVillage.mpFishing.active) {
+    return true;
+  }
+  if (window.MiracleMpVillage && window.MiracleMpVillage.dorcasCutscene && window.MiracleMpVillage.dorcasCutscene.active) {
     return true;
   }
   const fe = (typeof miracleActiveFieldEvent !== 'undefined') ? miracleActiveFieldEvent : null;
@@ -4864,7 +4898,11 @@ function startZacchaeusStoryCutscene(fe) {
   fe.cutsceneTimer = 0;
 
   playSfx('switch');
-  if (typeof speakText === 'function') speakText('삭개오씨, 어서 내려오세요');
+  if (typeof window.playEp4Voice === 'function') {
+    window.playEp4Voice('ev_zacchaeus_cut01', '삭개오씨, 어서 내려오세요');
+  } else if (typeof speakText === 'function') {
+    speakText('삭개오씨, 어서 내려오세요');
+  }
   syncMiracleZacchaeusOverlayUI(fe);
   syncMiracleMissionStatusPanel();
 }
@@ -7584,6 +7622,7 @@ function finishMiracleFieldEvent(evSpot) {
     speaker: evSpot.completeSpeaker || '예수님',
     category: evSpot.category || 'story',
     text: evSpot.completeText,
+    voiceKey: evSpot.completeVoiceKey || (evSpot.id ? `${evSpot.id}_02` : null),
     quiz: (currentMode === 'kinder') ? null : evSpot.quiz,
     btnText: '📖 탐험수첩에 기록 완료!',
     hideCancel: true,
@@ -7877,7 +7916,9 @@ function updateMiracleFieldEventFrame(dt, now) {
         fe.cutsceneTimer = 0;
         if (typeof playSfx === 'function') playSfx('rescue');
         syncParalyticSpeechOverlayUI(true, '✨ 예수님', '"당신은 용서 받았습니다. 이제 죄가 없습니다."');
-        if (typeof speakText === 'function') {
+        if (typeof window.playEp4Voice === 'function') {
+          window.playEp4Voice('ev_paralytic_cut01', '당신은 용서 받았습니다. 이제 죄가 없습니다.');
+        } else if (typeof speakText === 'function') {
           speakText('당신은 용서 받았습니다. 이제 죄가 없습니다.');
         }
         if (typeof createGoldenAuraGroup === 'function') {
@@ -8475,7 +8516,11 @@ function updateMiracleFieldEventFrame(dt, now) {
         fe.cutscenePhase = 'zacchaeus_confess';
         fe.cutsceneTimer = 0;
         playSfx('rescue');
-        if (typeof speakText === 'function') speakText('소유의 절반을 가난한 자들에게 주겠습니다.');
+        if (typeof window.playEp4Voice === 'function') {
+          window.playEp4Voice('ev_zacchaeus_cut02', '소유의 절반을 가난한 자들에게 주겠습니다.');
+        } else if (typeof speakText === 'function') {
+          speakText('소유의 절반을 가난한 자들에게 주겠습니다.');
+        }
         syncMiracleZacchaeusOverlayUI(fe);
         syncMiracleMissionStatusPanel();
       }
@@ -8767,7 +8812,11 @@ function updateMiracleFieldEventFrame(dt, now) {
             worldGroup.add(zd.blessingAura);
           }
           playSfx('clear');
-          if (typeof speakText === 'function') speakText('오늘 이 집은 구원 받았습니다. 오늘 당신의 집에서 머물겠어요');
+          if (typeof window.playEp4Voice === 'function') {
+            window.playEp4Voice('ev_zacchaeus_cut03', '오늘 이 집은 구원 받았습니다. 오늘 당신의 집에서 머물겠어요');
+          } else if (typeof speakText === 'function') {
+            speakText('오늘 이 집은 구원 받았습니다. 오늘 당신의 집에서 머물겠어요');
+          }
           syncMiracleZacchaeusOverlayUI(fe);
           syncMiracleMissionStatusPanel();
         }
@@ -9752,6 +9801,7 @@ function updateMiracleFieldEventFrame(dt, now) {
         speaker: '수가성 여인',
         category: 'eyewitness',
         text: '"앗, 저와 너무 멀어져서 기쁜 소식을 함께 전하지 못했어요! 다시 우물가에서 출발해 가까이 따라와 주실래요?"',
+        voiceKey: 'ev_well_fail',
         btnText: '닫기',
         replayText: '🔄 다시 따라가기 도전!',
         onReplay: () => startMiracleFieldEvent(evSpot)
@@ -10299,6 +10349,7 @@ function updateMiracleFieldEventFrame(dt, now) {
             speaker: '바닷가의 예수님',
             category: 'story',
             text: '"앗! 숯불 위에 너무 오래 두어서 물고기가 새까맣게 타버렸구나! 아쉽지만 타버린 물고기는 먹을 수 없으니 다시 바닷가에서 잡아 정성껏 구워 볼까?"',
+            voiceKey: 'post_breakfast_fail',
             btnText: '닫기',
             replayText: '🔄 다시 낚시·굽기 도전하기!',
             onReplay: () => startMiracleFieldEvent(evSpot)
@@ -11520,6 +11571,7 @@ function updateMiracleOpenWorldFrame(dt, now) {
           speaker: sp.introSpeaker,
           category: 'story',
           text: `"아직 앞선 여정이 남아 있어요! 먼저 빛기둥이 비추고 있는 [메인 스테이지 ${activeStageNum}]을(를) 순서대로 완료하고 오세요!"`,
+          voiceKey: 'ep4_stage_locked_01',
           btnText: '네, 순서대로 다녀올게요! ▶'
         });
       } else {
@@ -11604,6 +11656,7 @@ function updateMiracleOpenWorldFrame(dt, now) {
           speaker: ev.speaker,
           category: 'greeting',
           text: ev.greetingText || `"샬롬! 아까 함께 나누었던 은혜로운 이야기를 기억하고 계시군요! 반가워요!"`,
+          voiceKey: ev.greetingVoiceKey || (ev.id ? `${ev.id}_03` : null),
           btnText: '반갑게 인사 나누기 👋',
           replayText: '🔄 미션 다시하기',
           onReplay: () => {
@@ -11616,6 +11669,7 @@ function updateMiracleOpenWorldFrame(dt, now) {
           speaker: ev.speaker,
           category: ev.category,
           text: ev.introText,
+          voiceKey: ev.introVoiceKey || (ev.id ? `${ev.id}_01` : null),
           showCancel: true,
           cancelText: '거절 (나중에 하기) ✕',
           btnText: '🙌 미션 수락하기!',
@@ -11684,6 +11738,7 @@ function updateMiracleOpenWorldFrame(dt, now) {
         badgeCls: wasCollected ? 'bg-emerald-200 text-emerald-950' : undefined,
         notebookId: rn.nbId,
         text: rn.text,
+        voiceKey: rn.voiceKey || (rn.nbId ? `${rn.nbId}_01` : null),
         quiz: (wasCollected || currentMode === 'kinder') ? null : rn.quiz,
         btnText: wasCollected ? '✅ 확인 (수첩에 보관됨) ▶' : '📖 수첩에 적어두기'
       });
