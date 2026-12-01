@@ -970,8 +970,44 @@ function isNearMpVillageZone(x, z, pad = 7.5) {
 }
 window.isNearMpVillageZone = isNearMpVillageZone;
 
+function createSinglePlayerChestPlacement(wx, wz, rotY = 0, stackLevels = 1, openTop = false, seed = 901) {
+  if (typeof window.createAncientWoodenChestGroup !== 'function') return null;
+  const by = (typeof getBaseGroundHeight === 'function') ? getBaseGroundHeight(wx, wz) : getMiracleOpenWorldGroundHeight(wx, wz);
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const levels = Math.max(1, Math.min(3, Math.round(stackLevels || 1)));
+  let topChestH = 0;
+
+  for (let lv = 0; lv < levels; lv++) {
+    const isTop = (lv === levels - 1);
+    const ch = window.createAncientWoodenChestGroup({
+      open: isTop ? Boolean(openTop) : false,
+      scale: 1.0,
+      seed: seed + lv * 17
+    });
+    const curY = by + lv * 0.84;
+    ch.position.set(wx, curY, wz);
+    ch.rotation.y = rotY;
+    if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(ch);
+    const chMeta = (ch.userData && ch.userData._ancientChest) ? ch.userData._ancientChest : { width: 1.18, depth: 0.78, height: 0.84 };
+    topChestH = curY + chMeta.height + 0.02;
+  }
+
+  const hw = 0.68, hd = 0.48;
+  const ac = Math.abs(cosY), as = Math.abs(sinY);
+  const rx = hw * ac + hd * as;
+  const rz = hw * as + hd * ac;
+  if (typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+    platforms.push({ minX: wx - rx, maxX: wx + rx, minZ: wz - rz, maxZ: wz + rz, topY: topChestH });
+  }
+  if (!Array.isArray(window.miracleSingleWoodenChests)) window.miracleSingleWoodenChests = [];
+  const rec = { x: wx, z: wz, by, topY: topChestH, levels, open: Boolean(openTop) };
+  window.miracleSingleWoodenChests.push(rec);
+  return rec;
+}
+
 function buildMiracleRoadsideVillagesAndForests() {
   miracleWanderingActors = [];
+  window.miracleSingleWoodenChests = [];
   const isMpMode = Boolean(window.isMiracleMultiplayerMode);
 
   // 건물 간 최소 보행 통로(2.4m 이상)를 확보하여 건물 사이에 끼는 현상을 방지하고,
@@ -1053,6 +1089,30 @@ function buildMiracleRoadsideVillagesAndForests() {
     createStandaloneMarketStall( 9.8, -40.5, -Math.PI * 0.5,  1, false, 317);
     createStandaloneMarketStall(-9.6,   2.5,  Math.PI * 0.5,  2, true,  333);
     createStandaloneMarketStall(10.0,  19.0, -Math.PI * 0.5,  3, true,  349);
+
+    // 싱글 오픈월드 시장 가판대 옆 보관함 세트 + 일부 가옥(계단 없는 v:4 가옥) 옆 밟고 올라가는 3단 보관함 배치
+    [
+      [-9.6, -65.5, 0.0, 1, true,  811],
+      [ 9.8, -43.0, 0.0, 1, false, 815],
+      [-9.6,  -0.1, 0.0, 1, true,  819],
+      [10.0,  16.4, 0.0, 1, false, 823]
+    ].forEach(([cx, cz, ry, lv, op, sd]) => createSinglePlayerChestPlacement(cx, cz, ry, lv, op, sd));
+
+    // 3단 계단식 나무 보관함 더미 (가옥 지붕 등반용)
+    [
+      { baseX: -11.4, baseZ: -25.1, yaw: Math.PI * 0.5, seed: 840 },
+      { baseX:  32.1, baseZ:  71.2, yaw: -Math.PI * 0.5, seed: 860 },
+      { baseX: -24.2, baseZ:  31.6, yaw: 0.75, seed: 880 }
+    ].forEach((hs) => {
+      const cy = Math.cos(hs.yaw), sy = Math.sin(hs.yaw);
+      const toW = (lx, lz) => [hs.baseX + lx * cy + lz * sy, hs.baseZ - lx * sy + lz * cy];
+      const [s1x, s1z] = toW(0.92, -0.92);
+      const [s2x, s2z] = toW(0.0,  -0.96);
+      const [s3x, s3z] = toW(0.0,   0.04);
+      createSinglePlayerChestPlacement(s1x, s1z, hs.yaw, 1, true,  hs.seed + 1);
+      createSinglePlayerChestPlacement(s2x, s2z, hs.yaw, 2, false, hs.seed + 5);
+      createSinglePlayerChestPlacement(s3x, s3z, hs.yaw, 3, false, hs.seed + 9);
+    });
   }
   createLowPolyWoodenCart(-9.2,  30, 0.18);
   createOrganicStreetPropCluster(-10.8, -82.0,  0.4, 11);
@@ -1902,7 +1962,7 @@ function buildMiracleRegionalLandmarks() {
     window.miracleZacchaeusGroveTrees.push({ x: zt.x, z: zt.z, scale: zt.sc });
   });
 
-  // 3) 선한 사마리아인의 여리고 주막(실내 진입 가능 + 병상과 다친 이웃 배치) (x = 24, z = 24)
+  // 3) 선한 사마리아인의 여리고 여관(실내 진입 가능 + 병상과 다친 이웃 배치) (x = 24, z = 24)
   if (typeof addWalkableJerichoInn === 'function') {
     window.miracleJerichoInnInfo = addWalkableJerichoInn(24, 24);
   } else {
@@ -2540,7 +2600,7 @@ function getMiracleOptionalEventsCatalog() {
       color: 0xe11d48,
       npcPreset: 'woman',
       speaker: '혼인잔치 하인',
-      introText: '"잔치 포도주가 다 떨어졌어요! 오픈월드 곳곳에 흩어져 있는 [물이 채워진 돌항아리] 6개를 찾아 잔치집으로 가져다주세요!"',
+      introText: '"잔치 포도주가 다 떨어졌어요! 마을 곳곳에 흩어져 있는 [물이 채워진 돌항아리] 6개를 찾아 잔치집으로 가져다주세요!"',
       greetingText: '"샬롬! 아까 물이 채워진 돌항아리 6개를 모아 주신 덕분에 잔치에 가장 향기로운 포도주가 넘쳐났답니다. 정말 고마워요!"',
       missionType: 'collect_deliver',
       itemStyle: 'water_amphora',
@@ -2568,7 +2628,7 @@ function getMiracleOptionalEventsCatalog() {
       color: 0x0284c7,
       npcPreset: 'disciple',
       speaker: '중풍병자의 네 친구',
-      introText: '"열린 문 너머로 예수님이 말씀을 가르치고 계시지만 사람들이 가득해 들어갈 수가 없어요! 저희와 함께 들것을 메고 오른쪽 외벽 돌계단으로 지붕에 올라간 뒤, 지붕 두 곳을 망치로 직접 뜯어 예수님 앞으로 내려드려요!"',
+      introText: '"열린 문 너머로 예수님이 말씀을 가르치고 계시지만 사람들이 가득해 들어갈 수가 없어요! 저희와 함께 들것을 메고 오른쪽 외벽 돌계단으로 지붕에 올라간 뒤, 지붕을 망치로 직접 뜯어 예수님 앞으로 내려드려요!"',
       greetingText: '"평안하신가요! 함께 지붕 위로 들것을 옮겨 주신 덕분에 우리 친구가 죄 사함을 받고 건강하게 걸어서 집으로 돌아갔어요!"',
       missionType: 'escort_guide',
       escortType: 'stretcher',
@@ -2638,14 +2698,14 @@ function getMiracleOptionalEventsCatalog() {
       color: 0x8b5cf6,
       npcPreset: 'villager',
       speaker: '여리고 주민',
-      introText: '"예수님과 많은 군중이 여리고 나무 숲길로 오셨어요! 키 작은 세리장 삭개오가 돌무화과나무 위에 올라가 있으니 숲을 살펴 찾아보세요!"',
+      introText: '"예수님과 많은 군중이 여리고 나무 숲길로 오셨어요! 키 작은 세리장 삭개오가 돌무화과나무 위에 올라가 있으니 살펴 찾아보세요!"',
       greetingText: '"할렐루야! 예수님께서 오늘 삭개오의 집에 머무시며 구원이 이 집에 이르렀다고 선포하셨어요!"',
       missionType: 'find_observe',
       zacchaeusGrove: true,
       findTargetPos: { x: 38, y: 3.0, z: -2 },
       findTargetLabel: '🌳 나무 위에 올라간 삭개오 발견!',
       completeSpeaker: '예수님과 삭개오',
-      completeText: '"오늘 이 집은 구원 받았습니다. 오늘 당신의 집에서 머물겠어요" (눅 19:1~10)',
+      completeText: '"인자가 온 것은 잃어버린 자를 찾아 구원하려 함이니라" (눅 19:10)',
       unlockNotebookIds: ['rumor_zacchaeus', 'wd_luke1910'],
       quiz: {
         q: '예수님을 만난 삭개오는 어떻게 변화되었나요?',
@@ -5077,7 +5137,7 @@ function syncMiracleMissionStatusPanel() {
         extMsg = '✨ 치유와 기적';
       } else if (rw && rw.active) {
         const doneCnt = Array.isArray(rw.spots) ? rw.spots.filter(s => s && s.done).length : 0;
-        goalMsg = '옥상 2곳에서 친구들과 함께 망치질해 지붕을 뜯으세요!';
+        goalMsg = '옥상에서 친구들과 함께 망치질해 지붕을 뜯으세요!';
         progMsg = `지붕 뜯기 ${doneCnt} / 2`;
         extMsg = '🔨 빛나는 지점에서 망치질 버튼 터치';
       } else {
@@ -9767,7 +9827,7 @@ function updateMiracleFieldEventFrame(dt, now) {
           };
           ensureMiracleCustomUI();
           syncMiracleMissionStatusPanel();
-          showToast('🔨 옥상에 도착했어요! 빛나는 2곳으로 다가가 망치질 버튼으로 직접 지붕을 뜯어 주세요!');
+          showToast('🔨 옥상에 도착했어요! 빛나는 곳으로 다가가 망치질 버튼으로 직접 지붕을 뜯어 주세요!');
         } else if (!fe.cutsceneActive) {
           if (evSpot.escortType === 'emmaus') {
             fe.walkHomeEscortOnClear = true;

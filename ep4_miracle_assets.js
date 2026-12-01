@@ -894,15 +894,21 @@ function setupMiracleDynamicSunAndShadows() {
 
   miracleSunSystem.isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (Math.min(window.innerWidth, window.innerHeight) <= 760);
   const isMob = miracleSunSystem.isMobile;
+  const perfProf = (typeof window !== 'undefined' && window.GamePerfManager && typeof window.GamePerfManager.getActiveProfile === 'function')
+    ? window.GamePerfManager.getActiveProfile()
+    : null;
 
-  if (isMob && renderer.setPixelRatio) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+  if (perfProf && typeof window.GamePerfManager.applyToRenderer === 'function') {
+    window.GamePerfManager.applyToRenderer(renderer);
+  } else {
+    if (isMob && renderer.setPixelRatio) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    }
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = isMob ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
   }
-
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = isMob ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = true;
-  renderer.shadowMap.needsUpdate = true;
 
   let dirLight = window.coreDirLight || null;
   if (!dirLight) {
@@ -919,7 +925,7 @@ function setupMiracleDynamicSunAndShadows() {
   dirLight.intensity = 0.88;
   dirLight.castShadow = true;
 
-  const mapRes = isMob ? 512 : 2048;
+  const mapRes = perfProf ? perfProf.shadowRes : (isMob ? 512 : 2048);
   if (dirLight.shadow.mapSize.width !== mapRes || dirLight.shadow.mapSize.height !== mapRes) {
     if (dirLight.shadow.map) {
       dirLight.shadow.map.dispose();
@@ -1145,9 +1151,15 @@ function updateMiraclePooledNightLights(focusX, focusZ, nightFactor, now) {
   const tNow = now * 0.0075;
   const usedForShadow = new Set();
 
-  // 1) 가장 가까운 활성 불빛 1~2기에 실시간 그림자 + 따뜻한 밝은 난반사 보조광 할당
+  // 1) 가장 가까운 활성 불빛 0~2기에 실시간 그림자 + 따뜻한 밝은 난반사 보조광 할당 (절전 모드 시 0으로 제한)
+  const perfProfLights = (typeof window !== 'undefined' && window.GamePerfManager && typeof window.GamePerfManager.getActiveProfile === 'function')
+    ? window.GamePerfManager.getActiveProfile()
+    : null;
+  const maxPointShadows = perfProfLights
+    ? Math.min(shadowPool.length, Math.max(0, Number(perfProfLights.pointShadowCount) || 0))
+    : shadowPool.length;
   let sIdx = 0;
-  for (let i = 0; i < candidates.length && sIdx < shadowPool.length; i++) {
+  for (let i = 0; i < candidates.length && sIdx < maxPointShadows; i++) {
     const c = candidates[i];
     const lightDist = c.src.distance || 14;
     if (c.src.castShadow === false) continue;
@@ -7647,9 +7659,10 @@ class CharacterAnimator {
   }
 
   reset() {
-    this.weights = { idle: 1, walk: 0, jump: 0, land: 0, chop: 0 };
+    this.weights = { idle: 1, walk: 0, jump: 0, land: 0, chop: 0, climb: 0 };
     this.idlePhase = 0;
     this.walkPhase = 0;
+    this.climbPhase = 0;
     this.landTimer = 0;
     this.landDuration = 0.20;
     this.emoteKind = null;
@@ -7694,12 +7707,16 @@ class CharacterAnimator {
     const moveSpeed = Math.max(0, Number(state.moveSpeed) || 0);
     const maxSpeed = Math.max(1, Number(state.maxSpeed) || 9.0);
     const isMoving = Boolean(state.isMoving && moveSpeed > 0.15);
-    const isChopping = Boolean(state.isChopping);
+    const isClimbing = Boolean(state.isClimbing);
+    const climbVel = Number(state.climbVel) || 0;
+    const isChopping = Boolean(state.isChopping && !isClimbing);
     const hasLongSash = Boolean(limbs.hasLongSash);
 
     // 1) 착지 반동, 감정표현 타이머 & 선회 각속도 추적
-    if (!prevGrounded && isGrounded && prevVelY < -2.2) {
+    if (!isClimbing && !prevGrounded && isGrounded && prevVelY < -2.2) {
       this.landTimer = this.landDuration;
+    } else if (isClimbing) {
+      this.landTimer = 0;
     }
     if (this.landTimer > 0) {
       this.landTimer = Math.max(0, this.landTimer - dt);
@@ -7722,34 +7739,40 @@ class CharacterAnimator {
       this.turnVel = THREE.MathUtils.damp(this.turnVel, 0, 12, dt);
     }
 
-    // 2) 목표 가중치 결정 (Idle / Walk-Run / Jump / Land / Chop)
-    const speedRatio = isMoving ? THREE.MathUtils.clamp(moveSpeed / maxSpeed, 0, 1.35) : 0;
+    // 2) 목표 가중치 결정 (Idle / Walk-Run / Jump / Land / Chop / Climb)
+    const speedRatio = (!isClimbing && isMoving) ? THREE.MathUtils.clamp(moveSpeed / maxSpeed, 0, 1.35) : 0;
     const runBlend = THREE.MathUtils.clamp((speedRatio - 0.55) / 0.45, 0, 1);
+    const targetClimb = isClimbing ? 1 : 0;
     const targetChop = isChopping ? 1 : 0;
-    const targetJump = isGrounded ? 0 : 1;
-    const targetLand = (isGrounded && this.landTimer > 0) ? Math.min(1, (this.landTimer / this.landDuration) * 1.15) : 0;
-    const targetWalk = isGrounded ? (isMoving ? Math.max(0.25, Math.min(1, speedRatio)) * (1 - targetLand * 0.45) : 0) : 0;
-    const targetIdle = isGrounded ? Math.max(0, 1 - targetWalk - targetLand * 0.65) : 0;
+    const targetJump = (!isClimbing && !isGrounded) ? 1 : 0;
+    const targetLand = (!isClimbing && isGrounded && this.landTimer > 0) ? Math.min(1, (this.landTimer / this.landDuration) * 1.15) : 0;
+    const targetWalk = (!isClimbing && isGrounded) ? (isMoving ? Math.max(0.25, Math.min(1, speedRatio)) * (1 - targetLand * 0.45) : 0) : 0;
+    const targetIdle = (!isClimbing && isGrounded) ? Math.max(0, 1 - targetWalk - targetLand * 0.65) : 0;
 
     // 3) THREE.MathUtils.damp를 이용한 상태 가중치 실시간 보간
+    this.weights.climb = THREE.MathUtils.damp(this.weights.climb || 0, targetClimb, isClimbing ? 18 : 16, dt);
     this.weights.jump = THREE.MathUtils.damp(this.weights.jump, targetJump, isGrounded ? 15 : 18, dt);
     this.weights.land = THREE.MathUtils.damp(this.weights.land, targetLand, targetLand > this.weights.land ? 24 : 14, dt);
     this.weights.walk = THREE.MathUtils.damp(this.weights.walk, targetWalk, targetWalk > this.weights.walk ? 13 : 11, dt);
     this.weights.idle = THREE.MathUtils.damp(this.weights.idle, targetIdle, 10, dt);
     this.weights.chop = THREE.MathUtils.damp(this.weights.chop, targetChop, isChopping ? 22 : 12, dt);
 
-    const wSum = (this.weights.idle + this.weights.walk + this.weights.jump + this.weights.land) || 1;
+    const wSum = (this.weights.idle + this.weights.walk + this.weights.jump + this.weights.land + this.weights.climb) || 1;
     const wIdle = this.weights.idle / wSum;
     const wWalk = this.weights.walk / wSum;
     const wJump = this.weights.jump / wSum;
     const wLand = this.weights.land / wSum;
+    const wClimb = this.weights.climb / wSum;
     const wChop = this.weights.chop;
 
-    // 4) 위상 진행 (Idle 호흡 & 속도 연동 보폭)
+    // 4) 위상 진행 (Idle 호흡 & 속도 연동 보폭 & 사다리 수직 이동 위상)
     this.idlePhase += dt * 2.3;
-    if (isMoving || wWalk > 0.04) {
+    if (!isClimbing && (isMoving || wWalk > 0.04)) {
       const strideSpeed = isMoving ? Math.max(moveSpeed, 1.5) : 3.2 * wWalk;
       this.walkPhase += dt * (strideSpeed * 1.45);
+    }
+    if (isClimbing && Math.abs(climbVel) > 0.05) {
+      this.climbPhase += climbVel * dt * 2.35;
     }
 
     // --- 상태별 목표 관절/스케일 포즈 ---
@@ -7846,6 +7869,35 @@ class CharacterAnimator {
       scaleXZ: 1.0 + 0.09 * squashPulse
     };
 
+    // [Climb] 사다리 교차 등반 (양팔 번갈아 뻗어 잡기 + 반대쪽 무릎 들어 올리기)
+    const cs = Math.sin(this.climbPhase);
+    const cc = Math.cos(this.climbPhase);
+    const climbPose = {
+      lLegX: -0.34 + cs * 0.44,
+      rLegX: -0.34 - cs * 0.44,
+      lKneeX: 0.52 - cs * 0.48,
+      rKneeX: 0.52 + cs * 0.48,
+      lAnkleX: -0.12 + cs * 0.18,
+      rAnkleX: -0.12 - cs * 0.18,
+      lArmX: -1.95 - cs * 0.58,
+      rArmX: -1.95 + cs * 0.58,
+      lArmZ: -0.14,
+      rArmZ: 0.14,
+      lElbowX: -0.72 + cs * 0.38,
+      rElbowX: -0.72 - cs * 0.38,
+      lWristX: 0.18 - cs * 0.16,
+      rWristX: 0.18 + cs * 0.16,
+      torsoPitch: 0.10,
+      torsoYaw: -cs * 0.10,
+      torsoRoll: cc * 0.05,
+      torsoBobY: Math.abs(cc) * 0.03,
+      headX: -0.16,
+      headY: cs * 0.06,
+      headZ: 0,
+      scaleY: 1.0,
+      scaleXZ: 1.0
+    };
+
     const locoKeys = [
       'lLegX', 'rLegX', 'lKneeX', 'rKneeX', 'lAnkleX', 'rAnkleX',
       'lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'lWristX', 'rWristX',
@@ -7855,7 +7907,7 @@ class CharacterAnimator {
     const target = {};
     for (let i = 0; i < locoKeys.length; i++) {
       const k = locoKeys[i];
-      target[k] = idlePose[k] * wIdle + walkPose[k] * wWalk + jumpPose[k] * wJump + landPose[k] * wLand;
+      target[k] = idlePose[k] * wIdle + walkPose[k] * wWalk + jumpPose[k] * wJump + landPose[k] * wLand + climbPose[k] * wClimb;
     }
 
     // 선회 뱅킹 & 시선 리드
@@ -7970,7 +8022,7 @@ class CharacterAnimator {
       target.torsoYaw = 0;
       target.torsoRoll = 0;
       target.torsoBobY = 0;
-    } else if (window.isMiracleMultiplayerMode && window.__ep4PlayerHoldingNightLamp && this.emoteTimer <= 0 && wChop < 0.2) {
+    } else if (window.isMiracleMultiplayerMode && window.__ep4PlayerHoldingNightLamp && this.emoteTimer <= 0 && wChop < 0.2 && wClimb < 0.2) {
       // [온라인 멀티플레이 밤 전용] 오른손 등잔을 앞으로 살짝 들어 주위를 비추는 자연스러운 자세
       target.rArmX = THREE.MathUtils.lerp(target.rArmX, -0.56, 0.78);
       target.rArmZ = THREE.MathUtils.lerp(target.rArmZ, -0.06, 0.78);
@@ -8061,10 +8113,11 @@ class CharacterAnimator {
     if (wWalk > bestW) { bestW = wWalk; dominant = runBlend > 0.4 ? 'run' : 'walk'; }
     if (wJump > bestW) { bestW = wJump; dominant = 'jump'; }
     if (wLand > bestW) { bestW = wLand; dominant = 'land'; }
+    if (wClimb > bestW) { bestW = wClimb; dominant = 'climb'; }
     if (wChop > 0.35) { dominant = 'chop'; }
     this.debugState = {
       activeState: dominant,
-      weights: { idle: +wIdle.toFixed(3), walk: +wWalk.toFixed(3), jump: +wJump.toFixed(3), land: +wLand.toFixed(3), chop: +wChop.toFixed(3) },
+      weights: { idle: +wIdle.toFixed(3), walk: +wWalk.toFixed(3), jump: +wJump.toFixed(3), land: +wLand.toFixed(3), climb: +wClimb.toFixed(3), chop: +wChop.toFixed(3) },
       scaleY: +p.scaleY.toFixed(3),
       scaleXZ: +p.scaleXZ.toFixed(3),
       landTimer: +this.landTimer.toFixed(3),

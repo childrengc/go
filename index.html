@@ -15,10 +15,27 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       font-family: 'Noto Sans KR', sans-serif; background: #0f172a;
+      -webkit-touch-callout: none;
+    }
+    img, canvas, svg {
+      -webkit-user-drag: none;
+      user-drag: none;
+      -webkit-touch-callout: none;
+    }
+    input, textarea, [contenteditable="true"] {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      -webkit-touch-callout: default !important;
     }
     .font-jua { font-family: 'Jua', sans-serif; }
 
@@ -2521,17 +2538,6 @@
       text-shadow: 0 1px 3px rgba(120, 53, 15, 0.7);
       pointer-events: none;
     }
-    .mp-jn-tab-live {
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
-      font-size: 9px;
-      padding: 0 5px;
-      border-radius: 9999px;
-      background: rgba(220, 38, 38, 0.92);
-      color: #ffffff;
-      line-height: 1.25;
-    }
     .mp-jn-deco-flags {
       display: flex;
       align-items: flex-end;
@@ -3139,6 +3145,13 @@
             </button>
           </div>
 
+          <!-- 6-B. 그래픽·발열/절전 설정 -->
+          <button id="hud-perf-btn" type="button" onclick="openGraphicsPerfModal()"
+                  class="mc-btn-slim w-full px-2.5 py-1 rounded-xl bg-slate-800/95 hover:bg-slate-700 text-amber-100 border border-amber-400/40 font-jua text-xs sm:text-sm flex items-center justify-between">
+            <span>⚡ 그래픽·절전</span>
+            <span id="hud-perf-summary" class="text-[10px] text-amber-300 font-bold">자동 · 60fps</span>
+          </button>
+
           <!-- 7. 게임 종료 -->
           <button id="hud-exit-game-btn" type="button" onclick="openGameExitConfirmModal()"
                   class="mc-btn-slim w-full px-2.5 py-1 rounded-xl bg-rose-600/95 hover:bg-rose-500 text-white font-jua text-xs sm:text-sm flex items-center justify-between">
@@ -3659,6 +3672,83 @@
           🗺️ 월드맵으로 나가기
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- 그래픽 · 절전 설정 모달                                              -->
+  <!-- =================================================================== -->
+  <div id="graphics-perf-modal" class="hidden fixed inset-0 z-[158] items-center justify-center p-3 bg-slate-950/78 backdrop-blur-sm">
+    <div class="modal-scroll w-full max-w-sm rounded-3xl bg-slate-900 border-2 border-amber-400/90 shadow-2xl p-4 text-slate-100">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">⚡</span>
+          <h2 class="font-jua text-lg sm:text-xl text-amber-300 leading-tight">그래픽 · 절전 설정</h2>
+        </div>
+        <button type="button" onclick="closeGraphicsPerfModal()"
+                class="mc-btn-slim px-2.5 py-1 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-jua text-xs border border-slate-600">
+          닫기 ✕
+        </button>
+      </div>
+
+      <div id="perf-modal-status" class="mb-3 px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-[11px] text-emerald-300 font-bold leading-snug">
+        감지 중...
+      </div>
+
+      <div class="mb-3">
+        <div class="text-[11px] text-amber-200 font-bold mb-1.5">원터치 프리셋</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" data-perf-preset="auto" onclick="setGraphicsPerfOption('preset','auto')"
+                  class="mc-btn-slim py-1.5 px-2 rounded-xl border font-jua text-xs">🤖 자동 (추천)</button>
+          <button type="button" data-perf-preset="saver" onclick="setGraphicsPerfOption('preset','saver')"
+                  class="mc-btn-slim py-1.5 px-2 rounded-xl border font-jua text-xs">🔋 절전</button>
+          <button type="button" data-perf-preset="balanced" onclick="setGraphicsPerfOption('preset','balanced')"
+                  class="mc-btn-slim py-1.5 px-2 rounded-xl border font-jua text-xs">⚖️ 균형</button>
+          <button type="button" data-perf-preset="high" onclick="setGraphicsPerfOption('preset','high')"
+                  class="mc-btn-slim py-1.5 px-2 rounded-xl border font-jua text-xs">✨ 고화질</button>
+        </div>
+      </div>
+
+      <div class="space-y-2 mb-3">
+        <div>
+          <div class="text-[11px] text-slate-300 font-bold mb-1">최대 프레임 (기기 발열 및 배터리 소모 방지)</div>
+          <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-perf-fps="auto" onclick="setGraphicsPerfOption('fpsCap','auto')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">자동</button>
+            <button type="button" data-perf-fps="30" onclick="setGraphicsPerfOption('fpsCap',30)" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">30 FPS</button>
+            <button type="button" data-perf-fps="45" onclick="setGraphicsPerfOption('fpsCap',45)" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">45 FPS</button>
+            <button type="button" data-perf-fps="60" onclick="setGraphicsPerfOption('fpsCap',60)" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">60 FPS</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] text-slate-300 font-bold mb-1">해상도 선명도</div>
+          <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-perf-res="auto" onclick="setGraphicsPerfOption('resQuality','auto')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">자동</button>
+            <button type="button" data-perf-res="low" onclick="setGraphicsPerfOption('resQuality','low')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">낮음</button>
+            <button type="button" data-perf-res="mid" onclick="setGraphicsPerfOption('resQuality','mid')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">보통</button>
+            <button type="button" data-perf-res="high" onclick="setGraphicsPerfOption('resQuality','high')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">높음</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[11px] text-slate-300 font-bold mb-1">그림자 품질</div>
+          <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-perf-shadow="auto" onclick="setGraphicsPerfOption('shadowQuality','auto')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">자동</button>
+            <button type="button" data-perf-shadow="low" onclick="setGraphicsPerfOption('shadowQuality','low')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">절전</button>
+            <button type="button" data-perf-shadow="mid" onclick="setGraphicsPerfOption('shadowQuality','mid')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">보통</button>
+            <button type="button" data-perf-shadow="high" onclick="setGraphicsPerfOption('shadowQuality','high')" class="mc-btn-slim py-1 rounded-lg border font-jua text-[11px]">높음</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-[10.5px] text-slate-400 leading-relaxed mb-3">
+        💡 모바일 기기에서 발열과 배터리 소모가 심하면 '자동'이나 '낮음'으로 두고 사용하세요.
+      </p>
+
+      <button type="button" onclick="closeGraphicsPerfModal()"
+              class="mc-btn w-full py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-jua text-sm">
+        ✅ 확인
+      </button>
     </div>
   </div>
 

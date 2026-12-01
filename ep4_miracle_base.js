@@ -2723,6 +2723,151 @@ function createBuildingAmphoraProp(scale = 1.0, bodyHex = '#c26533', rimHex = '#
   return g;
 }
 
+// 1세기 목재 보관함 공용 생성기 (닫힌 보관함 & 슬라이딩 뚜껑이 열려 천·토기가 담긴 열린 보관함 지원)
+function createAncientWoodenChestGroup(opts = {}) {
+  const isOpen = Boolean(opts && opts.open);
+  const s = Number(opts && opts.scale) > 0 ? Number(opts.scale) : 1.0;
+  const seed = (opts && typeof opts.seed === 'number') ? opts.seed : 501;
+
+  const g = new THREE.Group();
+  const woodLight = '#be854c';
+  const woodPlank1 = '#a96e3b';
+  const woodPlank2 = '#9a602e';
+  const woodPost = '#7f4c24';
+  const woodDark = '#5b3418';
+  const notchCol = '#472711';
+
+  const mkBox = (bw, bh, bd, col, lx, ly, lz, sd, cast = true) => {
+    const geo = (typeof createOrganicBoxGeo === 'function')
+      ? createOrganicBoxGeo(bw * s, bh * s, bd * s, sd, 0.032, 0.97, 1)
+      : new THREE.BoxGeometry(bw * s, bh * s, bd * s);
+    return createLowPolyMesh(geo, col, lx * s, ly * s, lz * s, cast);
+  };
+
+  // 공통 바닥 4발(다리) + 4모서리 기둥 + 나무 못 + 하단 테두리 프레임 + 측면 손잡이 홈
+  const w = 1.18, d = 0.78, wallH = 0.66;
+  const footH = 0.11;
+  const bodyBaseY = footH;
+
+  [
+    [-w * 0.5 + 0.08, -d * 0.5 + 0.08],
+    [ w * 0.5 - 0.08, -d * 0.5 + 0.08],
+    [-w * 0.5 + 0.08,  d * 0.5 - 0.08],
+    [ w * 0.5 - 0.08,  d * 0.5 - 0.08]
+  ].forEach(([fx, fz], fi) => {
+    g.add(mkBox(0.14, footH + 0.02, 0.14, woodPost, fx, footH * 0.5, fz, seed + fi, true));
+    g.add(mkBox(0.13, wallH + 0.04, 0.13, woodPost, fx, bodyBaseY + wallH * 0.5, fz, seed + 10 + fi, true));
+    // 모서리 위아래 나무 못
+    [bodyBaseY + 0.12, bodyBaseY + wallH - 0.12].forEach((py, pi) => {
+      const szSign = fz >= 0 ? 1 : -1;
+      g.add(createLowPolyMesh(
+        new THREE.BoxGeometry(0.045 * s, 0.045 * s, 0.035 * s),
+        woodDark,
+        fx * s, py * s, (fz + szSign * 0.068) * s, false
+      ));
+    });
+  });
+
+  // 바닥판 & 측면 손잡이 홈(좌우 양 끝)
+  g.add(mkBox(w - 0.08, 0.07, d - 0.08, woodPost, 0, bodyBaseY + 0.035, 0, seed + 20, false));
+  [-1, 1].forEach((sxSign, si) => {
+    g.add(createLowPolyMesh(
+      new THREE.BoxGeometry(0.04 * s, 0.11 * s, 0.24 * s),
+      notchCol,
+      sxSign * (w * 0.5 - 0.015) * s, (bodyBaseY + wallH * 0.64) * s, 0, false
+    ));
+  });
+
+  if (!isOpen) {
+    // [닫힌 보관함] 3단 수평 목재 판재 + 정면 뚜껑 홈 + 다판재 평뚜껑 + 상단 가로 보강대 2줄
+    for (let r = 0; r < 3; r++) {
+      const ry = bodyBaseY + 0.11 + r * 0.21;
+      const rCol = (r % 2 === 0) ? woodPlank1 : woodPlank2;
+      g.add(mkBox(w - 0.04, 0.195, d - 0.06, rCol, 0, ry, 0, seed + 30 + r, true));
+    }
+    // 정면 손잡이 홈
+    g.add(createLowPolyMesh(
+      new THREE.BoxGeometry(0.28 * s, 0.065 * s, 0.04 * s),
+      notchCol,
+      0, (bodyBaseY + wallH - 0.06) * s, (d * 0.5 - 0.012) * s, false
+    ));
+    // 상단 뚜껑 판재 + 가로 보강대 2개 + 나무 못 4개
+    const lidY = bodyBaseY + wallH + 0.038;
+    g.add(mkBox(w + 0.05, 0.078, d + 0.05, woodLight, 0, lidY, 0, seed + 40, true));
+    [-0.36, 0.36].forEach((bx, bi) => {
+      g.add(mkBox(0.11, 0.052, d + 0.07, woodPlank2, bx, lidY + 0.052, 0, seed + 45 + bi, true));
+      [-d * 0.38, d * 0.38].forEach((pz) => {
+        g.add(createLowPolyMesh(
+          new THREE.BoxGeometry(0.045 * s, 0.03 * s, 0.045 * s),
+          woodDark,
+          bx * s, (lidY + 0.082) * s, pz * s, false
+        ));
+      });
+    });
+  } else {
+    // [열린 보관함] 속이 빈 목재 상자 + 오른쪽으로 밀린 슬라이딩 뚜껑 + 개어둔 천·토기 그릇·물병
+    const wallT = 0.085;
+    g.add(
+      // 어두운 내부 바닥
+      mkBox(w - 0.18, 0.05, d - 0.18, woodDark, 0, bodyBaseY + 0.08, 0, seed + 50, false),
+      // 4면 외벽 (앞벽·뒷벽·좌벽·우벽)
+      mkBox(w - 0.06, wallH, wallT, woodPlank1, 0, bodyBaseY + wallH * 0.5,  d * 0.5 - wallT * 0.5 - 0.02, seed + 51, true),
+      mkBox(w - 0.06, wallH, wallT, woodPlank2, 0, bodyBaseY + wallH * 0.5, -d * 0.5 + wallT * 0.5 + 0.02, seed + 52, true),
+      mkBox(wallT, wallH, d - 0.08, woodPlank1, -w * 0.5 + wallT * 0.5 + 0.02, bodyBaseY + wallH * 0.5, 0, seed + 53, true),
+      mkBox(wallT, wallH, d - 0.08, woodPlank2,  w * 0.5 - wallT * 0.5 - 0.02, bodyBaseY + wallH * 0.5, 0, seed + 54, true)
+    );
+    // 정면 손잡이 U자 홈 표시
+    g.add(createLowPolyMesh(
+      new THREE.BoxGeometry(0.28 * s, 0.06 * s, (wallT + 0.02) * s),
+      notchCol,
+      0, (bodyBaseY + wallH - 0.04) * s, (d * 0.5 - wallT * 0.5 - 0.015) * s, false
+    ));
+
+    // 오른쪽으로 약 45% 밀려 열린 슬라이딩 뚜껑
+    const slideX = 0.50;
+    const sLidY = bodyBaseY + wallH + 0.034;
+    g.add(mkBox(w * 0.94, 0.068, d * 0.96, woodLight, slideX, sLidY, 0, seed + 56, true));
+    g.add(createLowPolyMesh(
+      new THREE.BoxGeometry(0.16 * s, 0.032 * s, 0.07 * s),
+      notchCol,
+      (slideX + 0.34) * s, (sLidY + 0.028) * s, 0, false
+    ));
+
+    // 상자 내부 수납품: (1) 개어둔 천 3겹, (2) 테라코타 그릇, (3) 손잡이 물병
+    const floorInY = bodyBaseY + 0.11;
+    const clothCols = ['#dcd0b5', '#eae0ca', '#f2ead8'];
+    clothCols.forEach((cc, ci) => {
+      g.add(mkBox(0.42 - ci * 0.015, 0.085, 0.46 - ci * 0.015, cc, -0.25, floorInY + 0.045 + ci * 0.082, 0.01, seed + 60 + ci, false));
+    });
+    // 테라코타 토기 그릇
+    const bowlY = floorInY + 0.07;
+    g.add(
+      createLowPolyMesh(new THREE.CylinderGeometry(0.145 * s, 0.095 * s, 0.14 * s, 8), '#c86c3e', 0.07 * s, bowlY * s, 0.13 * s, false),
+      createLowPolyMesh(new THREE.CylinderGeometry(0.115 * s, 0.115 * s, 0.03 * s, 8), '#6b3218', 0.07 * s, (bowlY + 0.062) * s, 0.13 * s, false)
+    );
+    // 손잡이 작은 테라코타 물병
+    const jugX = 0.16, jugZ = -0.11;
+    const jugBelly = createLowPolyMesh(new THREE.DodecahedronGeometry(0.115 * s, 0), '#b95e34', jugX * s, (floorInY + 0.13) * s, jugZ * s, false);
+    jugBelly.scale.set(0.95, 1.24, 0.95);
+    const jugNeck = createLowPolyMesh(new THREE.CylinderGeometry(0.052 * s, 0.068 * s, 0.11 * s, 7), '#c4683c', jugX * s, (floorInY + 0.27) * s, jugZ * s, false);
+    const jugRim = createLowPolyMesh(new THREE.TorusGeometry(0.058 * s, 0.016 * s, 4, 7), '#9e4c25', jugX * s, (floorInY + 0.32) * s, jugZ * s, false);
+    jugRim.rotation.x = Math.PI * 0.5;
+    const jugHdl = createLowPolyMesh(new THREE.TorusGeometry(0.062 * s, 0.014 * s, 4, 6, Math.PI), '#9e4c25', (jugX + 0.085) * s, (floorInY + 0.20) * s, jugZ * s, false);
+    jugHdl.rotation.z = -Math.PI * 0.45;
+    g.add(jugBelly, jugNeck, jugRim, jugHdl);
+  }
+
+  g.userData._ancientChest = {
+    open: isOpen,
+    scale: s,
+    width: w * s,
+    height: (isOpen ? (bodyBaseY + wallH) : (bodyBaseY + wallH + 0.08)) * s,
+    depth: d * s
+  };
+  return g;
+}
+window.createAncientWoodenChestGroup = createAncientWoodenChestGroup;
+
 // 비정형 돌벽돌 조적 외벽 생성기 (건물 전체를 손다듬 비정형 석재·점토 벽돌 단층으로 쌓아 올림)
 function buildIrregularStackedBrickWallShell(parentGrp, w, h, d, baseY, seed, offsetX = 0, offsetZ = 0, doorCutoutX = null) {
   const mortarCore = createLowPolyMesh(

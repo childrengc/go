@@ -8932,9 +8932,13 @@ REGISTER_EPISODE('miracle', {
       badge.textContent = '온라인 마을';
       countIcon.textContent = '🏘️';
       countText.textContent = '함께 세우는 마을';
+      const progressBox = document.getElementById('hud-progress-box');
+      if (progressBox) progressBox.classList.add('hidden');
       missionText.textContent = '온라인 마을에 오신 것을 환영해요! 아치문 게시판에서 공동 과업을 확인하고 친구들과 함께 마을을 세워 보세요!';
       return;
     }
+    const progressBoxSingle = document.getElementById('hud-progress-box');
+    if (progressBoxSingle) progressBoxSingle.classList.remove('hidden');
     if (miracleSubMode === 'openworld') {
       const clearedCnt = Object.values(miracleMainStagesCleared).filter(Boolean).length;
       const nextSt = (typeof getNextActiveMainStageNumber === 'function') ? getNextActiveMainStageNumber() : 1;

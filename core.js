@@ -593,6 +593,557 @@ function bindCoreBgmVisibilityHandlers() {
 }
 bindCoreBgmVisibilityHandlers();
 
+function bindGlobalContextMenuAndLongPressGuard() {
+  if (typeof document === 'undefined' || window.__ep4ContextMenuGuardBound) return;
+  window.__ep4ContextMenuGuardBound = true;
+
+  const isEditableTextTarget = (target) => {
+    if (!target || target.nodeType !== 1) return false;
+    if (target.isContentEditable) return true;
+    const tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA') return true;
+    if (tag === 'INPUT') {
+      const tp = String(target.type || 'text').toLowerCase();
+      return !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'file', 'image'].includes(tp);
+    }
+    return Boolean(typeof target.closest === 'function' && target.closest('input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, [contenteditable="true"]'));
+  };
+
+  document.addEventListener('contextmenu', (e) => {
+    if (!isEditableTextTarget(e && e.target)) {
+      e.preventDefault();
+    }
+  }, { capture: true });
+
+  document.addEventListener('selectstart', (e) => {
+    if (!isEditableTextTarget(e && e.target)) {
+      e.preventDefault();
+    }
+  }, { capture: true });
+
+  document.addEventListener('dragstart', (e) => {
+    if (!isEditableTextTarget(e && e.target)) {
+      e.preventDefault();
+    }
+  }, { capture: true });
+}
+bindGlobalContextMenuAndLongPressGuard();
+
+// =========================================================================
+// [디바이스 성능 감지 · 발열/배터리 절전 · 프레임/해상도/그림자 통합 관리자]
+// - 120Hz/144Hz 고주사율 기기에서 불필요한 120fps 풀렌더링 폭주를 막고
+//   모바일 고사양(60fps)/중사양(45fps)/저사양(30fps) 자동 최적화 및 수동 조절 지원
+// =========================================================================
+const GamePerfManager = {
+  STORAGE_KEY: 'ep4_graphics_perf_v1',
+  settings: {
+    preset: 'auto',      // 'auto' | 'saver' | 'balanced' | 'high'
+    fpsCap: 'auto',      // 'auto' | 30 | 45 | 60
+    resQuality: 'auto',  // 'auto' | 'low' | 'mid' | 'high'
+    shadowQuality: 'auto'// 'auto' | 'low' | 'mid' | 'high'
+  },
+  deviceInfo: {
+    isMobile: false,
+    cores: 4,
+    memGb: 8,
+    dpr: 1,
+    gpuRenderer: '',
+    tier: 'high',
+    lowBattery: false
+  },
+  dynamicDownscaleLevel: 0, // 0(정상) -> 1(경미한 쓰로틀) -> 2(심한 쓰로틀)
+  measuredFps: 0,
+  avgWorkMs: 0,
+  _renderer: null,
+  _lastRenderNow: 0,
+  _shadowFrameCounter: 0,
+  _forceShadowUpdate: true,
+  _sampleWinStart: 0,
+  _sampleFrames: 0,
+  _sampleWorkSum: 0,
+  _slowStreak: 0,
+  _fastStreak: 0,
+  _lastScaleChangeAt: 0,
+  _batteryHooked: false,
+  _initialized: false,
+
+  init() {
+    if (this._initialized) return;
+    this._initialized = true;
+    this.loadSettings();
+    this.detectDeviceInfo();
+    this.hookBatteryStatus();
+    this.syncPerfMenuUI();
+  },
+
+  loadSettings() {
+    try {
+      const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem(this.STORAGE_KEY) : null;
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (['auto', 'saver', 'balanced', 'high'].includes(parsed.preset)) this.settings.preset = parsed.preset;
+        if (parsed.fpsCap === 'auto' || [30, 45, 60].includes(Number(parsed.fpsCap))) {
+          this.settings.fpsCap = (parsed.fpsCap === 'auto') ? 'auto' : Number(parsed.fpsCap);
+        }
+        if (['auto', 'low', 'mid', 'high'].includes(parsed.resQuality)) this.settings.resQuality = parsed.resQuality;
+        if (['auto', 'low', 'mid', 'high'].includes(parsed.shadowQuality)) this.settings.shadowQuality = parsed.shadowQuality;
+      }
+    } catch (e) {}
+  },
+
+  saveSettings() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.settings));
+      }
+    } catch (e) {}
+  },
+
+  detectDeviceInfo(overrideEnv = null) {
+    const env = overrideEnv || {};
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    const winW = (typeof window !== 'undefined') ? (window.innerWidth || 1280) : 1280;
+    const winH = (typeof window !== 'undefined') ? (window.innerHeight || 720) : 720;
+    const isMob = (env.isMobile !== undefined)
+      ? Boolean(env.isMobile)
+      : (/Android|iPhone|iPad|iPod|Mobile/i.test(ua) || Math.min(winW, winH) <= 768);
+    const cores = Number(env.cores !== undefined ? env.cores : (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4);
+    const hasDevMem = (env.memGb !== undefined) || (typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number');
+    const memGb = Number(env.memGb !== undefined ? env.memGb : ((typeof navigator !== 'undefined' && navigator.deviceMemory) || (isMob ? 4 : 8)));
+    const dpr = Number(env.dpr !== undefined ? env.dpr : ((typeof window !== 'undefined' && window.devicePixelRatio) || 1));
+    const gpu = String(env.gpuRenderer !== undefined ? env.gpuRenderer : (this.deviceInfo.gpuRenderer || ''));
+    const lowBattery = (env.lowBattery !== undefined) ? Boolean(env.lowBattery) : Boolean(this.deviceInfo.lowBattery);
+
+    let tier = 'mid';
+    const highMobGpu = /Adreno\s*\(TM\)\s*[78]\d\d|Adreno\s*[78]\d\d|Apple\s*GPU|Apple\s*A1[5-9]|Apple\s*M\d|Xclipse\s*9\d\d|Immortalis|Mali-G7[1-9]\d/i.test(gpu);
+    const weakGpu = /SwiftShader|llvmpipe|Mali-4\d\d|Adreno\s*\(TM\)\s*[345]\d\d|Intel.*HD\s*[45]\d\d/i.test(gpu);
+
+    if (isMob) {
+      if (weakGpu || cores <= 4 || (hasDevMem && memGb <= 3)) {
+        tier = 'low';
+      } else if (highMobGpu || (cores >= 8 && (!hasDevMem || memGb >= 6))) {
+        tier = 'high';
+      } else {
+        tier = 'mid';
+      }
+    } else {
+      if (weakGpu || cores <= 2 || (hasDevMem && memGb <= 4)) {
+        tier = 'low';
+      } else if (cores >= 8 && memGb >= 8) {
+        tier = 'high';
+      } else {
+        tier = 'mid';
+      }
+    }
+
+    this.deviceInfo = { isMobile: isMob, cores, memGb, dpr, gpuRenderer: gpu, tier, lowBattery };
+    return this.deviceInfo;
+  },
+
+  hookBatteryStatus() {
+    if (this._batteryHooked || typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') return;
+    this._batteryHooked = true;
+    try {
+      navigator.getBattery().then((bat) => {
+        if (!bat) return;
+        const syncBat = () => {
+          const isLow = Boolean(!bat.charging && typeof bat.level === 'number' && bat.level <= 0.20);
+          if (isLow !== this.deviceInfo.lowBattery) {
+            this.deviceInfo.lowBattery = isLow;
+            if (this.settings.preset === 'auto') this.applyToRenderer();
+            this.syncPerfMenuUI();
+          }
+        };
+        syncBat();
+        if (typeof bat.addEventListener === 'function') {
+          bat.addEventListener('levelchange', syncBat);
+          bat.addEventListener('chargingchange', syncBat);
+        }
+      }).catch(() => {});
+    } catch (e) {}
+  },
+
+  initWithRenderer(r) {
+    this.init();
+    this._renderer = r || null;
+    if (r && typeof r.getContext === 'function') {
+      try {
+        const gl = r.getContext();
+        if (gl && typeof gl.getExtension === 'function') {
+          const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          if (dbg && typeof gl.getParameter === 'function') {
+            const unmasked = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+            if (unmasked) {
+              this.detectDeviceInfo({ gpuRenderer: String(unmasked) });
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    this.applyToRenderer();
+  },
+
+  getActiveProfile() {
+    const dev = this.deviceInfo;
+    const isMob = Boolean(dev.isMobile);
+    const preset = this.settings.preset || 'auto';
+
+    let targetFps = isMob ? 45 : 60;
+    let pixelRatioCap = isMob ? 1.0 : 1.35;
+    let shadowRes = isMob ? 512 : 1024;
+    let shadowInterval = isMob ? 2 : 1;
+    let pointShadowCount = isMob ? 0 : 1;
+
+    if (preset === 'saver') {
+      targetFps = 30;
+      pixelRatioCap = isMob ? 0.85 : 1.0;
+      shadowRes = 512;
+      shadowInterval = 3;
+      pointShadowCount = 0;
+    } else if (preset === 'balanced') {
+      targetFps = isMob ? 45 : 60;
+      pixelRatioCap = isMob ? 1.0 : 1.35;
+      shadowRes = isMob ? 768 : 1024;
+      shadowInterval = 2;
+      pointShadowCount = isMob ? 0 : 1;
+    } else if (preset === 'high') {
+      targetFps = 60;
+      pixelRatioCap = isMob ? 1.25 : 1.75;
+      shadowRes = isMob ? 1024 : 2048;
+      shadowInterval = 1;
+      pointShadowCount = isMob ? 1 : 2;
+    } else {
+      // 'auto': 기기 등급 + 배터리 + 실시간 발열/저프레임 다운스케일 결합
+      if (isMob) {
+        if (dev.lowBattery || dev.tier === 'low') {
+          targetFps = 30;
+          pixelRatioCap = 0.85;
+          shadowRes = 512;
+          shadowInterval = 3;
+          pointShadowCount = 0;
+        } else if (dev.tier === 'high') {
+          targetFps = 60;
+          pixelRatioCap = 1.15;
+          shadowRes = 768;
+          shadowInterval = 2;
+          pointShadowCount = 1;
+        } else {
+          targetFps = 45;
+          pixelRatioCap = 1.0;
+          shadowRes = 512;
+          shadowInterval = 2;
+          pointShadowCount = 0;
+        }
+      } else {
+        if (dev.lowBattery || dev.tier === 'low') {
+          targetFps = 45;
+          pixelRatioCap = 1.0;
+          shadowRes = 512;
+          shadowInterval = 2;
+          pointShadowCount = 0;
+        } else if (dev.tier === 'high') {
+          targetFps = 60;
+          pixelRatioCap = 1.5;
+          shadowRes = 2048;
+          shadowInterval = 1;
+          pointShadowCount = 2;
+        } else {
+          targetFps = 60;
+          pixelRatioCap = 1.35;
+          shadowRes = 1024;
+          shadowInterval = 1;
+          pointShadowCount = 1;
+        }
+      }
+
+      if (this.dynamicDownscaleLevel >= 1) {
+        pixelRatioCap = Math.max(0.80, +(pixelRatioCap - 0.15).toFixed(2));
+        shadowInterval = Math.min(3, shadowInterval + 1);
+        pointShadowCount = 0;
+      }
+      if (this.dynamicDownscaleLevel >= 2) {
+        targetFps = Math.min(targetFps, 30);
+        pixelRatioCap = Math.min(pixelRatioCap, 0.85);
+        shadowRes = 512;
+        shadowInterval = 3;
+      }
+    }
+
+    // 세부 수동 오버라이드 반영
+    if (this.settings.fpsCap !== 'auto') {
+      const n = Number(this.settings.fpsCap);
+      if (n === 30 || n === 45 || n === 60) targetFps = n;
+    }
+    if (this.settings.resQuality !== 'auto') {
+      if (this.settings.resQuality === 'low') pixelRatioCap = isMob ? 0.85 : 1.0;
+      else if (this.settings.resQuality === 'mid') pixelRatioCap = isMob ? 1.0 : 1.35;
+      else if (this.settings.resQuality === 'high') pixelRatioCap = isMob ? 1.25 : 1.75;
+    }
+    if (this.settings.shadowQuality !== 'auto') {
+      if (this.settings.shadowQuality === 'low') {
+        shadowRes = 512; shadowInterval = 3; pointShadowCount = 0;
+      } else if (this.settings.shadowQuality === 'mid') {
+        shadowRes = isMob ? 768 : 1024; shadowInterval = 2; pointShadowCount = isMob ? 0 : 1;
+      } else if (this.settings.shadowQuality === 'high') {
+        shadowRes = isMob ? 1024 : 2048; shadowInterval = 1; pointShadowCount = isMob ? 1 : 2;
+      }
+    }
+
+    return {
+      preset,
+      tier: dev.tier,
+      isMobile: isMob,
+      targetFps,
+      pixelRatioCap,
+      shadowRes,
+      shadowInterval,
+      pointShadowCount,
+      downscaleLevel: this.dynamicDownscaleLevel
+    };
+  },
+
+  applyToRenderer(targetRenderer = null) {
+    const r = targetRenderer || this._renderer || (typeof renderer !== 'undefined' ? renderer : null);
+    const prof = this.getActiveProfile();
+    if (r) {
+      this._renderer = r;
+      const dprNow = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+      const desiredRatio = Math.min(dprNow, prof.pixelRatioCap);
+      if (typeof r.setPixelRatio === 'function') {
+        r.setPixelRatio(desiredRatio);
+      }
+      if (typeof r.setSize === 'function' && typeof window !== 'undefined') {
+        r.setSize(window.innerWidth || 1280, window.innerHeight || 720);
+      }
+      if (r.shadowMap) {
+        r.shadowMap.enabled = true;
+        if (typeof THREE !== 'undefined' && THREE.PCFShadowMap !== undefined && THREE.PCFSoftShadowMap !== undefined) {
+          r.shadowMap.type = (!prof.isMobile && prof.shadowRes >= 1024 && prof.shadowInterval <= 1)
+            ? THREE.PCFSoftShadowMap
+            : THREE.PCFShadowMap;
+        }
+        r.shadowMap.autoUpdate = (prof.shadowInterval <= 1);
+        r.shadowMap.needsUpdate = true;
+      }
+    }
+
+    const dl = (typeof window !== 'undefined' && window.coreDirLight) ? window.coreDirLight : null;
+    if (dl && dl.shadow && dl.shadow.mapSize) {
+      const isMiracleActive = (typeof currentEpisode !== 'undefined' && currentEpisode === 'miracle');
+      const targetShadowSize = isMiracleActive ? prof.shadowRes : Math.min(prof.shadowRes, 1024);
+      if (dl.shadow.mapSize.width !== targetShadowSize || dl.shadow.mapSize.height !== targetShadowSize) {
+        if (dl.shadow.map && typeof dl.shadow.map.dispose === 'function') {
+          try { dl.shadow.map.dispose(); } catch (e) {}
+          dl.shadow.map = null;
+        }
+        dl.shadow.mapSize.width = targetShadowSize;
+        dl.shadow.mapSize.height = targetShadowSize;
+      }
+    }
+    this._forceShadowUpdate = true;
+    this.syncPerfMenuUI();
+    return prof;
+  },
+
+  shouldRenderFrame(now, isIdleUi = false) {
+    if (typeof document !== 'undefined' && document.hidden) {
+      return { render: false, dt: 0, effectiveFps: 0 };
+    }
+    const prof = this.getActiveProfile();
+    const effectiveFps = isIdleUi ? Math.min(prof.targetFps, 20) : prof.targetFps;
+    const interval = 1000 / Math.max(10, effectiveFps);
+
+    if (this._lastRenderNow > 0) {
+      const elapsed = now - this._lastRenderNow;
+      if (elapsed < (interval - 1.5)) {
+        return { render: false, dt: 0, effectiveFps };
+      }
+      const clampedDt = Math.min(Math.max(elapsed / 1000, 0.001), 0.05);
+      // 120Hz(8.33ms) 틱에서 30/45/60fps 페이싱이 어긋나지 않도록 초과분 드리프트 보정
+      this._lastRenderNow = (elapsed > interval * 2.5)
+        ? now
+        : (now - Math.min(interval * 0.45, Math.max(0, elapsed - interval)));
+      return { render: true, dt: clampedDt, effectiveFps };
+    }
+
+    this._lastRenderNow = now;
+    return { render: true, dt: 1 / effectiveFps, effectiveFps };
+  },
+
+  prepareShadowFrame(targetRenderer = null) {
+    const r = targetRenderer || this._renderer || (typeof renderer !== 'undefined' ? renderer : null);
+    if (!r || !r.shadowMap) return;
+    const prof = this.getActiveProfile();
+    if (prof.shadowInterval <= 1) {
+      r.shadowMap.autoUpdate = true;
+      r.shadowMap.needsUpdate = true;
+      return;
+    }
+    r.shadowMap.autoUpdate = false;
+    this._shadowFrameCounter = (this._shadowFrameCounter + 1) % 1000000;
+    if (this._forceShadowUpdate || (this._shadowFrameCounter % prof.shadowInterval === 0)) {
+      r.shadowMap.needsUpdate = true;
+      this._forceShadowUpdate = false;
+    } else {
+      r.shadowMap.needsUpdate = false;
+    }
+  },
+
+  recordFrameSample(now, workMs, isIdleUi = false) {
+    if (!this._sampleWinStart) {
+      this._sampleWinStart = now;
+      this._sampleFrames = 0;
+      this._sampleWorkSum = 0;
+    }
+    this._sampleFrames += 1;
+    this._sampleWorkSum += Math.max(0, Number(workMs) || 0);
+
+    const winElapsed = now - this._sampleWinStart;
+    if (winElapsed < 3500) return;
+
+    const avgFps = (this._sampleFrames * 1000) / Math.max(1, winElapsed);
+    const avgWork = this._sampleWorkSum / Math.max(1, this._sampleFrames);
+    this.measuredFps = Math.round(avgFps);
+    this.avgWorkMs = Number(avgWork.toFixed(1));
+    this._sampleWinStart = now;
+    this._sampleFrames = 0;
+    this._sampleWorkSum = 0;
+
+    if (this.settings.preset !== 'auto' || isIdleUi || (typeof isPlaying !== 'undefined' && !isPlaying)) {
+      this._slowStreak = 0;
+      this._fastStreak = 0;
+      this.syncPerfMenuUI();
+      return;
+    }
+
+    const prof = this.getActiveProfile();
+    const budgetMs = 1000 / Math.max(15, prof.targetFps);
+    const isSlow = (avgFps < prof.targetFps * 0.78) || (avgWork > budgetMs * 0.82);
+    const hasHeadroom = (avgFps >= prof.targetFps * 0.94) && (avgWork < budgetMs * 0.45);
+
+    if (isSlow) {
+      this._slowStreak += 1;
+      this._fastStreak = 0;
+      if (this._slowStreak >= 2 && this.dynamicDownscaleLevel < 2 && (now - this._lastScaleChangeAt > 8000)) {
+        this.dynamicDownscaleLevel += 1;
+        this._slowStreak = 0;
+        this._lastScaleChangeAt = now;
+        this.applyToRenderer();
+      }
+    } else if (hasHeadroom && this.dynamicDownscaleLevel > 0) {
+      this._fastStreak += 1;
+      this._slowStreak = 0;
+      if (this._fastStreak >= 3 && (now - this._lastScaleChangeAt > 18000)) {
+        this.dynamicDownscaleLevel -= 1;
+        this._fastStreak = 0;
+        this._lastScaleChangeAt = now;
+        this.applyToRenderer();
+      }
+    } else {
+      this._slowStreak = 0;
+      this._fastStreak = 0;
+    }
+    this.syncPerfMenuUI();
+  },
+
+  setOption(key, value) {
+    if (key === 'preset' && ['auto', 'saver', 'balanced', 'high'].includes(value)) {
+      this.settings.preset = value;
+      // 프리셋 클릭 시 개별 오버라이드를 자동으로 되돌려 프리셋 효과가 즉시 적용되도록 함
+      this.settings.fpsCap = 'auto';
+      this.settings.resQuality = 'auto';
+      this.settings.shadowQuality = 'auto';
+      this.dynamicDownscaleLevel = 0;
+    } else if (key === 'fpsCap') {
+      this.settings.fpsCap = (value === 'auto') ? 'auto' : Number(value);
+    } else if (key === 'resQuality' && ['auto', 'low', 'mid', 'high'].includes(value)) {
+      this.settings.resQuality = value;
+    } else if (key === 'shadowQuality' && ['auto', 'low', 'mid', 'high'].includes(value)) {
+      this.settings.shadowQuality = value;
+    }
+    this.saveSettings();
+    this.applyToRenderer();
+  },
+
+  syncPerfMenuUI() {
+    if (typeof document === 'undefined') return;
+    const prof = this.getActiveProfile();
+    const presetLabels = { auto: '자동', saver: '절전', balanced: '균형', high: '고화질' };
+    const summaryEl = document.getElementById('hud-perf-summary');
+    if (summaryEl) {
+      summaryEl.textContent = `${presetLabels[prof.preset] || '자동'} · ${prof.targetFps}fps`;
+    }
+    const statusEl = document.getElementById('perf-modal-status');
+    if (statusEl) {
+      const tierLabel = (prof.isMobile ? '모바일 ' : 'PC ') + (prof.tier === 'high' ? '고사양' : (prof.tier === 'low' ? '저사양' : '중사양'));
+      const fpsText = this.measuredFps > 0 ? `실측 ${this.measuredFps}fps` : '측정 중';
+      const downNote = (prof.preset === 'auto' && prof.downscaleLevel > 0) ? ` · 발열보호 ${prof.downscaleLevel}단계` : '';
+      statusEl.textContent = `감지: ${tierLabel} · 목표 ${prof.targetFps}fps · 해상도 ${prof.pixelRatioCap.toFixed(2)}x (${fpsText})${downNote}`;
+    }
+
+    const markActive = (selector, attr, curVal) => {
+      const nodes = document.querySelectorAll(selector);
+      nodes.forEach((btn) => {
+        const isOn = String(btn.getAttribute(attr)) === String(curVal);
+        btn.classList.toggle('bg-amber-400', isOn);
+        btn.classList.toggle('text-slate-950', isOn);
+        btn.classList.toggle('border-amber-300', isOn);
+        btn.classList.toggle('bg-slate-800', !isOn);
+        btn.classList.toggle('text-amber-100', !isOn);
+        btn.classList.toggle('border-slate-600', !isOn);
+      });
+    };
+    markActive('[data-perf-preset]', 'data-perf-preset', this.settings.preset);
+    markActive('[data-perf-fps]', 'data-perf-fps', this.settings.fpsCap);
+    markActive('[data-perf-res]', 'data-perf-res', this.settings.resQuality);
+    markActive('[data-perf-shadow]', 'data-perf-shadow', this.settings.shadowQuality);
+  }
+};
+window.GamePerfManager = GamePerfManager;
+GamePerfManager.init();
+
+let _graphicsModalPrevPlaying = false;
+function openGraphicsPerfModal() {
+  if (typeof setHudMenuOpen === 'function') setHudMenuOpen(false);
+  if (typeof hideMissionGuideBubbleImmediately === 'function') hideMissionGuideBubbleImmediately();
+  const modal = document.getElementById('graphics-perf-modal');
+  if (!modal) return;
+  _graphicsModalPrevPlaying = Boolean(isPlaying);
+  isPlaying = false;
+  joyX = 0; joyY = 0; keys = {}; currentMoveSpeed = 0;
+  GamePerfManager.syncPerfMenuUI();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  syncOverlayModalBodyClass();
+  if (typeof playSfx === 'function') playSfx('switch');
+}
+window.openGraphicsPerfModal = openGraphicsPerfModal;
+
+function closeGraphicsPerfModal() {
+  const modal = document.getElementById('graphics-perf-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  syncOverlayModalBodyClass();
+  const isMenuOpen = ['screen-opening', 'screen-class', 'screen-map'].some(id => {
+    const el = document.getElementById(id);
+    return el && !el.classList.contains('hidden');
+  });
+  if (!isMenuOpen && _graphicsModalPrevPlaying) {
+    isPlaying = true;
+  }
+  _graphicsModalPrevPlaying = false;
+}
+window.closeGraphicsPerfModal = closeGraphicsPerfModal;
+
+function setGraphicsPerfOption(key, value) {
+  GamePerfManager.setOption(key, value);
+  if (typeof playSfx === 'function') playSfx('switch');
+}
+window.setGraphicsPerfOption = setGraphicsPerfOption;
+
 // 탐험수첩·퀴즈·인증서·모험의 증표 등 오버레이 모달이 열렸을 때 조이스틱·점프·카메라 버튼을 확실히 숨겨 최상위 레이어 보장
 function syncOverlayModalBodyClass() {
   if (typeof document === 'undefined' || !document.body) return false;
@@ -603,6 +1154,7 @@ function syncOverlayModalBodyClass() {
     'ending-modal',
     'adventure-badges-modal',
     'ending-map-choice-modal',
+    'graphics-perf-modal',
     'game-exit-confirm-modal',
     'game-closed-screen'
   ];
@@ -8804,10 +9356,240 @@ function setupControls() {
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 }
 
+function isEp4OnlineOpenWorldWithLadders() {
+  return Boolean(
+    currentEpisode === 'miracle' &&
+    window.isMiracleMultiplayerMode &&
+    typeof miracleSubMode !== 'undefined' &&
+    miracleSubMode === 'openworld' &&
+    Array.isArray(window.miracleClimbableLadders) &&
+    window.miracleClimbableLadders.length > 0
+  );
+}
+
+function jumpOffEp4Ladder() {
+  const st = window.__ep4LadderState;
+  if (!st || !st.ladder) return false;
+  const l = st.ladder;
+  playerPos.x = l.x + l.normalX * 0.46;
+  playerPos.z = l.z + l.normalZ * 0.46;
+  playerPos.y = Math.max(l.bottomY + 0.05, Math.min(l.topY - 0.12, playerPos.y));
+  playerVelY = 5.5;
+  isGrounded = false;
+  window.__ep4LadderState = null;
+  window.__ep4LadderCooldown = 0.45;
+  if (typeof playSfx === 'function') playSfx('jump');
+  return true;
+}
+
+function updateEp4LadderClimbing(dt, rawX, rawZ, inputMag, locked) {
+  if (window.__ep4LadderCooldown > 0) {
+    window.__ep4LadderCooldown = Math.max(0, window.__ep4LadderCooldown - dt);
+  }
+  if (!isEp4OnlineOpenWorldWithLadders()) {
+    window.__ep4LadderState = null;
+    return false;
+  }
+  let st = window.__ep4LadderState;
+  if (locked) {
+    if (st) {
+      window.__ep4LadderState = null;
+    }
+    return false;
+  }
+
+  const cosCam = Math.cos(cameraYaw), sinCam = Math.sin(cameraYaw);
+  let worldDirX = 0, worldDirZ = 0;
+  if (inputMag > 0.08) {
+    const len = Math.hypot(rawX, rawZ) || 1;
+    const nxIn = rawX / len, nzIn = rawZ / len;
+    worldDirX = nxIn * cosCam + nzIn * sinCam;
+    worldDirZ = -nxIn * sinCam + nzIn * cosCam;
+  }
+
+  // Try attaching if not currently on a ladder
+  if (!st) {
+    if ((window.__ep4LadderCooldown || 0) > 0 || inputMag <= 0.25) return false;
+    const ladders = window.miracleClimbableLadders;
+    let bestAttach = null;
+    let bestScore = Infinity;
+
+    for (let i = 0; i < ladders.length; i++) {
+      const l = ladders[i];
+      if (!l) continue;
+      const dx = playerPos.x - l.wallX;
+      const dz = playerPos.z - l.wallZ;
+      const alongN = dx * l.normalX + dz * l.normalZ;
+      const lateral = Math.abs(dx * (-l.normalZ) + dz * l.normalX);
+      const dirDotN = worldDirX * l.normalX + worldDirZ * l.normalZ;
+
+      // Bottom attach (pushing into wall at base of ladder)
+      if (
+        alongN >= 0.04 && alongN <= 1.25 &&
+        lateral <= (l.halfWidth || 0.75) &&
+        playerPos.y >= l.bottomY - 0.55 && playerPos.y <= l.bottomY + 1.25 &&
+        dirDotN < -0.35
+      ) {
+        const sc = lateral + Math.abs(alongN - 0.36);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestAttach = { ladder: l, mode: 'bottom' };
+        }
+      }
+
+      // Top attach (pushing out toward ladder edge from roof/terrace)
+      if (
+        alongN >= -1.35 && alongN <= 0.25 &&
+        lateral <= (l.halfWidth || 0.75) + 0.10 &&
+        Math.abs(playerPos.y - l.topY) <= 0.72 &&
+        dirDotN > 0.35
+      ) {
+        const sc = lateral + Math.abs(alongN + 0.6);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestAttach = { ladder: l, mode: 'top' };
+        }
+      }
+    }
+
+    if (!bestAttach) return false;
+    const l = bestAttach.ladder;
+    playerVelY = 0;
+    isGrounded = false;
+    if (bestAttach.mode === 'bottom') {
+      window.__ep4LadderState = {
+        ladder: l,
+        phase: 'climb',
+        transTimer: 0,
+        transDur: 0.22,
+        startX: playerPos.x,
+        startY: playerPos.y,
+        startZ: playerPos.z,
+        endX: l.x,
+        endY: playerPos.y,
+        endZ: l.z,
+        climbVel: 0,
+        mountGraceTimer: 0
+      };
+      playerPos.y = Math.max(l.bottomY + 0.06, Math.min(l.topY - 0.14, playerPos.y));
+    } else {
+      window.__ep4LadderState = {
+        ladder: l,
+        phase: 'mount_top',
+        transTimer: 0,
+        transDur: 0.22,
+        startX: playerPos.x,
+        startY: playerPos.y,
+        startZ: playerPos.z,
+        endX: l.x,
+        endY: Math.max(l.bottomY + 0.20, l.topY - 0.52),
+        endZ: l.z,
+        climbVel: -2.4,
+        mountGraceTimer: 0.45
+      };
+    }
+    st = window.__ep4LadderState;
+  }
+
+  const l = st.ladder;
+  if (!l || Math.hypot(playerPos.x - l.x, playerPos.z - l.z) > 2.4) {
+    window.__ep4LadderState = null;
+    return false;
+  }
+
+  playerVelY = 0;
+  isGrounded = false;
+  playerFacing = lerpAngle(playerFacing, l.facingYaw, dt * 16);
+
+  if (st.phase === 'mount_top') {
+    st.transTimer += dt;
+    const u = Math.min(1, st.transTimer / (st.transDur || 0.22));
+    const sm = u * u * (3 - 2 * u);
+    playerPos.x = st.startX + (st.endX - st.startX) * sm;
+    playerPos.z = st.startZ + (st.endZ - st.startZ) * sm;
+    playerPos.y = st.startY + (st.endY - st.startY) * sm + Math.sin(u * Math.PI) * 0.14;
+    st.climbVel = -2.4;
+    if (u >= 1) {
+      playerPos.set(st.endX, st.endY, st.endZ);
+      st.phase = 'climb';
+    }
+    return true;
+  }
+
+  if (st.phase === 'dismount_top') {
+    st.transTimer += dt;
+    const u = Math.min(1, st.transTimer / (st.transDur || 0.22));
+    const sm = u * u * (3 - 2 * u);
+    playerPos.x = st.startX + (st.endX - st.startX) * sm;
+    playerPos.z = st.startZ + (st.endZ - st.startZ) * sm;
+    playerPos.y = st.startY + (st.endY - st.startY) * sm + Math.sin(u * Math.PI) * 0.22;
+    st.climbVel = 2.4;
+    if (u >= 1) {
+      playerPos.set(st.endX, st.endY, st.endZ);
+      playerVelY = 0;
+      isGrounded = true;
+      lastGroundedY = st.endY;
+      window.__ep4LadderState = null;
+      window.__ep4LadderCooldown = 0.38;
+      return false;
+    }
+    return true;
+  }
+
+  // phase === 'climb'
+  const alignAlpha = Math.min(1, dt * 14);
+  playerPos.x += (l.x - playerPos.x) * alignAlpha;
+  playerPos.z += (l.z - playerPos.z) * alignAlpha;
+
+  if (st.mountGraceTimer > 0) {
+    st.mountGraceTimer = Math.max(0, st.mountGraceTimer - dt);
+  }
+
+  let climbDir = -rawZ;
+  if (Math.abs(rawZ) < 0.2 && inputMag > 0.25) {
+    const dotToWall = -(worldDirX * l.normalX + worldDirZ * l.normalZ);
+    if (Math.abs(dotToWall) > 0.40) climbDir = dotToWall;
+  }
+
+  let cVel = 0;
+  if (climbDir > 0.15) cVel = 3.6 * Math.min(1, climbDir);
+  else if (climbDir < -0.15) cVel = 3.8 * Math.max(-1, climbDir);
+  st.climbVel = cVel;
+
+  playerPos.y += cVel * dt;
+
+  if (playerPos.y >= l.topY - 0.10 && climbDir > 0.15 && st.mountGraceTimer <= 0) {
+    st.phase = 'dismount_top';
+    st.transTimer = 0;
+    st.transDur = 0.22;
+    st.startX = playerPos.x;
+    st.startY = playerPos.y;
+    st.startZ = playerPos.z;
+    st.endX = l.dismountX;
+    st.endY = l.topY;
+    st.endZ = l.dismountZ;
+    return true;
+  }
+
+  if (playerPos.y <= l.bottomY + 0.06 && climbDir < -0.15) {
+    playerPos.set(l.bottomExitX, l.bottomY, l.bottomExitZ);
+    playerVelY = 0;
+    isGrounded = true;
+    lastGroundedY = l.bottomY;
+    window.__ep4LadderState = null;
+    window.__ep4LadderCooldown = 0.38;
+    return false;
+  }
+
+  playerPos.y = Math.max(l.bottomY + 0.04, Math.min(l.topY - 0.08, playerPos.y));
+  return true;
+}
+
 function playerJump() {
   if (typeof window.isMissionGuideBubbleBlockingAction === 'function' && window.isMissionGuideBubbleBlockingAction()) return;
   if (!isPlaying || stage2CountdownActive || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active) return;
   if (typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked()) return;
+  if (window.__ep4LadderState && jumpOffEp4Ladder()) return;
   if (typeof window.isPlayerJumpLocked === 'function' && window.isPlayerJumpLocked()) {
     const nowMs = Date.now();
     if (!window._lastJumpLockedToastAt || nowMs - window._lastJumpLockedToastAt > 2200) {
@@ -8874,8 +9656,8 @@ function getSupportHeight(x, z, curY) {
   const isSinaiStage = (currentEpisode === 'exodus' && currentStage === 3);
   const supportPad = isSinaiStage ? 0.34 : 0.25;
   const baseTol = isSinaiStage ? 0.65 : 0.75;
-  // 점프 상승 중(playerVelY > 1.5)에는 머리 위·옆 난간/2층 모서리에 걸려 공중에 멈추지 않도록 허용치 축소
-  const topTolerance = (playerVelY > 1.5) ? 0.06 : baseTol;
+  // 점프 상승 중(playerVelY > 1.5)에는 머리 위·옆 난간/2층 모서리에 걸려 공중에 멈추지 않도록 허용치 차단
+  const topTolerance = (playerVelY > 1.5) ? -0.02 : baseTol;
 
   for (const p of platforms) {
     if (p.topY < -100) continue;
@@ -9042,13 +9824,13 @@ function initEngine(skipInitialPreview = false) {
   camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 900);
   renderer = new THREE.WebGLRenderer({
     antialias: true, // 모바일 안티앨리어싱 테스트 가동
-    powerPreference: 'high-performance',
+    powerPreference: isMobDevice ? 'default' : 'high-performance',
     alpha: false
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobDevice ? 1.25 : 2));
   renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
+  GamePerfManager.initWithRenderer(renderer);
 
   // 모바일 GPU 메모리 부족 등으로 WebGL 컨텍스트 손실 시 검은/하얀 화면 고착 방지 및 자동 복구
   renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -9065,9 +9847,7 @@ function initEngine(skipInitialPreview = false) {
     if (wf) wf.style.opacity = '0';
     const bf = document.getElementById('black-fade');
     if (bf) bf.style.opacity = '0';
-    const mobNow = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (Math.min(window.innerWidth, window.innerHeight) <= 768);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobNow ? 1.15 : 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    GamePerfManager.applyToRenderer(renderer);
     if (currentEpisode === 'miracle' && typeof buildMiracleOpenWorld === 'function') {
       if (typeof miracleSubMode !== 'undefined' && miracleSubMode === 'main1_storm_night' && typeof buildMiracleMainStage1NightStorm === 'function') buildMiracleMainStage1NightStorm();
       else if (typeof miracleSubMode !== 'undefined' && miracleSubMode === 'main1_galilee' && typeof buildMiracleMainStage1Galilee === 'function') buildMiracleMainStage1Galilee();
@@ -9118,7 +9898,6 @@ function initEngine(skipInitialPreview = false) {
   setupControls();
 
   const handleViewportResize = () => {
-    const mobNow = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (Math.min(window.innerWidth, window.innerHeight) <= 768);
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.aspect = aspect;
     
@@ -9126,8 +9905,7 @@ function initEngine(skipInitialPreview = false) {
     camera.fov = aspect < 1.0 ? 65 : 55;
     camera.updateProjectionMatrix();
     
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobNow ? 1.25 : 2));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    GamePerfManager.applyToRenderer(renderer);
     if (typeof window.syncMiracleTimeControllerLayout === 'function') window.syncMiracleTimeControllerLayout();
     if (typeof positionMiracleLeftHudBelowTopBar === 'function') positionMiracleLeftHudBelowTopBar();
     if (typeof positionDavidStage3QuestTrackerBelowHUD === 'function') positionDavidStage3QuestTrackerBelowHUD();
@@ -9136,29 +9914,38 @@ function initEngine(skipInitialPreview = false) {
   window.addEventListener('resize', handleViewportResize);
   window.addEventListener('orientationchange', () => setTimeout(handleViewportResize, 120));
 
-  let lastTime = performance.now();
   function animate(now) {
     requestAnimationFrame(animate);
     if (webglContextLostFlag) return;
-    const dt = Math.min((now - lastTime) / 1000, 0.05);
-    lastTime = now;
-
-    updateBlazingPillars(dt, now);
-
     const isMenuScreenOpen = ['screen-opening', 'screen-class', 'screen-map'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
+    const isOverlayModalOpen = Boolean(document.body && document.body.classList.contains('overlay-modal-open'));
+    const isIdleUi = (!isPlaying && !stage2CountdownActive) || isMenuScreenOpen || isOverlayModalOpen;
+    const frameGate = GamePerfManager.shouldRenderFrame(now, isIdleUi);
+    if (!frameGate.render) return;
+    const dt = frameGate.dt;
+    const frameStartMs = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : now;
+    const renderCoreFrame = (idleFlag) => {
+      GamePerfManager.prepareShadowFrame(renderer);
+      renderer.render(scene, camera);
+      const workEndMs = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : now;
+      GamePerfManager.recordFrameSample(now, workEndMs - frameStartMs, idleFlag);
+    };
+
+    updateBlazingPillars(dt, now);
+
     if (!isPlaying && !stage2CountdownActive && isMenuScreenOpen) {
       if (pausedGameSession && pausedGameSession.active) {
-        renderer.render(scene, camera);
+        renderCoreFrame(true);
         return;
       }
       const ang = now * 0.00028;
       const pm = window.openingPreviewMeta || { cx: 0, cy: 3, cz: -10, rad: 28, camY: 14 };
       camera.position.set(pm.cx + Math.sin(ang) * pm.rad, pm.camY, pm.cz + Math.cos(ang) * pm.rad);
       camera.lookAt(pm.cx, pm.cy, pm.cz);
-      renderer.render(scene, camera);
+      renderCoreFrame(true);
       return;
     }
 
@@ -9175,7 +9962,7 @@ function initEngine(skipInitialPreview = false) {
           timeRemaining = 0;
           document.getElementById('hud-timer-val').textContent = '0.0초';
           openTimeAttackRetryModal();
-          renderer.render(scene, camera);
+          renderCoreFrame(true);
           return;
         }
       }
@@ -9217,13 +10004,13 @@ function initEngine(skipInitialPreview = false) {
     }
 
     if (epPlugin && typeof epPlugin.updateCutsceneFrame === 'function' && epPlugin.updateCutsceneFrame(dt, now)) {
-      renderer.render(scene, camera); return;
+      renderCoreFrame(false); return;
     }
     if (currentEpisode === 'noah' && typeof updateNoahCutsceneFrame === 'function' && updateNoahCutsceneFrame(dt, now)) {
-      renderer.render(scene, camera); return;
+      renderCoreFrame(false); return;
     }
     if (currentEpisode === 'exodus' && typeof updateExodusCutsceneFrame === 'function' && updateExodusCutsceneFrame(dt, now)) {
-      renderer.render(scene, camera); return;
+      renderCoreFrame(false); return;
     }
 
     if (isPlaying) {
@@ -9234,22 +10021,12 @@ function initEngine(skipInitialPreview = false) {
         playerGroup.position.copy(playerPos);
         applyCoreCameraByMode();
         updateWallTransparency();
-        renderer.render(scene, camera);
+        renderCoreFrame(isIdleUi);
         return;
       }
       cameraYaw = lerpAngle(cameraYaw, cameraTargetYaw, dt * 12);
       const prevGrounded = isGrounded;
       const prevVelY = playerVelY;
-      if (keys['Space'] && isGrounded) playerJump();
-      playerVelY -= 24 * dt;
-      playerPos.y += playerVelY * dt;
-      const floorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
-      if (playerPos.y <= floorY) {
-        playerPos.y = floorY;
-        playerVelY = 0;
-        isGrounded = true;
-        lastGroundedY = floorY;
-      }
 
       let rawX = joyX, rawZ = joyY;
       if (keys['ArrowLeft'] || keys['KeyA']) rawX = -1;
@@ -9259,12 +10036,17 @@ function initEngine(skipInitialPreview = false) {
       // 잠금 전 원본 방향 입력(조이스틱·키보드)을 보관 → 스테이지 3 넘어짐 후 방향기로 일어나기에 활용
       window.lastRawMoveInput = { x: rawX, z: rawZ, mag: Math.min(1, Math.hypot(rawX, rawZ)) };
 
-      if (typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked()) {
+      const movementLocked = Boolean(typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked());
+      if (movementLocked) {
         rawX = 0; rawZ = 0;
       }
+      if (keys['Space'] && (isGrounded || window.__ep4LadderState)) playerJump();
 
       if (playerSpeedBoostTimer > 0) playerSpeedBoostTimer -= dt;
       if (playerChopAnimTimer > 0) playerChopAnimTimer -= dt;
+
+      const inputMag = Math.min(1, Math.hypot(rawX, rawZ));
+      const ladderHandled = updateEp4LadderClimbing(dt, rawX, rawZ, inputMag, movementLocked);
 
       let baseSpeed = (currentEpisode === 'exodus' && currentStage === 2) ? 9.8 : 8.6;
       if (epPlugin && typeof epPlugin.getPlayerMoveSpeed === 'function') {
@@ -9282,54 +10064,67 @@ function initEngine(skipInitialPreview = false) {
       }
 
       const forcedWalkSpd = Number(window.__ep4ForcedWalkSpeed) || 0;
-      const inputMag = Math.min(1, Math.hypot(rawX, rawZ));
-      if (inputMag > 0.08) {
-        const len = Math.hypot(rawX, rawZ), nxInput = rawX / len, nzInput = rawZ / len;
-        const cosY = Math.cos(cameraYaw), sinY = Math.sin(cameraYaw);
-        const worldDirX = nxInput * cosY + nzInput * sinY, worldDirZ = -nxInput * sinY + nzInput * cosY;
-        currentMoveSpeed = baseSpeed * inputMag;
-        const vx = worldDirX * currentMoveSpeed * dt, vz = worldDirZ * currentMoveSpeed * dt;
-        const canX = canMoveTo(playerPos.x + vx, playerPos.z, playerPos.y, true);
-        if (canX) playerPos.x += vx;
-        const canZ = canMoveTo(playerPos.x, playerPos.z + vz, playerPos.y, true);
-        if (canZ) playerPos.z += vz;
-        // 건물 모서리나 좁은 틈에 끼였을 때 탈출 보정
-        if (!canX && !canZ) {
-          resolvePlayerAntiStuckPushOut();
-        }
-        const postMoveFloorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
-        if (isGrounded && postMoveFloorY >= playerPos.y - 0.15) {
-          playerPos.y = postMoveFloorY;
-          lastGroundedY = postMoveFloorY;
+      if (!ladderHandled) {
+        playerVelY -= 24 * dt;
+        playerPos.y += playerVelY * dt;
+        const floorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
+        if (playerPos.y <= floorY) {
+          playerPos.y = floorY;
+          playerVelY = 0;
+          isGrounded = true;
+          lastGroundedY = floorY;
         }
 
-        playerFacing = lerpAngle(playerFacing, Math.atan2(worldDirX, worldDirZ), dt * 14);
-        walkCycle += dt * (currentMoveSpeed * 1.45);
-        if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
-          playerLimbs.lLeg.rotation.x = Math.sin(walkCycle) * 0.65; playerLimbs.rLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
-          playerLimbs.lArm.rotation.x = -Math.sin(walkCycle) * 0.58; playerLimbs.rArm.rotation.x = Math.sin(walkCycle) * 0.58;
-        }
-      } else {
-        currentMoveSpeed = 0;
-        if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
-          if (forcedWalkSpd > 0.1) {
-            walkCycle += dt * (forcedWalkSpd * 1.45);
+        if (inputMag > 0.08) {
+          const len = Math.hypot(rawX, rawZ), nxInput = rawX / len, nzInput = rawZ / len;
+          const cosY = Math.cos(cameraYaw), sinY = Math.sin(cameraYaw);
+          const worldDirX = nxInput * cosY + nzInput * sinY, worldDirZ = -nxInput * sinY + nzInput * cosY;
+          currentMoveSpeed = baseSpeed * inputMag;
+          const vx = worldDirX * currentMoveSpeed * dt, vz = worldDirZ * currentMoveSpeed * dt;
+          const canX = canMoveTo(playerPos.x + vx, playerPos.z, playerPos.y, true);
+          if (canX) playerPos.x += vx;
+          const canZ = canMoveTo(playerPos.x, playerPos.z + vz, playerPos.y, true);
+          if (canZ) playerPos.z += vz;
+          // 건물 모서리나 좁은 틈에 끼였을 때 탈출 보정
+          if (!canX && !canZ) {
+            resolvePlayerAntiStuckPushOut();
+          }
+          const postMoveFloorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
+          if (isGrounded && postMoveFloorY >= playerPos.y - 0.15) {
+            playerPos.y = postMoveFloorY;
+            lastGroundedY = postMoveFloorY;
+          }
+
+          playerFacing = lerpAngle(playerFacing, Math.atan2(worldDirX, worldDirZ), dt * 14);
+          walkCycle += dt * (currentMoveSpeed * 1.45);
+          if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
             playerLimbs.lLeg.rotation.x = Math.sin(walkCycle) * 0.65; playerLimbs.rLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
             playerLimbs.lArm.rotation.x = -Math.sin(walkCycle) * 0.58; playerLimbs.rArm.rotation.x = Math.sin(walkCycle) * 0.58;
-          } else {
-            playerLimbs.lLeg.rotation.x = 0; playerLimbs.rLeg.rotation.x = 0;
-            playerLimbs.lArm.rotation.x = 0; playerLimbs.rArm.rotation.x = 0;
+          }
+        } else {
+          currentMoveSpeed = 0;
+          if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
+            if (forcedWalkSpd > 0.1) {
+              walkCycle += dt * (forcedWalkSpd * 1.45);
+              playerLimbs.lLeg.rotation.x = Math.sin(walkCycle) * 0.65; playerLimbs.rLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
+              playerLimbs.lArm.rotation.x = -Math.sin(walkCycle) * 0.58; playerLimbs.rArm.rotation.x = Math.sin(walkCycle) * 0.58;
+            } else {
+              playerLimbs.lLeg.rotation.x = 0; playerLimbs.rLeg.rotation.x = 0;
+              playerLimbs.lArm.rotation.x = 0; playerLimbs.rArm.rotation.x = 0;
+            }
           }
         }
+        resolvePlayerAntiStuckPushOut();
+      } else {
+        currentMoveSpeed = 0;
       }
-      resolvePlayerAntiStuckPushOut();
 
       if (currentEpisode === 'miracle' && window.ep4CharacterAnimator) {
         const sub = (typeof miracleSubMode !== 'undefined') ? miracleSubMode : '';
         const stMini = (typeof miracleActiveMiniState !== 'undefined') ? miracleActiveMiniState : null;
         const skipWaterScale = (sub === 'main3_waterwalk' && stMini && stMini.phase && stMini.phase !== 'run' && stMini.phase !== 'walk');
-        const effectiveMoveSpeed = forcedWalkSpd > 0.1 ? forcedWalkSpd : currentMoveSpeed;
-        const effectiveIsMoving = (forcedWalkSpd > 0.1) || (inputMag > 0.08 && currentMoveSpeed > 0.15);
+        const effectiveMoveSpeed = ladderHandled ? 0 : (forcedWalkSpd > 0.1 ? forcedWalkSpd : currentMoveSpeed);
+        const effectiveIsMoving = ladderHandled ? false : ((forcedWalkSpd > 0.1) || (inputMag > 0.08 && currentMoveSpeed > 0.15));
         window.ep4CharacterAnimator.update(dt, now, {
           isGrounded,
           prevGrounded,
@@ -9338,12 +10133,14 @@ function initEngine(skipInitialPreview = false) {
           moveSpeed: effectiveMoveSpeed,
           maxSpeed: baseSpeed,
           isMoving: effectiveIsMoving,
+          isClimbing: ladderHandled,
+          climbVel: (ladderHandled && window.__ep4LadderState) ? (window.__ep4LadderState.climbVel || 0) : 0,
           facingYaw: playerFacing,
           playerGroup,
           limbs: playerLimbs,
           skipArms: Boolean(window.__ep4SkipArmAnimThisFrame),
           skipBodyScale: Boolean(window.__ep4SkipBodyScaleThisFrame || skipWaterScale),
-          isChopping: playerChopAnimTimer > 0,
+          isChopping: !ladderHandled && playerChopAnimTimer > 0,
           chopTimer: playerChopAnimTimer,
           chopDuration: 0.35
         });
@@ -9411,7 +10208,7 @@ function initEngine(skipInitialPreview = false) {
       updateGuideArrowVisuals(now);
     }
 
-    renderer.render(scene, camera);
+    renderCoreFrame(isIdleUi);
   }
   requestAnimationFrame(animate);
 }

@@ -794,14 +794,35 @@ const MiracleMultiplayer = {
   dockOnlineBadgeInTopHud() {
     const badge = document.getElementById('mp-online-badge');
     const progressBox = document.getElementById('hud-progress-box');
+    const miniNav = document.getElementById('miracle-mini-nav');
+    const isMpActive = Boolean(this.active || window.isMiracleMultiplayerMode);
+    if (progressBox) {
+      progressBox.classList.toggle('hidden', isMpActive);
+    }
     if (!badge || !progressBox || !progressBox.parentElement) return false;
     const row = progressBox.parentElement;
-    if (badge.parentElement !== row || badge.nextElementSibling !== progressBox) {
-      row.insertBefore(badge, progressBox);
+    const badgeBeforeTarget = (isMpActive && miniNav && miniNav.parentElement === row) ? miniNav : progressBox;
+    if (badge.parentElement !== row || badge.nextElementSibling !== badgeBeforeTarget) {
+      row.insertBefore(badge, badgeBeforeTarget);
     }
     badge.classList.remove('fixed', 'right-2', 'sm:right-3', 'z-30');
     badge.classList.add('flex', 'items-center', 'gap-1', 'sm:gap-1.5', 'px-2', 'sm:px-2.5', 'py-1', 'rounded-full', 'bg-slate-900/90', 'border', 'border-emerald-400', 'text-white', 'shadow-lg', 'backdrop-blur-sm', 'pointer-events-auto', 'shrink-0');
     badge.style.top = '';
+    if (isMpActive && miniNav) {
+      if (miniNav.parentElement !== row || badge.nextElementSibling !== miniNav) {
+        row.insertBefore(miniNav, progressBox);
+      }
+      miniNav.style.cursor = 'pointer';
+      miniNav.title = '목표 방향과 거리 안내 (누르면 하늘 빛기둥 표시)';
+      if (!miniNav.dataset.mpClickBound) {
+        miniNav.dataset.mpClickBound = '1';
+        miniNav.addEventListener('click', () => {
+          if (window.MiracleMultiplayer && window.MiracleMultiplayer.active) {
+            window.MiracleMultiplayer.locateFocusedSite();
+          }
+        });
+      }
+    }
     return true;
   },
 
@@ -832,7 +853,7 @@ const MiracleMultiplayer = {
   },
 
   ensureMultiplayerHUD() {
-    // 1) 항상 화면에 고정되는 [접속자 수 · 방 이름] 전용 상단 배지 (우측 상단 '함께 세우는 마을' 바로 왼쪽에 도킹!)
+    // 1) 항상 화면에 고정되는 [접속자 수 · 방 이름] 전용 상단 배지 (우측 상단 첫 행에 네비게이터 왼쪽으로 도킹!)
     let badge = document.getElementById('mp-online-badge');
     if (!badge) {
       badge = document.createElement('div');
@@ -849,7 +870,7 @@ const MiracleMultiplayer = {
     }
     this.dockOnlineBadgeInTopHud();
 
-    // 2) 컴팩트 공동 퀘스트 미니창 (접기/펼치기 지원 · 향후 다중 공동 퀘스트 확장 대비 구조) + 초소형 감정표현/인사 바
+    // 2) 감정표현 · 인사 시그널 바 (공정 미니창 제거 — 우측 상단 네비게이터 바로 아래 2행 배치)
     let hud = document.getElementById('miracle-mp-hud');
     if (hud) {
       this.positionRightHud();
@@ -858,33 +879,8 @@ const MiracleMultiplayer = {
     hud = document.createElement('div');
     hud.id = 'miracle-mp-hud';
     hud.className = 'hidden fixed right-2 sm:right-3 z-20 flex flex-col items-end gap-1 pointer-events-auto';
-    hud.style.top = '84px';
+    hud.style.top = '50px';
     hud.innerHTML = `
-      <div class="w-[178px] sm:w-[196px] p-2 rounded-2xl bg-slate-900/86 border border-emerald-400/85 text-white shadow-lg backdrop-blur-sm text-left">
-        <div class="flex items-center justify-between gap-1 cursor-pointer" onclick="window.MiracleMultiplayer.toggleQuestCard()">
-          <span id="mp-hud-focus-title" class="font-jua text-[11px] text-amber-300 truncate">🏗️ 반석 위의 집</span>
-          <button id="mp-quest-toggle" type="button" class="text-[10px] text-slate-300 leading-none px-1">▴</button>
-        </div>
-        <div id="mp-quest-body" class="mt-1 space-y-1">
-          <div class="flex items-center justify-between text-[10px] font-jua">
-            <span class="text-sky-300"><span id="mp-hud-stone-lbl">🪨</span> <b id="mp-hud-stone">0/20</b></span>
-            <span class="text-amber-300"><span id="mp-hud-wood-lbl">🪵</span> <b id="mp-hud-wood">0/20</b></span>
-          </div>
-          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-            <div id="mp-hud-prog" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-200" style="width:0%"></div>
-          </div>
-          <div class="flex items-center justify-between gap-1">
-            <span id="mp-hud-carry" class="text-[9px] text-emerald-200 font-bold truncate">🎒 🪵0 · 🪨0</span>
-            <div class="flex items-center gap-0.5 shrink-0">
-              <button type="button" onclick="window.MiracleMpVillage && window.MiracleMpVillage.openJournalModal('coop')"
-                      class="px-1.5 py-0.5 rounded-md bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-jua text-[9px]">📖 일지</button>
-              <button type="button" onclick="window.MiracleMultiplayer.locateFocusedSite()"
-                      class="px-1.5 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 font-jua text-[9px]">🔭 위치</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- 초소형 감정표현 · 인사 시그널 바 (누르면 내 캐릭터와 상대방 화면 모두에 말풍선 + 신호 링 전송!) -->
       <div id="mp-emote-bar" class="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-slate-900/85 border border-slate-600/80 shadow">
         <button type="button" title="안녕!" onclick="window.MiracleMultiplayer.sendEmote('👋 안녕!')" class="w-6 h-6 rounded-full hover:bg-slate-700 text-xs flex items-center justify-center">👋</button>
@@ -1117,6 +1113,17 @@ const MiracleMultiplayer = {
 
     const badge = document.getElementById('mp-online-badge');
     if (badge) badge.classList.add('hidden');
+    const progressBox = document.getElementById('hud-progress-box');
+    if (progressBox) progressBox.classList.remove('hidden');
+    const miniNav = document.getElementById('miracle-mini-nav');
+    const hudTopRight = document.getElementById('hud-top-right');
+    if (miniNav) {
+      miniNav.style.cursor = '';
+      miniNav.title = '목표 방향과 거리 안내';
+      if (hudTopRight && miniNav.parentElement !== hudTopRight) {
+        hudTopRight.appendChild(miniNav);
+      }
+    }
     const lb = document.getElementById('mp-local-bubble');
     if (lb) lb.classList.add('hidden');
     const hud = document.getElementById('miracle-mp-hud');
@@ -1330,6 +1337,8 @@ const MiracleMultiplayer = {
           rotY: msg.rotY || 0,
           chopping: false,
           petting: false,
+          climbing: false,
+          _climbPhase: 0,
           fromCloud: Boolean(msg.fromCloud),
           emote: '',
           emoteTimer: 0,
@@ -1363,6 +1372,7 @@ const MiracleMultiplayer = {
       if (typeof msg.rotY === 'number') rp.rotY = msg.rotY;
       rp.chopping = Boolean(msg.chopping);
       rp.petting = Boolean(msg.petting);
+      rp.climbing = Boolean(msg.climbing);
       if (msg.fromCloud) rp.fromCloud = true;
       rp.lastSeen = performance.now();
 
@@ -2075,11 +2085,16 @@ const MiracleMultiplayer = {
           : 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-200 hover:bg-amber-100 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
       }
     } else if (tgt.kind === 'offer_dorcas') {
-      if (tgt.status === 'healed') {
-        btn.textContent = `💝 완치 완료! 다음 도움까지 ${Math.max(1, tgt.daysLeft || 1)}일 남음`;
+      const dStatus = tgt.status || tgt.dorcasStatus || 'active';
+      const dOffered = Number.isFinite(Number(tgt.offered)) ? Number(tgt.offered) : (Number(tgt.dorcasCycleOffered) || 0);
+      const dTarget = Number.isFinite(Number(tgt.target)) ? Number(tgt.target) : 900;
+      const dDays = Math.max(1, Number(tgt.daysLeft || tgt.dorcasDaysLeft) || 1);
+      const dTalents = Number(tgt.availableTalents) || 0;
+      if (dStatus === 'healed') {
+        btn.textContent = `💝 완치 완료! 다음 도움까지 ${dDays}일 남음`;
         btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-emerald-200 border-2 border-white text-emerald-950 font-jua text-xs sm:text-sm shadow-2xl';
       } else {
-        btn.textContent = `💝 도르가 헌금하기 (🪙${tgt.offered}/${tgt.target} · 보유 🪙${tgt.availableTalents})`;
+        btn.textContent = `💝 도르가 헌금하기 (🪙${dOffered}/${dTarget} · 보유 🪙${dTalents})`;
         btn.className = tgt.canOffer
           ? 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-400 hover:bg-rose-300 border-2 border-white text-white font-jua text-xs sm:text-sm shadow-2xl animate-pulse'
           : 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-200 hover:bg-rose-100 border-2 border-white text-rose-950 font-jua text-xs sm:text-sm shadow-2xl';
@@ -2371,11 +2386,41 @@ const MiracleMultiplayer = {
         return;
       }
       if (rp.mesh) {
-        const prevX = rp.mesh.position.x, prevZ = rp.mesh.position.z;
+        const prevX = rp.mesh.position.x, prevY = rp.mesh.position.y, prevZ = rp.mesh.position.z;
         rp.mesh.position.lerp(rp.targetPos, Math.min(1, dt * 8.0));
         rp.mesh.rotation.y = (typeof lerpAngle === 'function') ? lerpAngle(rp.mesh.rotation.y, rp.rotY, dt * 10.0) : rp.rotY;
         const spd = Math.hypot(rp.mesh.position.x - prevX, rp.mesh.position.z - prevZ) / Math.max(0.001, dt);
-        if (rp.chopping && typeof window.updateDiscipleSmoothPose === 'function') {
+        const vy = (rp.mesh.position.y - prevY) / Math.max(0.001, dt);
+        if (rp.climbing) {
+          if (Math.abs(vy) > 0.08) rp._climbPhase = (rp._climbPhase || 0) + vy * dt * 2.35;
+          const cs = Math.sin(rp._climbPhase || 0);
+          const cc = Math.cos(rp._climbPhase || 0);
+          const u = rp.mesh.userData || {};
+          if (u.lArm) {
+            u.lArm.rotation.x = -1.95 - cs * 0.58;
+            u.lArm.rotation.z = -0.14;
+            if (u.lElbow) u.lElbow.rotation.x = -0.72 + cs * 0.38;
+          }
+          if (u.rArm) {
+            u.rArm.rotation.x = -1.95 + cs * 0.58;
+            u.rArm.rotation.z = 0.14;
+            if (u.rElbow) u.rElbow.rotation.x = -0.72 - cs * 0.38;
+          }
+          if (u.lLeg) {
+            u.lLeg.rotation.x = -0.34 + cs * 0.44;
+            if (u.lKnee) u.lKnee.rotation.x = 0.52 - cs * 0.48;
+          }
+          if (u.rLeg) {
+            u.rLeg.rotation.x = -0.34 - cs * 0.44;
+            if (u.rKnee) u.rKnee.rotation.x = 0.52 + cs * 0.48;
+          }
+          if (u.torsoPivot) {
+            u.torsoPivot.rotation.set(0.10, -cs * 0.10, cc * 0.05);
+          }
+          if (u.head) {
+            u.head.rotation.set(-0.16, cs * 0.06, 0);
+          }
+        } else if (rp.chopping && typeof window.updateDiscipleSmoothPose === 'function') {
           window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'chop', { skipBodyOffset: true });
         } else if (rp.petting && typeof window.updateDiscipleSmoothPose === 'function') {
           window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'pet_sheep', { skipBodyOffset: true });
@@ -2418,7 +2463,7 @@ const MiracleMultiplayer = {
           rp.nightOilLamp.group.visible = lampLit;
           if (lampLit) {
             rp.nightOilLamp.setLit(true, now, (rp.idx || 0) * 1.1);
-            if (!rp.chopping && !rp.petting && !(rp.emoteTimer > 2.2) && rp.mesh) {
+            if (!rp.climbing && !rp.chopping && !rp.petting && !(rp.emoteTimer > 2.2) && rp.mesh) {
               const rArmNode = (rp.mesh.userData && rp.mesh.userData.rArm) || (typeof rp.mesh.getObjectByName === 'function' ? rp.mesh.getObjectByName('rArm') : null);
               if (rArmNode) {
                 rArmNode.rotation.x = -0.56;
@@ -2471,7 +2516,8 @@ const MiracleMultiplayer = {
         z: Number(playerPos.z.toFixed(2)),
         rotY: Number((typeof playerFacing !== 'undefined' ? playerFacing : 0).toFixed(2)),
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
-        petting: Boolean(this._localPetTimer > 0)
+        petting: Boolean(this._localPetTimer > 0),
+        climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState)
       });
     }
 
@@ -2549,6 +2595,7 @@ const MiracleMultiplayer = {
         rotY: Number((typeof playerFacing !== 'undefined' ? playerFacing : 0).toFixed(2)),
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
+        climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
         lastEmote: (this.localEmote && this.localEmote.at) ? { text: this.localEmote.text, at: this.localEmote.at } : null,
         seq: this._syncSeq,
         clientTs: Date.now(),

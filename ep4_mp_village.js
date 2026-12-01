@@ -283,7 +283,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
     },
     dorcas: {
       id: 'dorcas',
-      name: '여리고 주막 · 도르가 헌금함',
+      name: '여리고 여관 · 도르가 헌금함',
       icon: '💝',
       pos: { x: 21.4, z: 28.9 },
       bedPos: { x: 25.15, z: 23.65 },
@@ -308,7 +308,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
     targetTalents: DORCAS_TARGET_TALENTS,
     verseRef: '사도행전 9장 36절',
     verseText: '"욥바에 다비다라 하는 여제자가 있으니 그 이름을 번역하면 도르가라 선행과 구제하는 일이 심히 많더니"',
-    note: '여리고 주막의 다친 이웃을 위해 900 달란트 도르가 사랑 헌금을 모아 건강하게 일으켜 세웠어요!'
+    note: '여리고 여관의 다친 이웃을 위해 900 달란트 도르가 사랑 헌금을 모아 건강하게 일으켜 세웠어요!'
   };
 
   const DECORATIONS = {
@@ -1527,15 +1527,18 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
     _houseDynPlatforms: [],
     _houseDynColliders: [],
     _houseDynWallMeshes: [],
+    _houseDynLadders: [],
 
     shopRefs: {},
     _shopDynColliders: {},
     _shopDynPlatforms: {},
+    _shopDynLadders: {},
     futureShopRefs: [],
     _futureShopDynColliders: [],
     _marketStreetGroup: null,
     _marketStreetDynColliders: [],
     _marketStreetDynPlatforms: [],
+    _marketStreetDynLadders: [],
 
     bulletinGroup: null,
     bulletinBoards: [],
@@ -2469,7 +2472,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         }
       }
 
-      // 6-2B) 도르가 헌금(여리고 주막) 상태 병합
+      // 6-2B) 도르가 헌금(여리고 여관) 상태 병합
       if (data.dorcas && typeof data.dorcas === 'object') {
         const incDr = data.dorcas;
         const incEp = (typeof incDr.resetEpoch === 'number') ? incDr.resetEpoch : this.resetEpoch;
@@ -3511,7 +3514,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this.dorcas.updatedAt = Date.now();
 
       if (typeof this.syncDorcasPatientVisuals === 'function') this.syncDorcasPatientVisuals();
-      this.postNewsItem('🚑', '다친 사람이 있어요. 도와주세요! 여리고 주막에 새 도르가 헌금(900 달란트)이 시작되었어요!', '마을 안내');
+      this.postNewsItem('🚑', '다친 사람이 있어요. 도와주세요! 여리고 여관에 새 도르가 헌금(900 달란트)이 시작되었어요!', '마을 안내');
       this._pushDorcasToCloud();
       this._syncAfterLocalMutation({ dorcas: this.dorcas });
       this.updateAllWorldLabels();
@@ -3618,6 +3621,41 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       }
     },
 
+    _applySeatedFeastPose(mesh) {
+      if (!mesh || !mesh.userData) return;
+      const u = mesh.userData;
+      // 1) 양반다리 착석 포즈: 고관절을 앞으로 벌려 들고 무릎을 안쪽으로 접어 방석 위 좌식 자세 구성
+      if (u.lLeg && u.lLeg.rotation) u.lLeg.rotation.set(-1.42, 0.42, -0.36);
+      if (u.rLeg && u.rLeg.rotation) u.rLeg.rotation.set(-1.42, -0.42, 0.36);
+      if (u.lKnee && u.lKnee.rotation) u.lKnee.rotation.set(1.55, 0, 0.58);
+      if (u.rKnee && u.rKnee.rotation) u.rKnee.rotation.set(1.55, 0, -0.58);
+      if (u.lAnkle && u.lAnkle.rotation) u.lAnkle.rotation.x = 0.22;
+      if (u.rAnkle && u.rAnkle.rotation) u.rAnkle.rotation.x = 0.22;
+
+      // 2) 하의 로브/치마가 방석 아래 땅을 뚫지 않도록 무릎·방석 위로 자연스럽게 덮이도록 보정
+      const poseRoot = u.bodyRoot || (mesh.isLOD && Array.isArray(mesh.levels) && mesh.levels[0] && mesh.levels[0].object) || mesh;
+      if (poseRoot && Array.isArray(poseRoot.children)) {
+        const skirtMesh = poseRoot.children.find(ch => ch && ch.isMesh && ch !== u.lLeg && ch !== u.rLeg && ch !== u.torsoPivot);
+        if (skirtMesh) {
+          skirtMesh.scale.set(1.18, 0.52, 1.32);
+          skirtMesh.position.set(0, 0.78, 0.12);
+          if (skirtMesh.rotation) skirtMesh.rotation.x = -0.32;
+        }
+      }
+
+      // 3) 원거리 LOD 실루엣으로 전환될 때 서 있는 자세로 튀지 않도록 전환 거리 확장
+      if (mesh.isLOD && Array.isArray(mesh.levels) && mesh.levels[1]) {
+        mesh.levels[1].distance = 120;
+      }
+
+      // 4) 잔치상을 향한 편안한 식사·교제 팔 자세
+      if (u.lArm && u.lArm.rotation) u.lArm.rotation.set(-0.78, 0, -0.14);
+      if (u.rArm && u.rArm.rotation) u.rArm.rotation.set(-0.88, 0, 0.14);
+      if (u.lElbow && u.lElbow.rotation) u.lElbow.rotation.x = -0.68;
+      if (u.rElbow && u.rElbow.rotation) u.rElbow.rotation.x = -0.78;
+      u._isSeatedFeastGuest = true;
+    },
+
     syncFeastGuestsVisuals() {
       const active = this.isFeastPartyActiveNow();
       if (!active) {
@@ -3634,7 +3672,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
 
       this._feastGuestsWasActive = true;
       const extraWave = Math.max(0, Math.min(2, Number(this.feastParty && this.feastParty.extraWave) || 0));
-      const targetCount = 10 + extraWave * 2;
+      const targetCount = 14 + extraWave * 2;
       const sig = `on|${targetCount}`;
       if (sig === this._feastGuestsActiveSig && this.feastGuestGroup) return;
 
@@ -3647,33 +3685,49 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this.feastGuestGroup = root;
 
       const guestSpecs = [
-        // 중앙 둥근 손잡이 춤 모임 6명 (첨부 이미지 구도)
+        // 중앙 둥근 손잡이 춤 모임 6명
         { kind: 'circle', angle: 0.0,            name: '마리아', preset: 'woman',    idx: 2 },
         { kind: 'circle', angle: Math.PI / 3,    name: '빌립',   preset: 'villager', idx: 4 },
         { kind: 'circle', angle: Math.PI * 2/3,  name: '리브가', preset: 'female_1', idx: 5 },
         { kind: 'circle', angle: Math.PI,        name: '도마',   preset: 'villager', idx: 8 },
         { kind: 'circle', angle: Math.PI * 4/3,  name: '미리암', preset: 'child',    idx: 1 },
         { kind: 'circle', angle: Math.PI * 5/3,  name: '야곱',   preset: 'villager', idx: 12 },
-        // 잔치 밥상 교제 손님 3명 + 악기/환호 손님 1명
-        { kind: 'table', x: 52.3, z: 24.6, lookX: 50.9, lookZ: 24.6, name: '한나',   preset: 'woman',    idx: 7 },
-        { kind: 'table', x: 52.3, z: 28.8, lookX: 50.9, lookZ: 28.8, name: '안드레', preset: 'villager', idx: 9 },
-        { kind: 'table', x: 65.8, z: 28.8, lookX: 67.3, lookZ: 28.8, name: '다윗',   preset: 'child',    idx: 3 },
-        { kind: 'cheer', x: 64.0, z: 24.8, lookX: 58.5, lookZ: 28.2, name: '레위',   preset: 'villager', idx: 10 },
-        // 추가 초청(encore) 합류 손님 4명
-        { kind: 'cheer', x: 55.2, z: 24.7, lookX: 58.5, lookZ: 28.2, name: '사라',   preset: 'female_1', idx: 4 },
-        { kind: 'cheer', x: 61.8, z: 25.2, lookX: 58.5, lookZ: 28.2, name: '요셉',   preset: 'child',    idx: 0 },
-        { kind: 'cheer', x: 55.2, z: 31.3, lookX: 58.5, lookZ: 28.2, name: '에스더', preset: 'woman',    idx: 1 },
-        { kind: 'cheer', x: 62.2, z: 30.8, lookX: 58.5, lookZ: 28.2, name: '바나바', preset: 'villager', idx: 6 }
+        // 잔치상 3곳 앞 방석 착석 손님 기본 8명 (플레이어 여유 4석 유지)
+        { kind: 'seated', bayX: 50.9, bayZ: 24.6, x: 49.79, z: 23.76, lookX: 50.9, lookZ: 24.6, name: '한나',     preset: 'woman',    idx: 7 },
+        { kind: 'seated', bayX: 50.9, bayZ: 24.6, x: 52.01, z: 23.76, lookX: 50.9, lookZ: 24.6, name: '바돌로매', preset: 'villager', idx: 10 },
+        { kind: 'seated', bayX: 50.9, bayZ: 24.6, x: 52.01, z: 25.44, lookX: 50.9, lookZ: 24.6, name: '마르다',   preset: 'female_1', idx: 2 },
+        { kind: 'seated', bayX: 50.9, bayZ: 28.8, x: 49.79, z: 27.96, lookX: 50.9, lookZ: 28.8, name: '안드레',   preset: 'villager', idx: 9 },
+        { kind: 'seated', bayX: 50.9, bayZ: 28.8, x: 52.01, z: 27.96, lookX: 50.9, lookZ: 28.8, name: '나사로',   preset: 'villager', idx: 6 },
+        { kind: 'seated', bayX: 50.9, bayZ: 28.8, x: 52.01, z: 29.64, lookX: 50.9, lookZ: 28.8, name: '에스더',   preset: 'woman',    idx: 1 },
+        { kind: 'seated', bayX: 67.3, bayZ: 28.8, x: 66.19, z: 27.96, lookX: 67.3, lookZ: 28.8, name: '다윗',     preset: 'child',    idx: 3 },
+        { kind: 'seated', bayX: 67.3, bayZ: 28.8, x: 66.19, z: 29.64, lookX: 67.3, lookZ: 28.8, name: '레위',     preset: 'villager', idx: 12 },
+        // 추가 초청(encore 1~2회차) 합류 시 남은 4석 방석 만석 채움
+        { kind: 'seated', bayX: 50.9, bayZ: 24.6, x: 49.79, z: 25.44, lookX: 50.9, lookZ: 24.6, name: '사라',     preset: 'female_1', idx: 4 },
+        { kind: 'seated', bayX: 50.9, bayZ: 28.8, x: 49.79, z: 29.64, lookX: 50.9, lookZ: 28.8, name: '요셉',     preset: 'child',    idx: 0 },
+        { kind: 'seated', bayX: 67.3, bayZ: 28.8, x: 68.41, z: 27.96, lookX: 67.3, lookZ: 28.8, name: '수산나',   preset: 'woman',    idx: 5 },
+        { kind: 'seated', bayX: 67.3, bayZ: 28.8, x: 68.41, z: 29.64, lookX: 67.3, lookZ: 28.8, name: '바나바',   preset: 'villager', idx: 14 }
       ].slice(0, targetCount);
 
       guestSpecs.forEach((gs, gi) => {
         const ix = gs.kind === 'circle' ? (58.5 + Math.cos(gs.angle) * 2.25) : gs.x;
         const iz = gs.kind === 'circle' ? (28.2 + Math.sin(gs.angle) * 2.25) : gs.z;
-        const iy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(ix, iz) + 0.10 : 0.35;
         const mesh = (typeof window.createLowPolyPersonMesh === 'function')
           ? window.createLowPolyPersonMesh(gs.preset, gs.idx)
           : new THREE.Group();
-        mesh.position.set(ix, iy, iz);
+        const sc = (mesh.scale && Number.isFinite(mesh.scale.y) && mesh.scale.y > 0) ? mesh.scale.y : 1.0;
+
+        if (gs.kind === 'seated') {
+          this._applySeatedFeastPose(mesh);
+          const seatGround = (typeof getMiracleOpenWorldGroundHeight === 'function')
+            ? getMiracleOpenWorldGroundHeight(gs.bayX || ix, gs.bayZ || iz)
+            : 0.25;
+          const seatTopY = seatGround + 0.29;
+          mesh.position.set(ix, seatTopY - 0.54 * sc, iz);
+          mesh.rotation.y = Math.atan2(gs.lookX - ix, gs.lookZ - iz);
+        } else {
+          const iy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(ix, iz) + 0.10 : 0.35;
+          mesh.position.set(ix, iy, iz);
+        }
         root.add(mesh);
         const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel(`🎊 ${gs.name}`) : null;
         if (lbl) lbl.style.opacity = '0';
@@ -3683,6 +3737,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           baseAngle: gs.angle || 0,
           baseX: ix,
           baseZ: iz,
+          bayX: gs.bayX || ix,
+          bayZ: gs.bayZ || iz,
+          seatScale: sc,
           lookX: gs.lookX || 58.5,
           lookZ: gs.lookZ || 28.2,
           mesh,
@@ -3701,8 +3758,52 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         let wx = fg.baseX;
         let wz = fg.baseZ;
         let yaw = Math.atan2(fg.lookX - wx, fg.lookZ - wz);
-        let bounce = 0;
 
+        if (fg.kind === 'seated') {
+          const seatGround = (typeof getMiracleOpenWorldGroundHeight === 'function')
+            ? getMiracleOpenWorldGroundHeight(fg.bayX || wx, fg.bayZ || wz)
+            : 0.25;
+          const seatTopY = seatGround + 0.29;
+          const sc = fg.seatScale || 1.0;
+          fg.mesh.position.set(wx, seatTopY - 0.54 * sc, wz);
+          fg.mesh.rotation.y = yaw;
+
+          const u = fg.mesh.userData;
+          if (u) {
+            if (u.lLeg && u.lLeg.rotation) u.lLeg.rotation.set(-1.42, 0.42, -0.36);
+            if (u.rLeg && u.rLeg.rotation) u.rLeg.rotation.set(-1.42, -0.42, 0.36);
+            if (u.lKnee && u.lKnee.rotation) u.lKnee.rotation.set(1.55, 0, 0.58);
+            if (u.rKnee && u.rKnee.rotation) u.rKnee.rotation.set(1.55, 0, -0.58);
+            if (u.torsoPivot && u.torsoPivot.rotation) {
+              u.torsoPivot.rotation.set(
+                0.08 + Math.sin(tSec * 1.8 + fg.phase) * 0.035,
+                Math.sin(tSec * 1.1 + fg.phase) * 0.12,
+                Math.sin(tSec * 0.9 + fg.phase) * 0.03
+              );
+            }
+            if (u.head && u.head.rotation) {
+              u.head.rotation.x = 0.06 + Math.sin(tSec * 2.2 + fg.phase) * 0.06;
+              u.head.rotation.y = Math.sin(tSec * 0.95 + fg.phase * 1.3) * 0.24;
+            }
+            if (u.lArm && u.lArm.rotation) {
+              u.lArm.rotation.set(-0.78 + Math.sin(tSec * 1.9 + fg.phase) * 0.12, 0, -0.14);
+            }
+            if (u.rArm && u.rArm.rotation) {
+              u.rArm.rotation.set(-0.90 + Math.sin(tSec * 2.4 + fg.phase + 1.1) * 0.20, 0, 0.14);
+            }
+            if (u.lElbow && u.lElbow.rotation) u.lElbow.rotation.x = -0.68;
+            if (u.rElbow && u.rElbow.rotation) {
+              u.rElbow.rotation.x = -0.80 + Math.sin(tSec * 2.4 + fg.phase) * 0.10;
+            }
+          }
+          if (fg.label && typeof updateWorldLabelPos === 'function' && typeof playerPos !== 'undefined' && playerPos) {
+            const d = Math.hypot(playerPos.x - wx, playerPos.z - wz);
+            updateWorldLabelPos(fg.label, new THREE.Vector3(wx, seatTopY + 1.55 * sc, wz), d < 4.5);
+          }
+          return;
+        }
+
+        let bounce = 0;
         if (fg.kind === 'circle') {
           const ang = fg.baseAngle + tSec * 0.48;
           wx = 58.5 + Math.cos(ang) * 2.25;
@@ -4084,6 +4185,137 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       if (Array.isArray(list)) list.length = 0;
     },
 
+    _clearLadderList(list) {
+      if (typeof window !== 'undefined' && Array.isArray(window.miracleClimbableLadders) && Array.isArray(list) && list.length) {
+        list.forEach(item => {
+          const idx = window.miracleClimbableLadders.indexOf(item);
+          if (idx >= 0) window.miracleClimbableLadders.splice(idx, 1);
+        });
+      }
+      if (Array.isArray(list)) list.length = 0;
+    },
+
+    _buildAndRegisterLadder(targetGroup, bucketArr, opts) {
+      if (!targetGroup || !opts) return null;
+      const woodCol = opts.woodCol || '#6b4226';
+      const rungCol = opts.rungCol || '#7c4722';
+      const railSpan = Number(opts.railSpan) || 0.28;
+      const localBottomY = Number(opts.localBottomY) || 0;
+      const localTopY = Number(opts.localTopY) || 4.0;
+      const height = Math.max(1.2, localTopY - localBottomY);
+      const topExtend = (opts.topExtend !== undefined) ? Number(opts.topExtend) : 0.36;
+      const totalH = height + topExtend;
+
+      const lnx = Number(opts.localNormalX) || 0;
+      const lnz = (opts.localNormalZ !== undefined) ? Number(opts.localNormalZ) : 1;
+      const nLen = Math.hypot(lnx, lnz) || 1;
+      const uLx = lnx / nLen, uLz = lnz / nLen;
+      // Local right vector perpendicular to wall normal (so rungs run parallel to wall)
+      const rLx = -uLz, rLz = uLx;
+
+      const wallLx = Number(opts.localX) || 0;
+      const wallLz = Number(opts.localZ) || 0;
+      const railOffset = (opts.railOffset !== undefined) ? Number(opts.railOffset) : 0.22;
+      const railBaseX = wallLx + uLx * railOffset;
+      const railBaseZ = wallLz + uLz * railOffset;
+      const railMidY = localBottomY + totalH * 0.5;
+
+      const lGrp = new THREE.Group();
+      [-railSpan, railSpan].forEach((rs) => {
+        const rail = createLowPolyMesh(
+          new THREE.CylinderGeometry(0.048, 0.054, totalH, 5),
+          woodCol,
+          railBaseX + rLx * rs,
+          railMidY,
+          railBaseZ + rLz * rs,
+          false
+        );
+        lGrp.add(rail);
+      });
+
+      // Wall anchor tie-bars near top and bottom so ladder reads physically fastened
+      [localBottomY + 0.45, localTopY - 0.18].forEach((ty) => {
+        [-railSpan, railSpan].forEach((rs) => {
+          const tie = createLowPolyMesh(
+            new THREE.CylinderGeometry(0.028, 0.028, Math.max(0.18, railOffset + 0.08), 5),
+            woodCol,
+            wallLx + uLx * (railOffset * 0.5) + rLx * rs,
+            ty,
+            wallLz + uLz * (railOffset * 0.5) + rLz * rs,
+            false
+          );
+          tie.rotation.set(uLz * Math.PI * 0.5, 0, -uLx * Math.PI * 0.5);
+          lGrp.add(tie);
+        });
+      });
+
+      const rungSpacing = 0.48;
+      const rungCount = Math.max(3, Math.floor((height - 0.28) / rungSpacing));
+      const actualStep = (height - 0.24) / Math.max(1, rungCount);
+      for (let r = 0; r <= rungCount; r++) {
+        const ry = localBottomY + 0.34 + r * actualStep;
+        if (ry > localTopY + 0.12) break;
+        const rung = createLowPolyMesh(
+          new THREE.CylinderGeometry(0.034, 0.034, railSpan * 2 + 0.08, 5),
+          rungCol,
+          railBaseX,
+          ry,
+          railBaseZ,
+          false
+        );
+        // Align cylinder Y axis with right vector (rLx, 0, rLz)
+        rung.rotation.set(0, 0, -Math.PI * 0.5);
+        if (Math.abs(rLx) < 0.7) {
+          rung.rotation.set(Math.PI * 0.5, 0, 0);
+        }
+        lGrp.add(rung);
+      }
+      targetGroup.add(lGrp);
+
+      // Compute world transform (Three.js Y rotation maps local (x, z) -> (x*cosY + z*sinY, -x*sinY + z*cosY))
+      const yaw = Number(opts.yaw) || 0;
+      const ox = Number(opts.originX) || 0;
+      const oy = Number(opts.originY) || 0;
+      const oz = Number(opts.originZ) || 0;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const toWorldX = (lx, lz) => ox + lx * cosY + lz * sinY;
+      const toWorldZ = (lx, lz) => oz - lx * sinY + lz * cosY;
+
+      const normalX = uLx * cosY + uLz * sinY;
+      const normalZ = -uLx * sinY + uLz * cosY;
+      const wallX = toWorldX(wallLx, wallLz);
+      const wallZ = toWorldZ(wallLx, wallLz);
+      const hangOffset = (opts.hangOffset !== undefined) ? Number(opts.hangOffset) : 0.36;
+      const dismountDepth = (opts.dismountDepth !== undefined) ? Number(opts.dismountDepth) : 0.92;
+      const bottomExitDist = (opts.bottomExitDist !== undefined) ? Number(opts.bottomExitDist) : 0.72;
+
+      const rec = {
+        id: String(opts.id || ('ladder_' + Math.round(wallX * 10) + '_' + Math.round(wallZ * 10) + '_' + Math.round((oy + localBottomY) * 10))),
+        kind: String(opts.kind || 'rooftop'),
+        x: wallX + normalX * hangOffset,
+        z: wallZ + normalZ * hangOffset,
+        wallX,
+        wallZ,
+        normalX,
+        normalZ,
+        facingYaw: Math.atan2(-normalX, -normalZ),
+        bottomY: oy + localBottomY,
+        topY: oy + localTopY,
+        dismountX: wallX - normalX * dismountDepth,
+        dismountZ: wallZ - normalZ * dismountDepth,
+        bottomExitX: wallX + normalX * bottomExitDist,
+        bottomExitZ: wallZ + normalZ * bottomExitDist,
+        halfWidth: Number(opts.halfWidth) || 0.75
+      };
+
+      if (typeof window !== 'undefined') {
+        if (!Array.isArray(window.miracleClimbableLadders)) window.miracleClimbableLadders = [];
+        window.miracleClimbableLadders.push(rec);
+      }
+      if (Array.isArray(bucketArr)) bucketArr.push(rec);
+      return rec;
+    },
+
     _clearHouseDynamicPhysics() {
       if (typeof platforms !== 'undefined' && Array.isArray(platforms) && this._houseDynPlatforms.length) {
         this._houseDynPlatforms.forEach(item => {
@@ -4093,6 +4325,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       }
       this._houseDynPlatforms = [];
       this._clearColliderList(this._houseDynColliders);
+      this._clearLadderList(this._houseDynLadders);
 
       if (typeof wallMeshes !== 'undefined' && Array.isArray(wallMeshes) && this._houseDynWallMeshes.length) {
         this._houseDynWallMeshes.forEach(item => {
@@ -4144,11 +4377,46 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       bucketArr.length = 0;
     },
 
+    _placeShopChestBox(targetGroup, pushPlatFn, localBoxToWorldFn, sx, sy, sz, cosY, sinY, opts) {
+      if (typeof window.createAncientWoodenChestGroup !== 'function') return null;
+      const open = Boolean(opts.open);
+      const s = Number(opts.scale) || 1.0;
+      const lx = Number(opts.localX) || 0;
+      const ly = Number(opts.localY) || 0;
+      const lz = Number(opts.localZ) || 0;
+      const chest = window.createAncientWoodenChestGroup({ open, scale: s, seed: opts.seed || 601 });
+      chest.position.set(lx, ly, lz);
+      if (opts.localRotY) chest.rotation.y = opts.localRotY;
+      targetGroup.add(chest);
+
+      const chH = (chest.userData && chest.userData._ancientChest ? chest.userData._ancientChest.height : 0.84 * s);
+      const halfW = ((chest.userData && chest.userData._ancientChest ? chest.userData._ancientChest.width : 1.18 * s) * 0.5) + 0.08;
+      const halfD = ((chest.userData && chest.userData._ancientChest ? chest.userData._ancientChest.depth : 0.78 * s) * 0.5) + 0.08;
+      const swapAxes = Math.abs(Math.sin(opts.localRotY || 0)) > 0.7;
+      const rx = swapAxes ? halfD : halfW;
+      const rz = swapAxes ? halfW : halfD;
+      const topY = sy + ly + chH + 0.02;
+      let plat = null;
+      if (!opts.noPlat) {
+        plat = localBoxToWorldFn(lx - rx, lx + rx, lz - rz, lz + rz, Object.assign({ topY }, opts.passUnderY !== undefined ? { passUnderY: opts.passUnderY } : {}));
+        pushPlatFn(plat);
+
+        if (!Array.isArray(this._placedChestMeta)) this._placedChestMeta = [];
+        const wx = sx + lx * cosY + lz * sinY;
+        const wz = sz - lx * sinY + lz * cosY;
+        this._placedChestMeta.push({ kind: opts.kind || 'online_chest', open, wx, wz, baseY: sy + ly, topY });
+      }
+      return { chest, topY, plat };
+    },
+
     _clearShopDynamicColliders(shopId) {
       this._clearColliderList(this._shopDynColliders[shopId]);
       this._shopDynColliders[shopId] = [];
       this._clearPlatformList(this._shopDynPlatforms[shopId]);
       this._shopDynPlatforms[shopId] = [];
+      if (!this._shopDynLadders) this._shopDynLadders = {};
+      this._clearLadderList(this._shopDynLadders[shopId]);
+      this._shopDynLadders[shopId] = [];
       if (!this._shopDynWallMeshes) this._shopDynWallMeshes = {};
       if (Array.isArray(this._shopDynWallMeshes[shopId])) {
         this._clearWallMeshBucket(this._shopDynWallMeshes[shopId]);
@@ -4184,14 +4452,21 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
     },
 
     onOpenWorldBuilt() {
+      if (typeof window !== 'undefined') {
+        window.miracleClimbableLadders = [];
+        window.__ep4LadderState = null;
+        window.__ep4LadderCooldown = 0;
+      }
       this._houseDynPlatforms = [];
       this._houseDynColliders = [];
       this._houseDynWallMeshes = [];
+      this._houseDynLadders = [];
       this.houseBuiltStage = -1;
       this.shopRefs = {};
       this._shopDynColliders = {};
       this._shopDynPlatforms = {};
       this._shopDynWallMeshes = {};
+      this._shopDynLadders = {};
       if (Array.isArray(this.futureShopRefs)) {
         this.futureShopRefs.forEach(fr => { if (fr && fr.label) try { fr.label.remove(); } catch (e) {} });
       }
@@ -4205,6 +4480,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this._marketStreetDynColliders = [];
       this._marketStreetDynPlatforms = [];
       this._marketStreetDynWallMeshes = [];
+      this._marketStreetDynLadders = [];
+      this._placedChestMeta = [];
+      this._landmarkCanopyRopes = [];
       this._templeDynColliders = [];
       this._templeDynPlatforms = [];
       this._templeDynWallMeshes = [];
@@ -4625,28 +4903,27 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           passUnderY: y2 + rH - 0.65
         });
 
-        // 2층 테라스 북동쪽 → 2층 다락방 옥상 등반용 6단 돌/목재 계단 (문[cz-1.4..+1.4]과 방해 없음)
-        const rStairZ = -2.25;
-        const rStepCount = 6;
-        const rStepRun = 0.46;
-        for (let rs = 1; rs <= rStepCount; rs++) {
-          const rsh = ((rH + 0.28) / rStepCount) * rs;
-          const rsx = 4.92 - (rs - 0.5) * rStepRun;
-          staticGrp.add(
-            mkOrg(rStepRun + 0.06, rsh, 1.02, rs % 2 === 0 ? '#c9a678' : '#b88f5c', rsx, ceilLocalY + rsh * 0.5, rStairZ, seed + 175 + rs),
-            mkOrg(rStepRun + 0.06, 0.08, 1.08, '#7c4722', rsx, ceilLocalY + rsh + 0.02, rStairZ, seed + 185 + rs, false)
-          );
-          const xMinP = (rs === rStepCount) ? (cx + 1.65) : (cx + rsx - 0.30);
-          const xMaxP = cx + rsx + 0.30;
-          pushDynPlatform({
-            minX: xMinP,
-            maxX: xMaxP,
-            minZ: cz + rStairZ - 0.58,
-            maxZ: cz + rStairZ + 0.58,
-            topY: y2 + rsh,
-            passUnderY: y2 - 0.35
-          });
-        }
+        // 2층 테라스 북동쪽 → 2층 다락방 옥상 등반용 목재 사다리 (문[cz-1.4..+1.4]과 방해 없음 · 등반 모션 연동)
+        this._buildAndRegisterLadder(staticGrp, this._houseDynLadders, {
+          id: 'rock_house_attic_ladder',
+          kind: 'attic',
+          originX: cx,
+          originY: yBase,
+          originZ: cz,
+          yaw: 0,
+          localX: rCx + rW * 0.5,
+          localZ: -2.25,
+          localNormalX: 1,
+          localNormalZ: 0,
+          localBottomY: ceilLocalY,
+          localTopY: ceilLocalY + rH + 0.26,
+          railOffset: 0.32,
+          hangOffset: 0.48,
+          dismountDepth: 0.90,
+          bottomExitDist: 0.82,
+          woodCol,
+          rungCol: '#7c4722'
+        });
       }
 
       // Stage 5: 완공 장식(정면 화분 · 횃불 기둥 · 황금 바닥 링)
@@ -4849,10 +5126,32 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           uw.position.set(1.0, floorY + h + 1.38, uZ + uD * 0.5 + 0.05);
           staticShop.add(uw);
         }
-        // 2층 테라스 러그 · 2층 다락방 옥상은 벽체 차단 유지 (옥상 사다리·연결 다리 제거)
+        // 2층 테라스 러그 · 2층 다락방 옥상 보행 개방 & 등반 가능 옥상 사다리 배치
         staticShop.add(mkOrg(1.5, 0.05, 1.2, '#b91c1c', -1.5, floorY + h + 0.12, 1.3, 499 + proj.order, false));
         const roofTopY3 = sy + floorY + h + uH + 0.24;
-        pushShopPlat(localBoxToWorldPlat(-uW * 0.5 - 0.10, uW * 0.5 + 0.10, uZ - uD * 0.5 - 0.08, uZ + uD * 0.5 + 0.08, { topY: roofTopY3, passUnderY: sy + floorY + h - 0.55, wallOnly: true }));
+        pushShopPlat(localBoxToWorldPlat(-uW * 0.5 - 0.10, uW * 0.5 + 0.10, uZ - uD * 0.5 - 0.08, uZ + uD * 0.5 + 0.08, { topY: roofTopY3, passUnderY: sy + floorY + h - 0.55 }));
+        if (!this._shopDynLadders) this._shopDynLadders = {};
+        if (!Array.isArray(this._shopDynLadders[shopId])) this._shopDynLadders[shopId] = [];
+        this._buildAndRegisterLadder(staticShop, this._shopDynLadders[shopId], {
+          id: `${shopId}_attic_ladder`,
+          kind: 'attic',
+          originX: sx,
+          originY: sy,
+          originZ: sz,
+          yaw,
+          localX: -1.65,
+          localZ: uZ + uD * 0.5,
+          localNormalX: 0,
+          localNormalZ: 1,
+          localBottomY: floorY + h + 0.06,
+          localTopY: floorY + h + uH + 0.24,
+          railOffset: 0.22,
+          hangOffset: 0.36,
+          dismountDepth: 0.85,
+          bottomExitDist: 0.72,
+          woodCol,
+          rungCol: '#7c4722'
+        });
 
         // 1) 건물 앞 황마 경사 천막 — 뒷단을 외벽 받침보 안으로 고정하고 앞 기둥은 지면 아래(-0.06m)까지 완전히 박아 띄움 제거
         const canopyMat = _getBurlapAwningMaterial(proj.order || 0);
@@ -4884,6 +5183,27 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         frontTie.rotation.z = Math.PI * 0.5;
         staticShop.add(frontTie);
 
+        // 상점 천막 위 보행 플랫폼(보관함 → 천막 위 → 2층 옥상 점프 등반 경로; 바닥 통행 시 passUnderY 아래로 자유 통과)
+        pushShopPlat(localBoxToWorldPlat(-2.95, 2.95, d * 0.5 + 0.05, d * 0.5 + 2.05, {
+          topY: sy + floorY + 2.66,
+          passUnderY: sy + floorY + 2.00
+        }));
+
+        // 상점 옥상 아래 우측 전면 밟고 올라가는 목재 보관함 세트(닫힌 발판 + 열린 천·토기 보관함) & 2층 다락방 아래 보관함
+        this._placeShopChestBox(staticShop, pushShopPlat, localBoxToWorldPlat, sx, sy, sz, cosY, sinY, {
+          kind: `${shopId}_front_closed`, open: false, scale: 1.0, seed: 610 + proj.order * 11,
+          localX: 2.15, localY: 0, localZ: d * 0.5 + 1.62
+        });
+        this._placeShopChestBox(staticShop, pushShopPlat, localBoxToWorldPlat, sx, sy, sz, cosY, sinY, {
+          kind: `${shopId}_front_open`, open: true, scale: 0.96, seed: 615 + proj.order * 11,
+          localX: 2.18, localY: 0, localZ: d * 0.5 + 0.68
+        });
+        this._placeShopChestBox(staticShop, pushShopPlat, localBoxToWorldPlat, sx, sy, sz, cosY, sinY, {
+          kind: `${shopId}_terrace_2f`, open: false, scale: 1.0, seed: 620 + proj.order * 11,
+          localX: 2.05, localY: floorY + h + 0.06, localZ: uZ + uD * 0.5 + 0.52,
+          passUnderY: sy + floorY + h - 0.55
+        });
+
         // 2) 카운터 천 보자기 + 좌측 보조 진열 탁자 + 대형 암포라
         staticShop.add(
           mkOrg(1.55, 0.04, 0.48, proj.awningColor || '#b91c1c', 0, floorY + 1.03, 2.00, 460, false),
@@ -4896,7 +5216,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         );
         if (typeof createBuildingAmphoraProp === 'function') {
           const jarR = createBuildingAmphoraProp(1.05, '#c26533', '#8f471e');
-          jarR.position.set(2.05, floorY, d * 0.5 + 0.68);
+          jarR.position.set(1.38, floorY, d * 0.5 + 0.42);
           const jarL = createBuildingAmphoraProp(0.82, '#b86232', '#7c3a18');
           jarL.position.set(-2.35, floorY, d * 0.5 + 1.46);
           staticShop.add(jarR, jarL);
@@ -5017,6 +5337,11 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this._futureShopDynColliders = [];
       this._marketStreetDynColliders = [];
       this._marketStreetDynPlatforms = [];
+      this._placedChestMeta = Array.isArray(this._placedChestMeta)
+        ? this._placedChestMeta.filter(m => m && !String(m.kind || '').startsWith('street_'))
+        : [];
+      if (!this._marketStreetDynLadders) this._marketStreetDynLadders = [];
+      this._clearLadderList(this._marketStreetDynLadders);
       if (!this._marketStreetDynWallMeshes) this._marketStreetDynWallMeshes = [];
       this._clearWallMeshBucket(this._marketStreetDynWallMeshes);
 
@@ -5226,6 +5551,20 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         const bGrp = new THREE.Group();
         bGrp.position.set(x, by, z);
         bGrp.rotation.y = yaw || 0;
+        const cyaw = yaw || 0;
+        const sinY = Math.sin(cyaw), cosY = Math.cos(cyaw);
+        const toWorldRect = (lx0, lx1, lz0, lz1, extra) => {
+          const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([lx, lz]) => ({
+            wx: x + lx * cosY + lz * sinY,
+            wz: z - lx * sinY + lz * cosY
+          }));
+          return Object.assign({
+            minX: Math.min(...pts.map(p => p.wx)),
+            maxX: Math.max(...pts.map(p => p.wx)),
+            minZ: Math.min(...pts.map(p => p.wz)),
+            maxZ: Math.max(...pts.map(p => p.wz))
+          }, extra);
+        };
 
         const uW = w * 0.90;
         const uH = 2.70;
@@ -5314,7 +5653,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             const j1 = createBuildingAmphoraProp(0.95, '#c26533', '#8f471e');
             j1.position.set(-2.25, 0, d * 0.5 + 0.65);
             const j2 = createBuildingAmphoraProp(0.80, '#b86232', '#7c3a18');
-            j2.position.set(2.25, 0, d * 0.5 + 0.58);
+            j2.position.set(-1.35, 0, d * 0.5 + 0.58);
             decStatic.add(j1, j2);
           }
           const wallPlaque = _createWallEmblemPlaque(closedShopSymbol);
@@ -5381,7 +5720,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             const cwJar = createBuildingAmphoraProp(0.92, '#f1ece1', '#d6cbb8');
             cwJar.position.set(-2.0, 0, d * 0.5 + 0.92);
             const crJar = createBuildingAmphoraProp(0.84, '#c26533', '#8f471e');
-            crJar.position.set(2.0, 0, d * 0.5 + 0.88);
+            crJar.position.set(1.42, 0, d * 0.5 + 0.42);
             decStatic.add(cwJar, crJar);
           }
           const craftPlaque = _createWallEmblemPlaque('craft');
@@ -5426,19 +5765,113 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             mkDec(1.18, 0.16, 0.26, '#5c3114', 1.4, 2.78, d * 0.5 + 0.10, 824)
           );
           if (ladder) {
-            [-0.28, 0.28].forEach(lx => {
-              decStatic.add(createLowPolyMesh(new THREE.CylinderGeometry(0.05, 0.055, h + 0.5, 5), woodCol, 2.15 + lx, (h + 0.5) * 0.5, d * 0.5 + 0.24, false));
+            this._buildAndRegisterLadder(decStatic, this._marketStreetDynLadders, {
+              id: `street_1f_${Math.round(x * 10)}_${Math.round(z * 10)}`,
+              kind: '1f_roof',
+              originX: x,
+              originY: by,
+              originZ: z,
+              yaw: yaw || 0,
+              localX: 2.15,
+              localZ: d * 0.5,
+              localNormalX: 0,
+              localNormalZ: 1,
+              localBottomY: 0,
+              localTopY: h + 0.16,
+              railOffset: 0.24,
+              hangOffset: 0.38,
+              dismountDepth: 0.90,
+              bottomExitDist: 0.75,
+              woodCol,
+              rungCol: '#7c4722'
             });
-            for (let r = 0; r < 6; r++) {
-              const rung = createLowPolyMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 5), woodCol, 2.15, 0.65 + r * 0.62, d * 0.5 + 0.24, false);
-              rung.rotation.z = Math.PI * 0.5;
-              decStatic.add(rung);
-            }
           }
           if (typeof createBuildingAmphoraProp === 'function') {
             const dj = createBuildingAmphoraProp(0.90, '#c26533', '#8f471e');
             dj.position.set(0.3, 0, d * 0.5 + 0.52);
             decStatic.add(dj);
+          }
+        }
+        // 2층 다락방 옥상 등반용 목재 사다리 & 옥상/상가 밟기용 목재 보관함 배치
+        if (twoStory && (!backRow || ladder)) {
+          this._buildAndRegisterLadder(decStatic, this._marketStreetDynLadders, {
+            id: `street_attic_${Math.round(x * 10)}_${Math.round(z * 10)}`,
+            kind: 'attic',
+            originX: x,
+            originY: by,
+            originZ: z,
+            yaw: yaw || 0,
+            localX: -2.12,
+            localZ: uZ + uD * 0.5,
+            localNormalX: 0,
+            localNormalZ: 1,
+            localBottomY: h + 0.16,
+            localTopY: h + uH + 0.24,
+            railOffset: 0.22,
+            hangOffset: 0.36,
+            dismountDepth: 0.85,
+            bottomExitDist: 0.72,
+            woodCol,
+            rungCol: '#7c4722'
+          });
+        }
+        if (!backRow || ladder) {
+          if (closedShopSymbol) {
+            pushPlat(toWorldRect(-2.65, 2.65, d * 0.5 + 0.04, d * 0.5 + 1.02, { topY: by + 2.86, passUnderY: by + 2.15 }));
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_closed_open_${Math.round(x)}_${Math.round(z)}`, open: true, scale: 1.0, seed: bSeed + 701,
+              localX: 2.15, localY: 0, localZ: d * 0.5 + 1.44
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              open: false, scale: 1.0, seed: bSeed + 702, localX: 2.35, localY: 0, localZ: d * 0.5 + 0.56, noPlat: true
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_closed_top2_${Math.round(x)}_${Math.round(z)}`, open: false, scale: 1.0, seed: bSeed + 703,
+              localX: 2.35, localY: 0.84, localZ: d * 0.5 + 0.56
+            });
+          } else if (craftShop) {
+            pushPlat(toWorldRect(-2.65, 2.65, d * 0.5 + 0.04, d * 0.5 + 1.85, { topY: by + 2.86, passUnderY: by + 2.15 }));
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_craft_open_${Math.round(x)}_${Math.round(z)}`, open: true, scale: 1.0, seed: bSeed + 711,
+              localX: 2.15, localY: 0, localZ: d * 0.5 + 1.56
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              open: false, scale: 1.0, seed: bSeed + 712, localX: 2.32, localY: 0, localZ: d * 0.5 + 0.68, noPlat: true
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_craft_top2_${Math.round(x)}_${Math.round(z)}`, open: false, scale: 1.0, seed: bSeed + 713,
+              localX: 2.32, localY: 0.84, localZ: d * 0.5 + 0.68
+            });
+          } else if (!backRow && !ladder) {
+            // 사다리 없는 전열 상가 가옥: 3단 계단식 나무 보관함으로 2층 옥상 등반 가능
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_house_step1_${Math.round(x)}_${Math.round(z)}`, open: true, scale: 1.0, seed: bSeed + 721,
+              localX: 2.25, localY: 0, localZ: d * 0.5 + 1.46
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              open: false, scale: 1.0, seed: bSeed + 722, localX: 2.48, localY: 0, localZ: d * 0.5 + 0.56, noPlat: true
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_house_step2_${Math.round(x)}_${Math.round(z)}`, open: false, scale: 1.0, seed: bSeed + 723,
+              localX: 2.48, localY: 0.84, localZ: d * 0.5 + 0.56
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              open: false, scale: 1.0, seed: bSeed + 724, localX: 1.36, localY: 0, localZ: d * 0.5 + 0.56, noPlat: true
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              open: false, scale: 1.0, seed: bSeed + 725, localX: 1.36, localY: 0.84, localZ: d * 0.5 + 0.56, noPlat: true
+            });
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_house_step3_${Math.round(x)}_${Math.round(z)}`, open: false, scale: 1.0, seed: bSeed + 726,
+              localX: 1.36, localY: 1.68, localZ: d * 0.5 + 0.56
+            });
+          }
+          if (twoStory) {
+            this._placeShopChestBox(decStatic, pushPlat, toWorldRect, x, by, z, cosY, sinY, {
+              kind: `street_2f_chest_${Math.round(x)}_${Math.round(z)}`, open: false, scale: 1.0, seed: bSeed + 731,
+              localX: 2.10, localY: h + 0.16, localZ: uZ + uD * 0.5 + 0.52,
+              passUnderY: by + h - 0.55
+            });
           }
         }
         if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
@@ -5449,34 +5882,20 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         bGrp.add(decStatic);
         mGrp.add(bGrp);
 
-        const cyaw = yaw || 0;
-        if (backRow) {
+        if (backRow && !ladder) {
           const ac = Math.abs(Math.cos(cyaw)), as = Math.abs(Math.sin(cyaw));
           const hw = (w * 0.5) * ac + (d * 0.5) * as;
           const hd = (w * 0.5) * as + (d * 0.5) * ac;
           pushCol({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
         }
 
-        if (!backRow) {
+        if (!backRow || ladder) {
           // 1층은 높이 기반 platforms로 차단하고, 2층 앞쪽 테라스 전 구간 + 2층 옥상 자유 보행 허용
-          const sinY = Math.sin(cyaw), cosY = Math.cos(cyaw);
-          const toWorldRect = (lx0, lx1, lz0, lz1, extra) => {
-            const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([lx, lz]) => ({
-              wx: x + lx * cosY + lz * sinY,
-              wz: z - lx * sinY + lz * cosY
-            }));
-            return Object.assign({
-              minX: Math.min(...pts.map(p => p.wx)),
-              maxX: Math.max(...pts.map(p => p.wx)),
-              minZ: Math.min(...pts.map(p => p.wz)),
-              maxZ: Math.max(...pts.map(p => p.wz))
-            }, extra);
-          };
           pushPlat(toWorldRect(-w * 0.5 - 0.08, w * 0.5 + 0.08, -d * 0.5, d * 0.5, { topY: by + h + 0.16 }));
           pushPlat(toWorldRect(-w * 0.5, w * 0.5, d * 0.5 - 0.34, d * 0.5, { topY: by + h + 0.78, passUnderY: by + h - 0.55, wallOnly: true }));
           if (twoStory) {
             const roof2Y = by + h + uH + 0.24;
-            pushPlat(toWorldRect(-uW * 0.5 - 0.10, uW * 0.5 + 0.10, uZ - uD * 0.5 - 0.08, uZ + uD * 0.5 + 0.08, { topY: roof2Y, passUnderY: by + h - 0.55, wallOnly: true }));
+            pushPlat(toWorldRect(-uW * 0.5 - 0.10, uW * 0.5 + 0.10, uZ - uD * 0.5 - 0.08, uZ + uD * 0.5 + 0.08, { topY: roof2Y, passUnderY: by + h - 0.55 }));
           }
         }
         return { by, group: bGrp };
@@ -6511,7 +6930,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             <span class="text-2xl shrink-0">🚑</span>
             <div class="min-w-0">
               <div class="font-jua text-sm sm:text-base text-yellow-100 leading-tight">다친 사람이 있어요. 도와주세요!</div>
-              <div class="text-[11px] font-bold text-white/95 truncate">여리고 주막에서 도르가 헌금(0 / 900 달란트)이 시작되었어요!</div>
+              <div class="text-[11px] font-bold text-white/95 truncate">여리고 여관에서 도르가 헌금(0 / 900 달란트)이 시작되었어요!</div>
             </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -6537,7 +6956,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         }, 7000);
       }
       if (typeof playSfx === 'function') playSfx('boost');
-      if (typeof showToast === 'function') showToast('🚑 다친 사람이 있어요. 도와주세요! 여리고 주막에서 도르가 헌금이 시작되었어요!');
+      if (typeof showToast === 'function') showToast('🚑 다친 사람이 있어요. 도와주세요! 여리고 여관에서 도르가 헌금이 시작되었어요!');
     },
 
     startDorcasHealingCutscene() {
@@ -6551,7 +6970,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this.dorcasCutscene = {
         active: true,
         elapsed: 0,
-        duration: 5.8,
+        duration: 6.0,
         phase: 0,
         inn: inn || null,
         sparkleTimer: 0
@@ -6591,65 +7010,87 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         const bl = inn.bedLocalPos || { x: 1.75, y: 0.78, z: -1.25 };
         const pw = inn.patientWrap;
         const pm = inn.patient;
+        const ic = inn.innCenter || { x: 24, y: 0.25, z: 24 };
         let moving = false;
+
+        // 컷신 전 구간 캐릭터 본래 크기(1.0) 고정 — 축소 없이 카메라 시야 밖으로 걸어 나가며 퇴장
+        pw.scale.set(1, 1, 1);
 
         if (el < 1.3) {
           const p = Math.min(1, el / 1.3);
           const ease = 1 - Math.pow(1 - p, 2);
-          pw.position.set(bl.x + (0.45 - bl.x) * ease, bl.y + (0.08 - bl.y) * ease, bl.z + (-0.55 - bl.z) * ease);
+          pw.position.set(bl.x + (0.35 - bl.x) * ease, bl.y + (0.08 - bl.y) * ease, bl.z + (-0.45 - bl.z) * ease);
           pw.rotation.y = -Math.PI * 0.5 * (1 - ease);
           if (pm) {
             pm.rotation.x = -Math.PI * 0.5 * (1 - ease);
             pm.position.set(0, 0.12 * (1 - ease), 0.90 * (1 - ease));
           }
           if (subEl) subEl.textContent = '🩹 붕대가 풀리고 다친 이웃이 침상에서 일어나고 있어요!';
-        } else if (el < 2.2) {
-          const hop = Math.abs(Math.sin((el - 1.3) * 8.5)) * 0.24;
-          pw.position.set(0.45, 0.08 + hop, -0.55);
+          if (typeof camera !== 'undefined' && camera && camera.position) {
+            camera.position.set(ic.x, ic.y + 2.35, ic.z + 6.8);
+            if (typeof camera.lookAt === 'function') {
+              camera.lookAt(ic.x + pw.position.x, ic.y + pw.position.y + 1.0, ic.z + pw.position.z);
+            }
+          }
+        } else if (el < 2.1) {
+          const p = Math.min(1, (el - 1.3) / 0.8);
+          const hop = Math.abs(Math.sin((el - 1.3) * 8.5)) * 0.22;
+          pw.position.set(0.35, 0.08 + hop, -0.45);
           pw.rotation.y = 0;
           if (pm) {
             pm.rotation.x = 0;
             pm.position.set(0, 0, 0);
           }
           if (subEl) subEl.textContent = '🙌 "도르가 사랑 헌금으로 건강해졌어요! 정말 감사해요!"';
-        } else if (el < 4.6) {
+          if (typeof camera !== 'undefined' && camera && camera.position) {
+            const easeCam = 1 - Math.pow(1 - p, 2);
+            const camX = ic.x + (-3.8) * easeCam;
+            const camY = ic.y + 2.35 + (0.10 * easeCam);
+            const camZ = ic.z + 6.8 + (1.0 * easeCam);
+            camera.position.set(camX, camY, camZ);
+            if (typeof camera.lookAt === 'function') {
+              const lx = ic.x + pw.position.x * (1 - easeCam);
+              const ly = ic.y + 1.15;
+              const lz = ic.z + pw.position.z + (5.0 - pw.position.z) * easeCam;
+              camera.lookAt(lx, ly, lz);
+            }
+          }
+        } else if (el < 4.2) {
           moving = true;
-          const p = Math.min(1, (el - 2.2) / 2.4);
-          pw.position.set(0.45 * (1 - p), 0.08, -0.55 + (6.8 - (-0.55)) * p);
+          const p = Math.min(1, (el - 2.1) / 2.1);
+          pw.position.set(0.35 * (1 - p), 0.08, -0.45 + (6.5 - (-0.45)) * p);
           pw.rotation.y = 0;
-          if (subEl) subEl.textContent = '🚶‍♂️ 건강해진 이웃이 여리고 주막 문 밖으로 힘차게 걸어 나가요!';
+          if (subEl) subEl.textContent = '🚶‍♂️ 건강해진 이웃이 여리고 여관 문 밖으로 힘차게 걸어 나가요!';
+          if (typeof camera !== 'undefined' && camera && camera.position) {
+            camera.position.set(ic.x - 3.8, ic.y + 2.45, ic.z + 7.8);
+            if (typeof camera.lookAt === 'function') {
+              camera.lookAt(ic.x, ic.y + 1.15, ic.z + 5.0);
+            }
+          }
         } else {
           moving = true;
-          const p = Math.min(1, (el - 4.6) / 1.2);
-          pw.position.set(0, 0.08, 6.8 + p * 4.2);
-          pw.rotation.y = 0;
-          const sc = Math.max(0.05, p > 0.45 ? 1 - (p - 0.45) / 0.55 : 1);
-          pw.scale.setScalar(sc);
-          if (subEl) subEl.textContent = '✨ 기쁨으로 인사하며 새 삶을 향해 떠나갔어요!';
+          const p = Math.min(1, (el - 4.2) / 1.8);
+          const offX = 8.5 * p;
+          const offZ = 6.5 + 10.0 * p;
+          pw.position.set(offX, 0.08, offZ);
+          pw.rotation.y = Math.atan2(8.5, 10.0);
+          if (subEl) subEl.textContent = '✨ 감사 인사를 전하며 새 삶을 향해 힘차게 걸어 나갔어요!';
+          if (typeof camera !== 'undefined' && camera && camera.position) {
+            camera.position.set(ic.x - 3.8, ic.y + 2.45, ic.z + 7.8);
+            if (typeof camera.lookAt === 'function') {
+              camera.lookAt(ic.x, ic.y + 1.15, ic.z + 5.0);
+            }
+          }
         }
 
         if (pm && typeof window.applyMiracleNpcLimbAnimation === 'function') {
           window.applyMiracleNpcLimbAnimation(pm, {
-            speed: moving ? 2.4 : 0,
+            speed: moving ? 2.6 : 0,
             isMoving: moving,
             strideFactor: 1.4,
             legAmp: moving ? 0.52 : 0,
             armAmp: moving ? 0.46 : 0.42
           }, safeDt);
-        }
-
-        const ic = inn.innCenter || { x: 24, y: 0.25, z: 24 };
-        const wx = ic.x + pw.position.x;
-        const wy = ic.y + pw.position.y;
-        const wz = ic.z + pw.position.z;
-        if (typeof camera !== 'undefined' && camera && camera.position) {
-          const camX = ic.x - 1.0;
-          const camY = ic.y + 2.7;
-          const camZ = Math.max(ic.z + 5.2, wz + 5.6);
-          camera.position.set(camX, camY, camZ);
-          if (typeof camera.lookAt === 'function') {
-            camera.lookAt(wx, wy + 1.0, wz);
-          }
         }
       }
 
@@ -7241,6 +7682,63 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       return m;
     },
 
+    _createTautRopeMesh(p1, p2, radius = 0.052, colorHex = '#a68358', sag = 0.10, segs = 8) {
+      const grp = new THREE.Group();
+      if (typeof THREE === 'undefined') return grp;
+      const up = new THREE.Vector3(0, 1, 0);
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        pts.push(new THREE.Vector3(
+          p1.x + (p2.x - p1.x) * t,
+          p1.y + (p2.y - p1.y) * t - Math.sin(t * Math.PI) * sag,
+          p1.z + (p2.z - p1.z) * t
+        ));
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const dir = new THREE.Vector3().subVectors(b, a);
+        const len = dir.length();
+        if (len < 0.001) continue;
+        const segMesh = createLowPolyMesh(
+          new THREE.CylinderGeometry(radius, radius, len + 0.012, 5),
+          colorHex,
+          (a.x + b.x) * 0.5,
+          (a.y + b.y) * 0.5,
+          (a.z + b.z) * 0.5,
+          false
+        );
+        segMesh.quaternion.setFromUnitVectors(up, dir.normalize());
+        grp.add(segMesh);
+      }
+      grp.userData._tautRope = {
+        p1: { x: p1.x, y: p1.y, z: p1.z },
+        p2: { x: p2.x, y: p2.y, z: p2.z },
+        sag,
+        points: pts.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }))
+      };
+      return grp;
+    },
+
+    _createStraightTimberMesh(p1, p2, rBottom = 0.10, rTop = 0.095, colorHex = '#7a5230') {
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = Math.max(0.01, dir.length());
+      const m = createLowPolyMesh(
+        new THREE.CylinderGeometry(rTop, rBottom, len + 0.04, 6),
+        colorHex,
+        (p1.x + p2.x) * 0.5,
+        (p1.y + p2.y) * 0.5,
+        (p1.z + p2.z) * 0.5,
+        true
+      );
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      m.userData._straightTimber = {
+        p1: { x: p1.x, y: p1.y, z: p1.z },
+        p2: { x: p2.x, y: p2.y, z: p2.z }
+      };
+      return m;
+    },
+
     buildDecorationsRoot() {
       if (this.decorRootGroup && typeof worldGroup !== 'undefined' && worldGroup) {
         worldGroup.remove(this.decorRootGroup);
@@ -7262,6 +7760,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       this._clearDecorDynamicColliders();
       this.decorBraziers = [];
       this._landmarkTreeGroup = null;
+      this._landmarkCanopyRopes = [];
       if (!this._registeredBrazierLightSlots) this._registeredBrazierLightSlots = new Set();
       while (root.children.length > 0) {
         const ch = root.children[0];
@@ -7369,14 +7868,56 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           m.userData.uvSeed = sd;
           return m;
         };
+        // 원형 거목 기단·벤치·줄기·뿌리 구역에 빈틈없는 원판형 보행 플랫폼 및 충돌체를 생성
+        const pushCircularDiscPlats = (radius, topY, segs = 24) => {
+          const dz = (2 * radius) / segs;
+          for (let i = 0; i < segs; i++) {
+            const z0 = -radius + i * dz;
+            const z1 = z0 + dz;
+            const zInner = (z0 > 0) ? z0 : ((z1 < 0) ? z1 : 0);
+            const halfX = Math.sqrt(Math.max(0.04, radius * radius - zInner * zInner));
+            pushDecorPlat({
+              minX: lx - halfX,
+              maxX: lx + halfX,
+              minZ: lz + z0 - 0.06,
+              maxZ: lz + z1 + 0.06,
+              topY
+            });
+          }
+        };
+        const pushCircularDiscCols = (radius) => {
+          // 얇은 띠 분할은 anti-stuck 탈출 시 인접 띠로 밀릴 수 있어, 원을 360° 감싸는 5개의 동심 박스 조합 사용
+          const rRatio = radius / 3.05;
+          [
+            [2.25, 2.25],
+            [2.72, 1.75],
+            [1.75, 2.72],
+            [3.00, 1.05],
+            [1.05, 3.00]
+          ].forEach(([hx, hz]) => {
+            pushDecorCol({
+              minX: lx - hx * rRatio,
+              maxX: lx + hx * rRatio,
+              minZ: lz - hz * rRatio,
+              maxZ: lz + hz * rRatio
+            });
+          });
+        };
 
-        // 1단계: 초대형 원형 모래기단(지름 18m) + 1단 돌벤치 + 동쪽(+X) 3단 돌계단 + 항아리/바구니/발판 소품
+        // 1단계: 초대형 원형 모래기단(지름 18m) + 1단 돌벤치(내부 석판 포함) + 동쪽(+X) 3단 돌계단 + 항아리/바구니/발판 소품
         if (lmCnt >= 1) {
           const basePad = createLowPolyMesh(new THREE.CylinderGeometry(8.95, 9.25, 0.44, 24), '#dfd0b1', 0, -0.02, 0, true);
           basePad.receiveShadow = true;
           const innerRim = createLowPolyMesh(new THREE.CylinderGeometry(6.95, 7.15, 0.14, 24), '#d2be98', 0, 0.21, 0, false);
           innerRim.receiveShadow = true;
-          lmRoot.add(basePad, innerRim);
+          const tier1Terrace = createLowPolyMesh(new THREE.CylinderGeometry(5.32, 5.46, 0.48, 24), '#dfd0b1', 0, 0.48, 0, true);
+          tier1Terrace.receiveShadow = true;
+          lmRoot.add(basePad, innerRim, tier1Terrace);
+
+          // 원형 기단 2겹 + 1단 테라스 전체 빈틈없는 원판형 보행 플랫폼
+          pushCircularDiscPlats(9.10, ly + 0.20, 24);
+          pushCircularDiscPlats(7.05, ly + 0.28, 24);
+          pushCircularDiscPlats(6.00, ly + 0.72, 24);
 
           // 외측 1단 석조 원형 벤치 (2단 엇갈림 조적 · 동쪽 +X 마을/우물 방향 출입 계단부 개방)
           const r1 = 5.40;
@@ -7393,37 +7934,19 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
               stoneRingGrp.add(mkRoundStone(1.10, cH, 1.18, col, Math.cos(ang) * r1, cY, Math.sin(ang) * r1, -ang + Math.PI * 0.5, sd));
             }
           }
-          // 동쪽(+X) 3단 넓은 돌계단 (1단 벤치 top = +0.72m 로 점프 없이 도보 등반)
+          // 동쪽(+X) 3단 넓은 돌계단 (시각 메쉬와 플랫폼 상단·겹침 1:1 정렬, 1단 테라스 top=+0.72m까지 연속 등반)
           [
-            { sx: 6.82, topY: 0.24, wZ: 4.20, dX: 0.82, sd: 851 },
-            { sx: 6.10, topY: 0.48, wZ: 3.95, dX: 0.80, sd: 852 },
-            { sx: 5.38, topY: 0.72, wZ: 3.70, dX: 0.80, sd: 853 }
+            { sx: 6.90, minX: 6.40, maxX: 7.40, topY: 0.36, wZ: 4.20, dX: 0.86, sd: 851 },
+            { sx: 6.14, minX: 5.64, maxX: 6.60, topY: 0.54, wZ: 3.98, dX: 0.86, sd: 852 },
+            { sx: 5.38, minX: 4.70, maxX: 5.88, topY: 0.72, wZ: 3.76, dX: 0.90, sd: 853 }
           ].forEach((st, si) => {
-            stoneRingGrp.add(mkRoundStone(st.dX, 0.24, st.wZ, stoneCols[si % stoneCols.length], st.sx, st.topY - 0.12, 0, 0, st.sd));
+            stoneRingGrp.add(mkRoundStone(st.dX, 0.26, st.wZ, stoneCols[si % stoneCols.length], st.sx, st.topY - 0.13, 0, 0, st.sd));
             pushDecorPlat({
-              minX: lx + st.sx - st.dX * 0.55,
-              maxX: lx + st.sx + st.dX * 0.55,
+              minX: lx + st.minX,
+              maxX: lx + st.maxX,
               minZ: lz - st.wZ * 0.5,
               maxZ: lz + st.wZ * 0.5,
               topY: ly + st.topY
-            });
-          });
-          // 1단 원형 돌벤치 보행/착석 플랫폼 (북·남·서 3면 연결 링)
-          [
-            { minX: -5.20, maxX:  5.20, minZ: -6.05, maxZ: -4.45 },
-            { minX: -5.20, maxX:  5.20, minZ:  4.45, maxZ:  6.05 },
-            { minX: -6.05, maxX: -4.45, minZ: -5.20, maxZ:  5.20 },
-            { minX:  3.90, maxX:  5.85, minZ: -4.90, maxZ: -1.80 },
-            { minX:  3.90, maxX:  5.85, minZ:  1.80, maxZ:  4.90 },
-            { minX: -5.45, maxX: -3.10, minZ: -5.45, maxZ: -3.10 },
-            { minX: -5.45, maxX: -3.10, minZ:  3.10, maxZ:  5.45 }
-          ].forEach(seg => {
-            pushDecorPlat({
-              minX: lx + seg.minX,
-              maxX: lx + seg.maxX,
-              minZ: lz + seg.minZ,
-              maxZ: lz + seg.maxZ,
-              topY: ly + 0.72
             });
           });
 
@@ -7461,37 +7984,23 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             for (let i = 0; i < cnt2; i++) {
               const ang = ((i + (row === 1 ? 0.5 : 0)) / cnt2) * Math.PI * 2;
               const diffPosX = Math.atan2(Math.sin(ang), Math.cos(ang));
-              if (Math.abs(diffPosX) < 0.34) continue;
+              if (Math.abs(diffPosX) < 0.42) continue;
               const sd = 920 + row * 37 + i * 9;
               const col = stoneCols[Math.floor(lHash(sd) * stoneCols.length) % stoneCols.length];
               stoneRingGrp.add(mkRoundStone(1.00, cH, 1.04, col, Math.cos(ang) * r2, cY, Math.sin(ang) * r2, -ang + Math.PI * 0.5, sd));
             }
           }
-          // 1단에서 2단 앞턱으로 오르는 중간 돌계단 (+X 정면)
-          stoneRingGrp.add(mkRoundStone(1.15, 0.24, 2.85, stoneCols[1], 3.72, 0.92, 0, 0, 965));
+          // 1단에서 2단 앞턱으로 오르는 중간 돌계단 (+X 정면 · 1단/2단 테라스와 완전 겹침 연결)
+          stoneRingGrp.add(mkRoundStone(1.25, 0.26, 2.95, stoneCols[1], 3.95, 0.91, 0, 0, 965));
 
           const planterSoil = createLowPolyMesh(new THREE.CylinderGeometry(2.98, 3.12, 1.05, 18), '#5c432c', 0, 0.62, 0, true);
           const planterTop = createLowPolyMesh(new THREE.CylinderGeometry(2.90, 2.98, 0.16, 18), '#4b3623', 0, 1.12, 0, false);
           lmRoot.add(planterSoil, planterTop);
 
-          // 2단 벤치 등반 플랫폼 (topY = ly + 1.36)
-          [
-            { minX: -3.50, maxX:  3.50, minZ: -4.25, maxZ: -2.95 },
-            { minX: -3.50, maxX:  3.50, minZ:  2.95, maxZ:  4.25 },
-            { minX: -4.25, maxX: -2.95, minZ: -3.50, maxZ:  3.50 },
-            { minX:  2.55, maxX:  4.05, minZ: -3.45, maxZ: -1.15 },
-            { minX:  2.55, maxX:  4.05, minZ:  1.15, maxZ:  3.45 }
-          ].forEach(seg => {
-            pushDecorPlat({
-              minX: lx + seg.minX,
-              maxX: lx + seg.maxX,
-              minZ: lz + seg.minZ,
-              maxZ: lz + seg.maxZ,
-              topY: ly + 1.36
-            });
-          });
+          // 2단 벤치 · 화단 전체 빈틈없는 원판형 보행 플랫폼 (topY = ly + 1.36)
+          pushCircularDiscPlats(4.20, ly + 1.36, 24);
           // 전면 1단 → 2단 연결 중간 턱 플랫폼 (topY = ly + 1.04)
-          pushDecorPlat({ minX: lx + 2.85, maxX: lx + 4.55, minZ: lz - 1.65, maxZ: lz + 1.65, topY: ly + 1.04 });
+          pushDecorPlat({ minX: lx + 3.20, maxX: lx + 4.85, minZ: lz - 1.65, maxZ: lz + 1.65, topY: ly + 1.04 });
         }
 
         if (stoneRingGrp.children.length > 0) {
@@ -7599,7 +8108,8 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           }
           lmRoot.add(treeGrp);
           this._landmarkTreeGroup = treeGrp;
-          pushDecorCol({ minX: lx - 2.05, maxX: lx + 2.05, minZ: lz - 2.05, maxZ: lz + 2.05 });
+          // 거목 중심 줄기 + 8개 뿌리 전체(r <= 2.95m)를 360° 빈틈없이 보호해 기둥·뿌리 속 빠짐 차단
+          pushCircularDiscCols(3.05, 18);
         }
 
         // 4~6단계: 거목 줄기(y=6.20m)에서 뻗어 나오는 캐릭터 키(2.23m)보다 훨씬 높은 대형 방사형 천막 3기 (남·서·북, 처마 하단 ≥ 3.86m)
@@ -7629,27 +8139,23 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
               const wrap = createLowPolyMesh(new THREE.TorusGeometry(0.22, 0.065, 5, 8), '#a68358', px, 4.26, pz, false);
               wrap.rotation.x = Math.PI * 0.5;
               lmRoot.add(pole, wrap);
-              pushDecorCol({ minX: lx + px - 0.32, maxX: lx + px + 0.32, minZ: lz + pz - 0.32, maxZ: lz + pz + 0.32 });
+              pushDecorCol({ minX: lx + px - 0.52, maxX: lx + px + 0.52, minZ: lz + pz - 0.52, maxZ: lz + pz + 0.52 });
 
-              // 나무 줄기 매듭 -> 기둥 상단 밧줄
-              if (typeof createBranchSegmentMesh === 'function') {
-                lmRoot.add(createBranchSegmentMesh(
-                  new THREE.Vector3(Math.cos(pa) * 1.42, 6.22, Math.sin(pa) * 1.42),
-                  new THREE.Vector3(px, 4.30, pz),
-                  0.065, 0.055, '#a68358', cs.seed + 7, false
-                ));
-              }
+              // 나무 줄기 매듭 -> 기둥 상단 밧줄 (좌우 꼬임 없이 팽팽하게, 자연스러운 미세 처짐만 적용)
+              const ropeStart = new THREE.Vector3(Math.cos(pa) * 1.42, 6.24, Math.sin(pa) * 1.42);
+              const ropeEnd = new THREE.Vector3(px, 4.30, pz);
+              const ropeMesh = this._createTautRopeMesh(ropeStart, ropeEnd, 0.052, '#a68358', 0.10, 8);
+              lmRoot.add(ropeMesh);
+              this._landmarkCanopyRopes.push(ropeMesh);
               return [px, 4.28, pz];
             });
-            // 두 기둥을 잇는 외곽 가로목 (중앙 호 꺾임 보강)
+            // 두 기둥을 잇는 외곽 가로목 (일직선 목재 들보)
             const angMid = (cs.angStart + cs.angEnd) * 0.5;
             const midPt = [Math.cos(angMid) * (poleR + 0.16), 4.28, Math.sin(angMid) * (poleR + 0.16)];
-            if (typeof createBranchSegmentMesh === 'function') {
-              lmRoot.add(
-                createBranchSegmentMesh(new THREE.Vector3(...polePts[0]), new THREE.Vector3(...midPt), 0.105, 0.095, '#7a5230', cs.seed + 11, false),
-                createBranchSegmentMesh(new THREE.Vector3(...midPt), new THREE.Vector3(...polePts[1]), 0.095, 0.105, '#7a5230', cs.seed + 13, false)
-              );
-            }
+            lmRoot.add(
+              this._createStraightTimberMesh(new THREE.Vector3(...polePts[0]), new THREE.Vector3(...midPt), 0.105, 0.095, '#7a5230'),
+              this._createStraightTimberMesh(new THREE.Vector3(...midPt), new THREE.Vector3(...polePts[1]), 0.095, 0.105, '#7a5230')
+            );
           }
         }
 
@@ -8522,7 +9028,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           dist: dOffer
         };
       }
-      // 4-2) 여리고 주막 도르가 헌금함 (21.4, 28.9) 및 주막 병상 (25.15, 23.65)
+      // 4-2) 여리고 여관 도르가 헌금함 (21.4, 28.9) 및 여관 병상 (25.15, 23.65)
       if (ACTIVITY_SPOTS.dorcas) {
         const dPos = ACTIVITY_SPOTS.dorcas.pos;
         const bPos = ACTIVITY_SPOTS.dorcas.bedPos;
@@ -8534,6 +9040,10 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
           return {
             kind: 'offer_dorcas',
             availableTalents: econ.availableTalents,
+            status: econ.dorcasStatus,
+            offered: econ.dorcasCycleOffered,
+            target: econ.dorcasTarget || DORCAS_TARGET_TALENTS,
+            daysLeft: econ.dorcasDaysLeft,
             dorcasStatus: econ.dorcasStatus,
             dorcasCycleOffered: econ.dorcasCycleOffered,
             dorcasRemain: econ.dorcasRemain,
@@ -9328,7 +9838,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
       if (txt.includes('생선') || txt.includes('물고기') || txt.includes('낚시')) return 'fish';
       if (txt.includes('양젖') || txt.includes('치즈')) return 'milk';
       if (txt.includes('양털') || txt.includes('옷가게')) return 'wool';
-      if (txt.includes('도르가') || txt.includes('다친') || txt.includes('주막')) return 'dorcas';
+      if (txt.includes('도르가') || txt.includes('다친') || txt.includes('여관') || txt.includes('주막')) return 'dorcas';
       if (txt.includes('성전') || txt.includes('헌금')) return 'temple';
       if (txt.includes('거목')) return 'decor_landmark_tree';
       if (txt.includes('화로')) return 'decor_braziers';
@@ -9374,7 +9884,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
                 <button type="button" role="tab" data-vtab="coop" onclick="window.MiracleMpVillage.openJournalModal('coop')" class="mp-jn-tab"><span>🤝 오늘의 협동</span></button>
                 <button type="button" role="tab" data-vtab="footprints" onclick="window.MiracleMpVillage.openJournalModal('footprints')" class="mp-jn-tab"><span>🏘️ 마을 발자취</span></button>
                 <button type="button" role="tab" data-vtab="service" onclick="window.MiracleMpVillage.openJournalModal('service')" class="mp-jn-tab"><span>🎒 나의 섬김</span></button>
-                <button type="button" role="tab" data-vtab="news" onclick="window.MiracleMpVillage.openJournalModal('news')" class="mp-jn-tab"><span>💬 실시간 마을 소식</span><span class="mp-jn-tab-live">● 실시간</span></button>
+                <button type="button" role="tab" data-vtab="news" onclick="window.MiracleMpVillage.openJournalModal('news')" class="mp-jn-tab"><span>💬 실시간 마을 소식</span></button>
               </div>
               <div class="mp-jn-deco-flags" aria-hidden="true">
                 <span class="mp-jn-flag mp-jn-flag-orange"></span>
@@ -9586,7 +10096,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
             <div class="flex items-center justify-between gap-2 border-b-2 border-pink-300 pb-2 shrink-0">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="text-xl">💝</span>
-                <h2 class="font-jua text-base sm:text-lg text-pink-950 truncate">여리고 주막 · 도르가 사랑 헌금함</h2>
+                <h2 class="font-jua text-base sm:text-lg text-pink-950 truncate">여리고 여관 · 도르가 사랑 헌금함</h2>
               </div>
               <button type="button" onclick="window.MiracleMpVillage.closeDorcasOfferModal()"
                       class="mc-btn px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs shrink-0">닫기 ✕</button>
@@ -10286,6 +10796,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
                 </div>
                 <div class="font-jua mp-jn-card-sub text-amber-950">🪙 ${econ.offeredToTemple.toLocaleString()} / ${TEMPLE_TARGET_TALENTS.toLocaleString()} 헌금</div>
                 <div class="mp-jn-card-meta text-slate-600">공동기금 🪙<b>${econ.availableTalents} 달란트</b> 보유</div>
+                <div class="mp-jn-card-meta font-bold text-amber-800">🪙 성전 앞 헌금함에서 참여!</div>
                 <button type="button" data-locate-target="temple" onclick="window.MiracleMpVillage.locateBuilding('temple')"
                         class="mc-btn mp-jn-btn w-full bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm">📍 성전으로 가기 →</button>
               </div>
@@ -10297,7 +10808,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
         const dorcasCard = `
           <div class="mp-jn-card ${dorcasHealed ? 'border-emerald-400 bg-emerald-50/85' : 'bg-gradient-to-br from-pink-50/95 to-rose-50/95 border-pink-300'} space-y-2">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="mp-jn-card-title text-pink-950">💝 여리고 주막 · 도르가 사랑 헌금</span>
+              <span class="mp-jn-card-title text-pink-950">💝 여리고 여관 · 도르가 사랑 헌금</span>
               <span class="px-2 py-0.5 rounded-full ${dorcasHealed ? 'bg-emerald-200 text-emerald-950' : 'bg-pink-200 text-pink-950'} font-jua mp-jn-card-meta">
                 ${dorcasHealed ? `✅ 치유 완료 · ${Math.max(1, econ.dorcasDaysLeft || DORCAS_RESPAWN_DAYS)}일 후 재시작` : `${econ.dorcasCycle}회차 진행 ${econ.dorcasPct}%`}
               </span>
@@ -10315,7 +10826,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.21.0';
                     : '🌟 헌금할 때마다 마을 평판 상승 · 900달란트 달성 시 치유 컷신!'}
                 </div>
                 <button type="button" data-locate-target="dorcas" onclick="window.MiracleMpVillage.locateBuilding('dorcas')"
-                        class="mc-btn mp-jn-btn w-full bg-pink-400 hover:bg-pink-300 text-slate-950 shadow-sm">📍 주막 헌금함으로 가기 →</button>
+                        class="mc-btn mp-jn-btn w-full bg-pink-400 hover:bg-pink-300 text-slate-950 shadow-sm">📍 여관 헌금함으로 가기 →</button>
               </div>
             </div>
           </div>
