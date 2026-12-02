@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.26.0';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.27.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -3557,6 +3557,840 @@ function createKidShortSleeveArm(isLeft, shirtHex, cuffHex, skinHex, clubLogoKey
   return armGrp;
 }
 
+// =========================================================================
+// [에피소드 4 온라인 업그레이드 대원] 소프트 로우폴리 클레이 파츠 빌더 (2× 확대 조형 → 0.5× 축소 베이크)
+// - 기존 pathfinder / adventurer 대원은 100% 보존하고, 신규 V2 캐릭터(pathfinder_v2 · adventurer_v2) 전용 파츠 제공
+// - 오른쪽 어깨 소매 클럽 심볼 패치(pathfinder_logo / adventurer_logo) 동일 적용
+// =========================================================================
+const CLUB_V2_PALETTES = {
+  pathfinder_v2: {
+    clubKey: 'pathfinder',
+    scale: 0.84,
+    skin: '#eab892',
+    skinShade: '#dc9f74',
+    hair: '#6b4528',
+    hairDark: '#56361d',
+    eye: '#241913',
+    brow: '#52341c',
+    mouth: '#bd7d66',
+    shirt: '#4e84b4',
+    shirtTrim: '#3f6f9c',
+    shorts: '#bca479',
+    shortsPocket: '#ab9266',
+    shortsFlap: '#c8b288',
+    belt: '#764f30',
+    buckle: '#cbd5e1',
+    watchBand: '#374151',
+    watchCase: '#262d36',
+    watchFace: '#6b8fa8',
+    sock: '#f4f2ec',
+    shoe: '#4474a6',
+    shoeTrim: '#f8fafc',
+    shoeOutsole: '#d8dee6'
+  },
+  adventurer_v2: {
+    clubKey: 'adventurer',
+    scale: 0.75,
+    skin: '#f0c19d',
+    skinShade: '#e3ad86',
+    blush: '#e89b86',
+    hair: '#6e4729',
+    hairDark: '#59371e',
+    eye: '#241913',
+    eyeShine: '#ffffff',
+    brow: '#55361d',
+    mouth: '#c48069',
+    shirt: '#f5cf47',
+    shirtTrim: '#e2b832',
+    shorts: '#3e5a78',
+    shortsCuff: '#617e9c',
+    shortsPocket: '#354f6b',
+    watchBezel: '#d4dce6',
+    watchFace: '#f1f5f9',
+    watchCols: ['#ef4444', '#facc15', '#22c55e', '#3b82f6'],
+    sock: '#f4f2ec',
+    shoe: '#d84840',
+    shoeTrim: '#f8fafc',
+    shoeOutsole: '#d8dee6'
+  }
+};
+
+function buildClubV2ScaledLoftGeo(colProfile, ringSpecs2x, apexTop2x, apexBot2x, bakeScale = 0.5) {
+  const cols = colProfile.length;
+  const rings = ringSpecs2x.map(sp => {
+    const row = [];
+    const xOff = sp.xOff || 0;
+    const zOff = sp.zOff || 0;
+    for (let c = 0; c < cols; c++) {
+      row.push([
+        (colProfile[c][0] * sp.rx + xOff) * bakeScale,
+        sp.y * bakeScale,
+        (colProfile[c][1] * sp.rz + zOff) * bakeScale
+      ]);
+    }
+    return row;
+  });
+
+  const topP = [apexTop2x[0] * bakeScale, apexTop2x[1] * bakeScale, apexTop2x[2] * bakeScale];
+  const botP = [apexBot2x[0] * bakeScale, apexBot2x[1] * bakeScale, apexBot2x[2] * bakeScale];
+  const v = [];
+  for (let c = 0; c < cols; c++) {
+    const cn = (c + 1) % cols;
+    pushTriangle(v, topP, rings[0][c], rings[0][cn]);
+    pushTriangle(v, botP, rings[rings.length - 1][cn], rings[rings.length - 1][c]);
+  }
+  for (let r = 0; r < rings.length - 1; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cn = (c + 1) % cols;
+      pushQuad(v, rings[r][c], rings[r + 1][c], rings[r + 1][cn], rings[r][cn]);
+    }
+  }
+  return markCachedGeo(buildBufferGeoFromTriangles(v));
+}
+
+function buildClubV2CurvedTuftGeo(len2x, rx2x, rz2x, arcZ2x = 0.08, bakeScale = 0.5) {
+  // 2배 조형 공간에서 6각 다단 곡면 헤어 가닥 생성 후 0.5× 축소 베이크
+  const colP = [
+    [ 0.00,  1.00],
+    [ 0.86,  0.42],
+    [ 0.86, -0.45],
+    [ 0.00, -1.00],
+    [-0.86, -0.45],
+    [-0.86,  0.42]
+  ];
+  const rSpecs = [
+    { y:  0.00,          rx: rx2x * 0.86, rz: rz2x * 0.86, zOff: -0.02 },
+    { y: -len2x * 0.34,  rx: rx2x * 1.06, rz: rz2x * 1.00, zOff:  arcZ2x * 0.72 },
+    { y: -len2x * 0.72,  rx: rx2x * 0.74, rz: rz2x * 0.68, zOff:  arcZ2x * 1.00 }
+  ];
+  return buildClubV2ScaledLoftGeo(
+    colP,
+    rSpecs,
+    [0, 0.06, -0.02],
+    [0, -len2x, arcZ2x * 0.88],
+    bakeScale
+  );
+}
+
+const _clubV2HeadGeoCache = {};
+function getClubV2HeadGeo(variant) {
+  if (_clubV2HeadGeoCache[variant]) return _clubV2HeadGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const colProfile = [
+    [ 0.00,  1.00],
+    [ 0.57,  0.91],
+    [ 0.94,  0.46],
+    [ 1.00, -0.10],
+    [ 0.71, -0.76],
+    [ 0.00, -1.00],
+    [-0.71, -0.76],
+    [-1.00, -0.10],
+    [-0.94,  0.46],
+    [-0.57,  0.91]
+  ];
+  // 2배 확대 조형 좌표(bakeScale = 0.5 적용)
+  const ringSpecs2x = isAdv ? [
+    { y:  0.46, rx: 0.48, rz: 0.47, zOff: -0.02 },
+    { y:  0.26, rx: 0.56, rz: 0.52, zOff:  0.00 },
+    { y:  0.02, rx: 0.59, rz: 0.53, zOff:  0.01 },
+    { y: -0.18, rx: 0.58, rz: 0.52, zOff:  0.02 },
+    { y: -0.35, rx: 0.44, rz: 0.43, zOff:  0.04 },
+    { y: -0.46, rx: 0.22, rz: 0.26, zOff:  0.06 }
+  ] : [
+    { y:  0.47, rx: 0.45, rz: 0.45, zOff: -0.02 },
+    { y:  0.27, rx: 0.53, rz: 0.50, zOff:  0.00 },
+    { y:  0.02, rx: 0.54, rz: 0.51, zOff:  0.00 },
+    { y: -0.17, rx: 0.51, rz: 0.48, zOff:  0.01 },
+    { y: -0.34, rx: 0.36, rz: 0.39, zOff:  0.04 },
+    { y: -0.47, rx: 0.17, rz: 0.23, zOff:  0.07 }
+  ];
+  const geo = buildClubV2ScaledLoftGeo(
+    colProfile,
+    ringSpecs2x,
+    [0, isAdv ? 0.56 : 0.57, -0.03],
+    [0, isAdv ? -0.49 : -0.50, 0.04],
+    0.5
+  );
+  _clubV2HeadGeoCache[variant] = geo;
+  return geo;
+}
+
+const _clubV2HairCapGeoCache = {};
+function getClubV2HairCapGeo(variant) {
+  if (_clubV2HairCapGeoCache[variant]) return _clubV2HairCapGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const colP = [
+    [ 0.00,  1.00],
+    [ 0.58,  0.90],
+    [ 0.96,  0.44],
+    [ 1.00, -0.12],
+    [ 0.73, -0.76],
+    [ 0.00, -1.00],
+    [-0.73, -0.76],
+    [-1.00, -0.12],
+    [-0.96,  0.44],
+    [-0.58,  0.90]
+  ];
+  const fz = (c) => (c === 0 || c === 1 || c === 9);
+  const s = isAdv ? 1.06 : 1.0;
+  // 앞이마 라인은 높이(y = +0.26) 올라가고 귀·뒤통수는 두상을 부드럽게 감싸 내려오는 닫힌 쉘
+  const outer2x = [
+    { y: 0.56, yF: 0.56, rx: 0.34 * s, rz: 0.34 * s, zOff: -0.05 },
+    { y: 0.42, yF: 0.40, rx: 0.55 * s, rz: 0.53 * s, zOff: -0.05 },
+    { y: 0.20, yF: 0.25, rx: 0.60 * s, rz: 0.56 * s, zOff: -0.06 },
+    { y: -0.06, yF: 0.21, rx: 0.59 * s, rz: 0.54 * s, zOff: -0.08 },
+    { y: -0.32, yF: 0.16, rx: 0.49 * s, rz: 0.46 * s, zOff: -0.10 }
+  ];
+  const inner2x = outer2x.map((sp, ri) => ({
+    y: sp.y - (ri === 0 ? 0.08 : 0.02),
+    yF: sp.yF - (ri === 0 ? 0.08 : 0.02),
+    rx: sp.rx * 0.76,
+    rz: sp.rz * 0.76,
+    zOff: sp.zOff + 0.02
+  }));
+
+  const cols = colP.length;
+  const rows = outer2x.length;
+  const makeGrid = (specs) => specs.map(sp => colP.map((cp, c) => [
+    cp[0] * sp.rx * 0.5,
+    (fz(c) ? sp.yF : sp.y) * 0.5,
+    (cp[1] * sp.rz + sp.zOff) * 0.5
+  ]));
+  const oGrid = makeGrid(outer2x);
+  const iGrid = makeGrid(inner2x);
+  const apexO = [0, 0.315, -0.025];
+  const apexI = [0, 0.250, -0.015];
+  const v = [];
+  for (let c = 0; c < cols; c++) {
+    const cn = (c + 1) % cols;
+    pushTriangle(v, apexO, oGrid[0][c], oGrid[0][cn]);
+    pushTriangle(v, apexI, iGrid[0][cn], iGrid[0][c]);
+  }
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cn = (c + 1) % cols;
+      pushQuad(v, oGrid[r][c], oGrid[r + 1][c], oGrid[r + 1][cn], oGrid[r][cn]);
+      pushQuad(v, iGrid[r][c], iGrid[r][cn], iGrid[r + 1][cn], iGrid[r + 1][c]);
+    }
+  }
+  const last = rows - 1;
+  for (let c = 0; c < cols; c++) {
+    const cn = (c + 1) % cols;
+    pushQuad(v, oGrid[last][c], iGrid[last][c], iGrid[last][cn], oGrid[last][cn]);
+  }
+  const geo = markCachedGeo(buildBufferGeoFromTriangles(v));
+  _clubV2HairCapGeoCache[variant] = geo;
+  return geo;
+}
+
+let _clubV2BangTuftGeo = null;
+function getClubV2BangTuftGeo() {
+  if (_clubV2BangTuftGeo) return _clubV2BangTuftGeo;
+  _clubV2BangTuftGeo = buildClubV2CurvedTuftGeo(0.50, 0.145, 0.088, 0.065, 0.5);
+  return _clubV2BangTuftGeo;
+}
+
+let _clubV2SpikeTuftGeo = null;
+function getClubV2SpikeTuftGeo() {
+  if (_clubV2SpikeTuftGeo) return _clubV2SpikeTuftGeo;
+  _clubV2SpikeTuftGeo = buildClubV2CurvedTuftGeo(0.46, 0.155, 0.105, -0.04, 0.5);
+  return _clubV2SpikeTuftGeo;
+}
+
+const _clubV2ShirtGeoCache = {};
+function getClubV2ShirtGeo(variant) {
+  if (_clubV2ShirtGeoCache[variant]) return _clubV2ShirtGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const colP = [
+    [ 0.00,  1.00],
+    [ 0.62,  0.88],
+    [ 0.96,  0.42],
+    [ 1.00, -0.08],
+    [ 0.72, -0.78],
+    [ 0.00, -1.00],
+    [-0.72, -0.78],
+    [-1.00, -0.08],
+    [-0.96,  0.42],
+    [-0.62,  0.88]
+  ];
+  const ringSpecs2x = isAdv ? [
+    { y: 3.06, rx: 0.34, rz: 0.27, zOff:  0.00 },
+    { y: 2.90, rx: 0.52, rz: 0.36, zOff:  0.00 },
+    { y: 2.52, rx: 0.53, rz: 0.40, zOff:  0.01 },
+    { y: 2.12, rx: 0.52, rz: 0.40, zOff:  0.01 },
+    { y: 1.74, rx: 0.55, rz: 0.42, zOff:  0.00 }
+  ] : [
+    { y: 3.10, rx: 0.33, rz: 0.26, zOff:  0.00 },
+    { y: 2.94, rx: 0.52, rz: 0.36, zOff:  0.00 },
+    { y: 2.54, rx: 0.51, rz: 0.38, zOff:  0.01 },
+    { y: 2.14, rx: 0.47, rz: 0.36, zOff:  0.00 },
+    { y: 1.78, rx: 0.49, rz: 0.37, zOff:  0.00 }
+  ];
+  const geo = buildClubV2ScaledLoftGeo(
+    colP,
+    ringSpecs2x,
+    [0, isAdv ? 3.10 : 3.14, 0],
+    [0, isAdv ? 1.74 : 1.78, 0],
+    0.5
+  );
+  _clubV2ShirtGeoCache[variant] = geo;
+  return geo;
+}
+
+const _clubV2ShortsHipGeoCache = {};
+function getClubV2ShortsHipGeo(variant) {
+  if (_clubV2ShortsHipGeoCache[variant]) return _clubV2ShortsHipGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const colP = [
+    [ 0.00,  1.00],
+    [ 0.60,  0.90],
+    [ 0.96,  0.44],
+    [ 1.00, -0.06],
+    [ 0.72, -0.78],
+    [ 0.00, -1.00],
+    [-0.72, -0.78],
+    [-1.00, -0.06],
+    [-0.96,  0.44],
+    [-0.60,  0.90]
+  ];
+  const ringSpecs2x = isAdv ? [
+    { y: 1.84, rx: 0.52, rz: 0.39, zOff: 0 },
+    { y: 1.58, rx: 0.53, rz: 0.41, zOff: 0 },
+    { y: 1.36, rx: 0.51, rz: 0.39, zOff: 0 }
+  ] : [
+    { y: 1.88, rx: 0.48, rz: 0.36, zOff: 0 },
+    { y: 1.62, rx: 0.49, rz: 0.37, zOff: 0 },
+    { y: 1.38, rx: 0.47, rz: 0.35, zOff: 0 }
+  ];
+  const geo = buildClubV2ScaledLoftGeo(
+    colP,
+    ringSpecs2x,
+    [0, isAdv ? 1.86 : 1.90, 0],
+    [0, isAdv ? 1.35 : 1.37, 0],
+    0.5
+  );
+  _clubV2ShortsHipGeoCache[variant] = geo;
+  return geo;
+}
+
+let _clubV2PentPocketGeo = null;
+function getClubV2PentPocketGeo() {
+  if (_clubV2PentPocketGeo) return _clubV2PentPocketGeo;
+  // 2× 공간에서 오각형 청바지/카고 뒷주머니 조형 → 0.5× 축소
+  const s = 0.5;
+  const f = [
+    [-0.10 * s,  0.11 * s,  0.025 * s],
+    [ 0.10 * s,  0.11 * s,  0.025 * s],
+    [ 0.09 * s, -0.06 * s,  0.025 * s],
+    [ 0.00 * s, -0.12 * s,  0.025 * s],
+    [-0.09 * s, -0.06 * s,  0.025 * s]
+  ];
+  const b = f.map(pt => [pt[0], pt[1], -0.015 * s]);
+  const v = [];
+  pushTriangle(v, f[0], f[2], f[1]);
+  pushTriangle(v, f[0], f[4], f[2]);
+  pushTriangle(v, f[4], f[3], f[2]);
+  pushTriangle(v, b[0], b[1], b[2]);
+  pushTriangle(v, b[0], b[2], b[4]);
+  pushTriangle(v, b[4], b[2], b[3]);
+  for (let i = 0; i < 5; i++) {
+    const ni = (i + 1) % 5;
+    pushQuad(v, f[i], f[ni], b[ni], b[i]);
+  }
+  _clubV2PentPocketGeo = markCachedGeo(buildBufferGeoFromTriangles(v));
+  return _clubV2PentPocketGeo;
+}
+
+const _clubV2SleeveGeoCache = {};
+function getClubV2SleeveGeo(variant) {
+  if (_clubV2SleeveGeoCache[variant]) return _clubV2SleeveGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const colP = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    colP.push([Math.sin(a), Math.cos(a)]);
+  }
+  const rMid = isAdv ? 0.270 : 0.260;
+  const rHem = isAdv ? 0.282 : 0.272;
+  const ringSpecs2x = [
+    { y:  0.14, rx: 0.175, rz: 0.170 },
+    { y:  0.02, rx: rMid,  rz: rMid * 0.96 },
+    { y: -0.22, rx: rMid,  rz: rMid * 0.98 },
+    { y: -0.44, rx: rHem,  rz: rHem * 0.98 }
+  ];
+  const geo = buildClubV2ScaledLoftGeo(colP, ringSpecs2x, [0, 0.21, 0], [0, -0.44, 0], 0.5);
+  _clubV2SleeveGeoCache[variant] = geo;
+  return geo;
+}
+
+const _clubV2ShoulderPatchGeoCache = {};
+function getClubV2ShoulderPatchGeo(variant) {
+  if (_clubV2ShoulderPatchGeoCache[variant]) return _clubV2ShoulderPatchGeoCache[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const patchH = isAdv ? 0.168 : 0.158;
+  const thetaLength = isAdv ? 1.24 : 1.18;
+  const thetaStart = Math.PI * 1.5 - thetaLength * 0.5;
+  const rTop = (isAdv ? 0.138 : 0.133);
+  const rBot = (isAdv ? 0.143 : 0.138);
+  const geo = new THREE.CylinderGeometry(rTop, rBot, patchH, 12, 1, true, thetaStart, thetaLength);
+  markCachedGeo(geo);
+  _clubV2ShoulderPatchGeoCache[variant] = geo;
+  return geo;
+}
+
+function createClubV2HairGroup(variant) {
+  const p = CLUB_V2_PALETTES[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const hairGrp = new THREE.Group();
+  hairGrp.name = 'hair';
+
+  const hOpt = { roughness: 0.88, metalness: 0.03, emissiveIntensity: 0.17 };
+  const hDarkOpt = { roughness: 0.90, metalness: 0.02, emissiveIntensity: 0.14, castShadow: false };
+
+  hairGrp.add(createHeroClayMesh(getClubV2HairCapGeo(variant), p.hair, 0, 0, 0, hOpt));
+
+  const bangGeo = getClubV2BangTuftGeo();
+  const spikeGeo = getClubV2SpikeTuftGeo();
+  const sideGeo = getHeroSideburnGeo();
+  const addTuft = (geo, col, opt, x, y, z, sx, sy, sz, rx, ry, rz) => {
+    const m = createHeroClayMesh(geo, col, x, y, z, opt);
+    m.scale.set(sx, sy, sz);
+    m.rotation.set(rx, ry, rz);
+    hairGrp.add(m);
+  };
+
+  if (isAdv) {
+    // 어드벤처러 V2: 둥근 볼륨 바가지/숏컷 + 자연스럽게 갈라진 앞머리 7가닥 + 정수리 잔머리 2가닥
+    const advBangs = [
+      [-0.228, 0.175, 0.185, 0.95, 0.85, 0.88, -0.30,  0.46, -0.22],
+      [-0.155, 0.212, 0.225, 1.04, 0.80, 0.94, -0.44,  0.24, -0.14],
+      [-0.072, 0.236, 0.242, 1.12, 0.84, 1.00, -0.50,  0.08, -0.06],
+      [ 0.014, 0.240, 0.246, 1.16, 0.82, 1.02, -0.52, -0.04,  0.08],
+      [ 0.098, 0.230, 0.238, 1.08, 0.78, 0.98, -0.46, -0.18,  0.14],
+      [ 0.176, 0.205, 0.215, 0.98, 0.76, 0.92, -0.38, -0.34,  0.20],
+      [ 0.240, 0.168, 0.175, 0.92, 0.82, 0.86, -0.26, -0.52,  0.24]
+    ];
+    advBangs.forEach(([x, y, z, sx, sy, sz, rx, ry, rz], bi) => {
+      addTuft(bangGeo, bi % 2 === 0 ? p.hair : p.hairDark, hOpt, x, y, z, sx, sy, sz, rx, ry, rz);
+    });
+    // 정수리 귀여운 뻗친 잔머리 2가닥
+    addTuft(spikeGeo, p.hair, hOpt, 0.018, 0.285, -0.015, 0.56, 0.62, 0.56,  0.18 + Math.PI, -0.12, -0.24);
+    addTuft(spikeGeo, p.hairDark, hDarkOpt, -0.045, 0.278, 0.028, 0.48, 0.50, 0.48, 0.28 + Math.PI, 0.20, 0.26);
+
+    // 둥근 옆·뒷머리 마감 + 귀 앞 짧은 구레나룻
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * 0.76 + (i / 4) * Math.PI * 0.48;
+      const bx = Math.sin(a) * 0.265;
+      const bz = Math.cos(a) * 0.258 - 0.02;
+      addTuft(bangGeo, p.hairDark, hDarkOpt, bx, -0.02, bz, 1.10, 0.74, 0.92, 0.36, -a + Math.PI, 0);
+    }
+    addTuft(sideGeo, p.hair, hDarkOpt, -0.278, 0.042, 0.056, 0.90, 0.88, 0.94, 0.02, 0, 0.04);
+    addTuft(sideGeo, p.hair, hDarkOpt,  0.278, 0.042, 0.056, 0.90, 0.88, 0.94, 0.02, 0, -0.04);
+  } else {
+    // 패스파인더 V2: 첨부 이미지 1과 같은 경쾌한 비대칭 뾰족 앞머리 + 정수리/측후면 입체 터프트
+    const pfBangs = [
+      [-0.228, 0.195, 0.175, 0.92, 0.92, 0.88, -0.26,  0.48, -0.20],
+      [-0.148, 0.232, 0.214, 1.02, 0.82, 0.94, -0.44,  0.22, -0.28],
+      [-0.055, 0.255, 0.230, 1.12, 0.95, 0.98, -0.48,  0.06,  0.34],
+      [ 0.045, 0.252, 0.232, 1.15, 0.98, 1.00, -0.46, -0.08,  0.38],
+      [ 0.145, 0.232, 0.212, 1.08, 0.90, 0.94, -0.38, -0.28,  0.30],
+      [ 0.218, 0.195, 0.175, 0.95, 0.88, 0.90, -0.26, -0.48,  0.20]
+    ];
+    pfBangs.forEach(([x, y, z, sx, sy, sz, rx, ry, rz], bi) => {
+      addTuft(bangGeo, bi % 2 === 0 ? p.hair : p.hairDark, hOpt, x, y, z, sx, sy, sz, rx, ry, rz);
+    });
+    // 정수리·측후면 뻗친 뾰족 다면체 터프트 8개
+    const crownSpikes = [
+      [-0.145, 0.285,  0.075, 0.78, 0.72, 0.78, Math.PI + 0.18,  0.35, -0.48],
+      [-0.042, 0.305,  0.045, 0.84, 0.78, 0.84, Math.PI + 0.14,  0.12, -0.32],
+      [ 0.068, 0.302,  0.025, 0.86, 0.76, 0.84, Math.PI + 0.10, -0.15,  0.30],
+      [ 0.165, 0.278, -0.020, 0.78, 0.72, 0.78, Math.PI + 0.04, -0.35,  0.52],
+      [-0.110, 0.272, -0.115, 0.82, 0.70, 0.82, Math.PI - 0.35,  0.30, -0.25],
+      [ 0.015, 0.282, -0.138, 0.86, 0.72, 0.86, Math.PI - 0.42,  0.00,  0.04],
+      [ 0.125, 0.265, -0.110, 0.82, 0.70, 0.82, Math.PI - 0.35, -0.30,  0.25],
+      [-0.235, 0.188, -0.035, 0.68, 0.68, 0.68, Math.PI - 0.10,  0.22, -0.78]
+    ];
+    crownSpikes.forEach(([x, y, z, sx, sy, sz, rx, ry, rz], si) => {
+      addTuft(spikeGeo, si % 2 === 0 ? p.hair : p.hairDark, hOpt, x, y, z, sx, sy, sz, rx, ry, rz);
+    });
+    // 뒷목선 덮는 각진 뒷머리 + 귀 앞 구레나룻
+    for (let i = 0; i < 5; i++) {
+      const a = Math.PI * 0.78 + (i / 4) * Math.PI * 0.44;
+      const bx = Math.sin(a) * 0.252;
+      const bz = Math.cos(a) * 0.245 - 0.02;
+      addTuft(bangGeo, p.hairDark, hDarkOpt, bx, 0.01, bz, 1.04, 0.76, 0.88, 0.38, -a + Math.PI, 0);
+    }
+    addTuft(sideGeo, p.hair, hDarkOpt, -0.264, 0.040, 0.052, 0.92, 0.92, 0.94, 0.02, 0, 0.03);
+    addTuft(sideGeo, p.hair, hDarkOpt,  0.264, 0.040, 0.052, 0.92, 0.92, 0.94, 0.02, 0, -0.03);
+  }
+  return hairGrp;
+}
+
+function createClubV2HeadGroup(variant) {
+  const p = CLUB_V2_PALETTES[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const head = new THREE.Group();
+  head.name = 'headPivot';
+  head.position.set(0, isAdv ? 1.87 : 1.91, 0);
+
+  const skinOpt = { roughness: 0.84, metalness: 0.02, emissiveIntensity: 0.25 };
+  const faceMesh = createHeroClayMesh(getClubV2HeadGeo(variant), p.skin, 0, 0, 0, skinOpt);
+  faceMesh.name = 'headBase';
+
+  const ff = new THREE.Group();
+  ff.name = 'facialFeatures';
+  const eyeOpt = { roughness: 0.42, metalness: 0.06, emissiveIntensity: 0.04, castShadow: false };
+  const browOpt = { roughness: 0.86, metalness: 0.03, emissiveIntensity: 0.09, castShadow: false };
+  const mouthOpt = { roughness: 0.76, metalness: 0.04, emissiveIntensity: 0.19, castShadow: false };
+
+  if (isAdv) {
+    // 어드벤처러 V2: 크고 동그란 눈 + 흰 하이라이트 + 볼터치 + 부드러운 아치 눈썹
+    const eyeGeo = new THREE.IcosahedronGeometry(0.040, 1);
+    eyeGeo.scale(0.95, 1.10, 0.55);
+    const shineGeo = new THREE.IcosahedronGeometry(0.011, 0);
+    const shineMatOpt = { roughness: 0.30, metalness: 0.05, emissiveIntensity: 0.34, castShadow: false };
+
+    [-1, 1].forEach((side) => {
+      const ex = side * 0.094;
+      const eyeM = createHeroClayMesh(eyeGeo, p.eye, ex, 0.018, 0.246, eyeOpt);
+      eyeM.rotation.y = side * 0.12;
+      ff.add(eyeM);
+      const shineM = createHeroClayMesh(shineGeo, p.eyeShine, ex - side * 0.011 + 0.008, 0.036, 0.264, shineMatOpt);
+      ff.add(shineM);
+
+      // 둥근 아치 눈썹
+      const browGeo = new THREE.CylinderGeometry(0.013, 0.014, 0.072, 6);
+      browGeo.rotateZ(Math.PI * 0.5);
+      const browM = createHeroClayMesh(browGeo, p.brow, ex, 0.088, 0.244, browOpt);
+      browM.rotation.z = side * -0.10;
+      browM.rotation.y = side * 0.14;
+      ff.add(browM);
+
+      // 복숭아빛 볼터치
+      const blushGeo = new THREE.CylinderGeometry(0.046, 0.046, 0.010, 8);
+      blushGeo.rotateX(Math.PI * 0.5);
+      const blushM = createHeroClayMesh(blushGeo, p.blush, side * 0.145, -0.052, 0.222, { roughness: 0.88, metalness: 0.01, emissiveIntensity: 0.22, castShadow: false });
+      blushM.rotation.y = side * 0.38;
+      ff.add(blushM);
+    });
+  } else {
+    // 패스파인더 V2: 세로 다면체 눈 + 각진 도톰한 갈색 눈썹
+    const eyeL = createHeroClayMesh(getHeroEyeGeo(), p.eye, -0.088, 0.018, 0.240, eyeOpt);
+    eyeL.scale.set(0.86, 0.86, 1.0);
+    eyeL.rotation.y = -0.11;
+    const eyeR = createHeroClayMesh(getHeroEyeGeo(), p.eye,  0.088, 0.018, 0.240, eyeOpt);
+    eyeR.scale.set(0.86, 0.86, 1.0);
+    eyeR.rotation.y =  0.11;
+
+    const browL = createHeroClayMesh(getHeroBrowGeo(true), p.brow, -0.092, 0.092, 0.242, browOpt);
+    browL.scale.set(0.92, 0.90, 0.92);
+    browL.rotation.y = -0.14;
+    const browR = createHeroClayMesh(getHeroBrowGeo(false), p.brow,  0.092, 0.092, 0.242, browOpt);
+    browR.scale.set(0.92, 0.90, 0.92);
+    browR.rotation.y =  0.14;
+    ff.add(eyeL, eyeR, browL, browR);
+  }
+
+  // 부드러운 다면체 작은 코 & 미소 입
+  const nose = createHeroClayMesh(
+    new THREE.ConeGeometry(isAdv ? 0.026 : 0.025, isAdv ? 0.038 : 0.042, 5),
+    p.skinShade,
+    0, -0.024, isAdv ? 0.264 : 0.258,
+    { roughness: 0.85, metalness: 0.02, emissiveIntensity: 0.22, castShadow: false }
+  );
+  nose.rotation.x = Math.PI * 0.42;
+  const smile = createHeroClayMesh(getHeroSmileGeo(), p.mouth, 0, -0.104, isAdv ? 0.248 : 0.240, mouthOpt);
+  smile.scale.set(isAdv ? 1.08 : 0.96, 0.62, 1.0);
+  ff.add(nose, smile);
+
+  const earX = isAdv ? 0.265 : 0.248;
+  const earL = createHeroClayMesh(getSculptedEarGeo(true),  p.skin, -earX, -0.008, -0.012, { ...skinOpt, castShadow: false });
+  const earR = createHeroClayMesh(getSculptedEarGeo(false), p.skin,  earX, -0.008, -0.012, { ...skinOpt, castShadow: false });
+  if (isAdv) {
+    earL.scale.set(1.06, 1.06, 1.06);
+    earR.scale.set(1.06, 1.06, 1.06);
+  }
+  earL.name = 'ear';
+  earR.name = 'ear';
+
+  head.add(faceMesh, ff, earL, earR, createClubV2HairGroup(variant));
+  return head;
+}
+
+function createClubV2ShortsHipGroup(variant) {
+  const p = CLUB_V2_PALETTES[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const g = new THREE.Group();
+  g.name = 'clubV2ShortsHip';
+
+  const clothOpt = { roughness: 0.88, metalness: 0.03, emissiveIntensity: isAdv ? 0.14 : 0.22 };
+  const hipMesh = createHeroClayMesh(getClubV2ShortsHipGeo(variant), p.shorts, 0, 0, 0, clothOpt);
+  g.add(hipMesh);
+
+  // 앞면 플라이(지퍼라인) 미세 입체감
+  const flyY = isAdv ? 0.785 : 0.805;
+  const flyZ = isAdv ? 0.195 : 0.180;
+  const flyMesh = createHeroClayMesh(
+    new THREE.CylinderGeometry(0.011, 0.010, 0.11, 5),
+    isAdv ? p.shortsPocket : p.shortsPocket,
+    0, flyY, flyZ,
+    { ...clothOpt, castShadow: false }
+  );
+  g.add(flyMesh);
+
+  // 뒷면 오각 뒷주머니 2개
+  const pocketZ = isAdv ? -0.196 : -0.178;
+  const pocketY = isAdv ? 0.790 : 0.815;
+  [-1, 1].forEach((side) => {
+    const pk = createHeroClayMesh(
+      getClubV2PentPocketGeo(),
+      p.shortsPocket,
+      side * (isAdv ? 0.105 : 0.098),
+      pocketY,
+      pocketZ,
+      { ...clothOpt, castShadow: false }
+    );
+    pk.rotation.y = side * -0.18;
+    pk.rotation.x = 0.05;
+    g.add(pk);
+    if (!isAdv) {
+      // 패스파인더 카고 반바지 뒷주머니 상단 덮개 플랩
+      const flap = createHeroClayMesh(
+        new THREE.CylinderGeometry(0.048, 0.050, 0.024, 6),
+        p.shortsFlap,
+        side * 0.098,
+        pocketY + 0.042,
+        pocketZ - 0.008,
+        { roughness: 0.87, metalness: 0.03, emissiveIntensity: 0.22, castShadow: false }
+      );
+      flap.scale.set(1.12, 1.0, 0.34);
+      flap.rotation.y = side * -0.18;
+      g.add(flap);
+    }
+  });
+
+  // 패스파인더 전용 가죽 벨트 + 벨트 고리 5개 + 은색 사각 버클
+  if (!isAdv) {
+    const beltOpt = { roughness: 0.80, metalness: 0.06, emissiveIntensity: 0.12, castShadow: false };
+    const beltGeo = new THREE.CylinderGeometry(0.246, 0.250, 0.044, 10);
+    beltGeo.rotateY(Math.PI * 0.10);
+    const beltMesh = createHeroClayMesh(beltGeo, p.belt, 0, 0.902, 0, beltOpt);
+    beltMesh.scale.set(1.0, 1.0, 0.76);
+    g.add(beltMesh);
+
+    const loopGeo = new THREE.CylinderGeometry(0.014, 0.014, 0.054, 5);
+    [0.52, -0.52, 1.48, -1.48, Math.PI].forEach((ang) => {
+      const lx = Math.sin(ang) * 0.248;
+      const lz = Math.cos(ang) * 0.188;
+      const lp = createHeroClayMesh(loopGeo, p.belt, lx, 0.902, lz, beltOpt);
+      lp.scale.set(0.85, 1.0, 0.72);
+      g.add(lp);
+    });
+
+    const buckleOpt = { roughness: 0.36, metalness: 0.32, emissiveIntensity: 0.22, castShadow: false };
+    const buckleFrame = createHeroClayMesh(new THREE.TorusGeometry(0.025, 0.008, 4, 8), p.buckle, 0, 0.902, 0.190, buckleOpt);
+    buckleFrame.scale.set(1.22, 0.92, 0.70);
+    const bucklePin = createHeroClayMesh(new THREE.CylinderGeometry(0.005, 0.005, 0.044, 4), p.buckle, -0.005, 0.902, 0.194, buckleOpt);
+    g.add(buckleFrame, bucklePin);
+  }
+  return g;
+}
+
+function createClubV2Arm(isLeft, variant) {
+  const p = CLUB_V2_PALETTES[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const side = isLeft ? -1 : 1;
+
+  const armGrp = new THREE.Group();
+  armGrp.name = isLeft ? 'lArm' : 'rArm';
+  armGrp.position.set(side * (isAdv ? 0.268 : 0.270), isAdv ? 1.41 : 1.44, 0.0);
+
+  const sleevePivot = new THREE.Group();
+  sleevePivot.rotation.z = side * 0.18;
+
+  const shirtOpt = { roughness: 0.86, metalness: 0.03, emissiveIntensity: 0.22 };
+  const sleeveMesh = createHeroClayMesh(getClubV2SleeveGeo(variant), p.shirt, 0, 0, 0, shirtOpt);
+  const sleeveHem = createHeroClayMesh(
+    new THREE.TorusGeometry(isAdv ? 0.138 : 0.133, 0.011, 5, 10),
+    p.shirtTrim,
+    0, -0.215, 0,
+    { ...shirtOpt, castShadow: false }
+  );
+  sleeveHem.rotation.x = Math.PI * 0.5;
+  sleevePivot.add(sleeveMesh, sleeveHem);
+
+  // 해부학적 오른팔(isLeft === true, -X): 기존 패스파인더 / 어드벤처러 클럽 어깨 심볼 패치 동일 부착
+  if (isLeft) {
+    const logoMat = getClubShoulderLogoMaterial(p.clubKey);
+    const logoGeo = getClubV2ShoulderPatchGeo(variant);
+    if (logoMat && logoGeo) {
+      const logoPatch = new THREE.Mesh(logoGeo, logoMat);
+      logoPatch.name = 'clubShoulderLogo';
+      logoPatch.position.set(0, -0.105, 0);
+      logoPatch.castShadow = false;
+      logoPatch.receiveShadow = false;
+      sleevePivot.add(logoPatch);
+    }
+  }
+
+  // 팔꿈치 · 맨팔 · 손목시계 · 손목 피벗
+  const lowerArmGrp = new THREE.Group();
+  lowerArmGrp.name = 'elbowPivot';
+  lowerArmGrp.position.set(0, -0.215, 0);
+  lowerArmGrp.rotation.z = -side * 0.09;
+
+  const skinOpt = { roughness: 0.84, metalness: 0.02, emissiveIntensity: 0.25 };
+  const rTopArm = isAdv ? 0.080 : 0.074;
+  const rBotArm = isAdv ? 0.068 : 0.062;
+  const elbowCap = createHeroClayMesh(new THREE.DodecahedronGeometry(rTopArm * 0.92, 0), p.skin, 0, 0, 0, { ...skinOpt, castShadow: false });
+  elbowCap.scale.set(0.96, 0.88, 0.96);
+  const bareArm = createHeroClayMesh(new THREE.CylinderGeometry(rTopArm, rBotArm, 0.285, 8), p.skin, 0, -0.142, 0, skinOpt);
+  lowerArmGrp.add(elbowCap, bareArm);
+
+  // 해부학적 왼손목(isLeft === false, +X): 손목시계 부착
+  if (!isLeft) {
+    const watchY = -0.236;
+    if (isAdv) {
+      // 어드벤처러 V2: 4색 무지개 스트랩 손목시계
+      const bezelOpt = { roughness: 0.38, metalness: 0.26, emissiveIntensity: 0.22, castShadow: false };
+      for (let wi = 0; wi < 4; wi++) {
+        const segGeo = new THREE.CylinderGeometry(rBotArm + 0.008, rBotArm + 0.008, 0.032, 8, 1, false, wi * Math.PI * 0.5, Math.PI * 0.5);
+        const seg = createHeroClayMesh(segGeo, p.watchCols[wi], 0, watchY, 0, { roughness: 0.72, metalness: 0.04, emissiveIntensity: 0.22, castShadow: false });
+        lowerArmGrp.add(seg);
+      }
+      const bezel = createHeroClayMesh(new THREE.CylinderGeometry(0.032, 0.034, 0.022, 8), p.watchBezel, rBotArm + 0.006, watchY, 0, bezelOpt);
+      bezel.rotation.z = Math.PI * 0.5;
+      const face = createHeroClayMesh(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 8), p.watchFace, rBotArm + 0.009, watchY, 0, { roughness: 0.45, metalness: 0.05, emissiveIntensity: 0.26, castShadow: false });
+      face.rotation.z = Math.PI * 0.5;
+      lowerArmGrp.add(bezel, face);
+    } else {
+      // 패스파인더 V2: 다크그레이 스포츠 손목시계
+      const bandOpt = { roughness: 0.76, metalness: 0.08, emissiveIntensity: 0.08, castShadow: false };
+      const band = createHeroClayMesh(new THREE.CylinderGeometry(rBotArm + 0.007, rBotArm + 0.007, 0.034, 8), p.watchBand, 0, watchY, 0, bandOpt);
+      const wCase = createHeroClayMesh(new THREE.CylinderGeometry(0.032, 0.034, 0.024, 6), p.watchCase, rBotArm + 0.005, watchY, 0, { roughness: 0.60, metalness: 0.16, emissiveIntensity: 0.06, castShadow: false });
+      wCase.rotation.z = Math.PI * 0.5;
+      const wScreen = createHeroClayMesh(new THREE.CylinderGeometry(0.021, 0.021, 0.026, 6), p.watchFace, rBotArm + 0.008, watchY, 0, { roughness: 0.40, metalness: 0.10, emissiveIntensity: 0.18, castShadow: false });
+      wScreen.rotation.z = Math.PI * 0.5;
+      lowerArmGrp.add(band, wCase, wScreen);
+    }
+  }
+
+  const palm = createHeroClayMesh(new THREE.CylinderGeometry(rBotArm * 0.86, rBotArm * 0.78, 0.084, 8), p.skin, 0, -0.326, 0.009, skinOpt);
+  palm.scale.set(0.84, 1.0, 1.05);
+  const fingers = createHeroClayMesh(getZacchaeusFingersGeo(isLeft), p.skin, 0, -0.356, 0.011, skinOpt);
+  const thumb = createHeroClayMesh(new THREE.CylinderGeometry(0.017, 0.022, 0.060, 6), p.skin, -side * 0.043, -0.336, 0.046, { ...skinOpt, castShadow: false });
+  thumb.rotation.x = 0.28;
+  thumb.rotation.z = side * 0.16;
+
+  const gripPoint = new THREE.Object3D();
+  gripPoint.name = 'gripPoint';
+  gripPoint.position.set(0, -0.330, 0.014);
+
+  const wristPivot = wrapWristPivot(-0.282, [palm, fingers, thumb, gripPoint]);
+  lowerArmGrp.add(wristPivot);
+  sleevePivot.add(lowerArmGrp);
+  armGrp.add(sleevePivot);
+  return armGrp;
+}
+
+function createClubV2Leg(isLeft, variant) {
+  const p = CLUB_V2_PALETTES[variant];
+  const isAdv = (variant === 'adventurer_v2');
+  const side = isLeft ? -1 : 1;
+
+  const legGrp = new THREE.Group();
+  legGrp.name = isLeft ? 'lLeg' : 'rLeg';
+  legGrp.position.set(side * (isAdv ? 0.144 : 0.138), 0.72, 0);
+
+  const clothOpt = { roughness: 0.88, metalness: 0.03, emissiveIntensity: isAdv ? 0.14 : 0.22 };
+  const skinOpt = { roughness: 0.84, metalness: 0.02, emissiveIntensity: 0.25 };
+  const shoeOpt = { roughness: 0.82, metalness: 0.04, emissiveIntensity: 0.20 };
+  const whiteOpt = { roughness: 0.86, metalness: 0.02, emissiveIntensity: 0.28, castShadow: false };
+
+  // 반바지 허벅지 통 (8각 다면체 테이퍼드)
+  const shortRTop = isAdv ? 0.118 : 0.112;
+  const shortRBot = isAdv ? 0.124 : 0.114;
+  const shortLeg = createHeroClayMesh(new THREE.CylinderGeometry(shortRTop, shortRBot, 0.21, 8), p.shorts, 0, -0.085, 0, clothOpt);
+  legGrp.add(shortLeg);
+
+  if (isAdv) {
+    // 어드벤처러 V2: 데님 반바지 밑단 밝은 청색 롤업 커프스
+    const cuff = createHeroClayMesh(new THREE.CylinderGeometry(0.127, 0.129, 0.044, 8), p.shortsCuff, 0, -0.184, 0, { ...clothOpt, emissiveIntensity: 0.18, castShadow: false });
+    legGrp.add(cuff);
+  } else {
+    // 패스파인더 V2: 카고 반바지 양쪽 옆주머니 + 덮개 플랩
+    const sidePocket = createHeroClayMesh(
+      new THREE.CylinderGeometry(0.056, 0.058, 0.110, 6),
+      p.shortsPocket,
+      side * 0.106, -0.105, 0.006,
+      { ...clothOpt, castShadow: false }
+    );
+    sidePocket.scale.set(0.46, 1.0, 1.18);
+    sidePocket.rotation.z = side * -0.06;
+    const pocketFlap = createHeroClayMesh(
+      new THREE.CylinderGeometry(0.058, 0.060, 0.030, 6),
+      p.shortsFlap,
+      side * 0.112, -0.046, 0.006,
+      { ...clothOpt, castShadow: false }
+    );
+    pocketFlap.scale.set(0.50, 1.0, 1.24);
+    legGrp.add(sidePocket, pocketFlap);
+  }
+
+  const rThigh = isAdv ? 0.080 : 0.074;
+  const rShinTop = isAdv ? 0.070 : 0.065;
+  const rAnkle = isAdv ? 0.062 : 0.057;
+  const thighSkin = createHeroClayMesh(new THREE.CylinderGeometry(rThigh, rShinTop, 0.21, 8), p.skin, 0, -0.225, 0, skinOpt);
+
+  const kneePivot = new THREE.Group();
+  kneePivot.name = 'kneePivot';
+  kneePivot.position.set(0, -0.32, 0);
+
+  const kneeCap = createHeroClayMesh(new THREE.DodecahedronGeometry(rShinTop * 0.94, 0), p.skin, 0, 0, 0.004, { ...skinOpt, castShadow: false });
+  kneeCap.scale.set(0.96, 0.90, 0.96);
+  const shin = createHeroClayMesh(new THREE.CylinderGeometry(rShinTop, rAnkle, 0.24, 8), p.skin, 0, -0.11, 0, skinOpt);
+  const sock = createHeroClayMesh(new THREE.CylinderGeometry(rAnkle + 0.014, rAnkle + 0.008, 0.132, 8), p.sock, 0, -0.252, 0, whiteOpt);
+  const sockCuff = createHeroClayMesh(new THREE.TorusGeometry(rAnkle + 0.011, 0.009, 4, 8), p.sock, 0, -0.192, 0, whiteOpt);
+  sockCuff.rotation.x = Math.PI * 0.5;
+
+  // 운동화 (world y = 0.000 접지: 0.72 - 0.32 - 0.400 = 0.000)
+  const collar = createHeroClayMesh(new THREE.TorusGeometry(0.064, 0.014, 5, 10), p.shoe, 0, -0.268, 0.002, { ...shoeOpt, castShadow: false });
+  collar.rotation.x = Math.PI * 0.5;
+  collar.scale.set(1.00, 1.12, 0.88);
+  const tongue = createHeroClayMesh(new THREE.CylinderGeometry(0.036, 0.042, 0.058, 6), p.shoe, 0, -0.278, 0.068, { ...shoeOpt, castShadow: false });
+  tongue.scale.set(1.0, 1.0, 0.36);
+  tongue.rotation.x = -0.36;
+
+  const outsole = createHeroClayMesh(getClubSneakerOutsoleGeo(), p.shoeOutsole, 0, -0.400, 0.048, whiteOpt);
+  const sole = createHeroClayMesh(getClubSneakerSoleGeo(), p.shoeTrim, 0, -0.400, 0.048, { ...whiteOpt, castShadow: true });
+  const upper = createHeroClayMesh(getClubSneakerUpperGeo(), p.shoe, 0, -0.400, 0.048, shoeOpt);
+  const toeCap = createHeroClayMesh(getClubSneakerToeCapGeo(), p.shoeTrim, 0, -0.400, 0.048, whiteOpt);
+
+  const footParts = [collar, tongue, outsole, sole, upper, toeCap];
+  if (isAdv) {
+    // 어드벤처러 V2: 2줄 화이트 벨크로 스트랩
+    const strap1 = createHeroClayMesh(getZacchaeusArchStrapGeo(0.068, 0.034, -0.022, 0.026, 0.013), p.shoeTrim, 0, -0.294, 0.084, whiteOpt);
+    strap1.rotation.x = 0.30;
+    const strap2 = createHeroClayMesh(getZacchaeusArchStrapGeo(0.072, 0.026, -0.022, 0.026, 0.013), p.shoeTrim, 0, -0.313, 0.130, whiteOpt);
+    strap2.rotation.x = 0.32;
+    footParts.push(strap1, strap2);
+  } else {
+    // 패스파인더 V2: 3줄 화이트 운동화 끈
+    const lace1 = createHeroClayMesh(getZacchaeusArchStrapGeo(0.064, 0.030, -0.022, 0.016, 0.010), p.shoeTrim, 0, -0.289, 0.074, whiteOpt);
+    lace1.rotation.x = 0.28;
+    const lace2 = createHeroClayMesh(getZacchaeusArchStrapGeo(0.068, 0.025, -0.022, 0.016, 0.010), p.shoeTrim, 0, -0.304, 0.108, whiteOpt);
+    lace2.rotation.x = 0.30;
+    const lace3 = createHeroClayMesh(getZacchaeusArchStrapGeo(0.070, 0.020, -0.022, 0.016, 0.010), p.shoeTrim, 0, -0.319, 0.142, whiteOpt);
+    lace3.rotation.x = 0.32;
+    footParts.push(lace1, lace2, lace3);
+  }
+
+  const anklePivot = wrapAnklePivot(footParts);
+  kneePivot.add(kneeCap, shin, sock, sockCuff, anklePivot);
+  legGrp.add(thighSkin, kneePivot);
+  return legGrp;
+}
+
 // -------------------------------------------------------------------------
 // 4B. [에피소드 4 플레이어 전용] 디테일 소프트 로우 폴리곤(Soft Low-Poly) 모델 · 재질 빌더
 // - 무광 점토/목각 인형 질감(flatShading + 높은 roughness + 낮은 metalness)
@@ -6999,6 +7833,7 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
   let cfg = null;
   let sc = 1.0;
   const isClubKid = (preset === 'pathfinder' || preset === 'adventurer');
+  const isClubKidV2 = (preset === 'pathfinder_v2' || preset === 'adventurer_v2');
 
   if (preset === 'jesus') {
     // [5면 턴어라운드 레퍼런스 기반] 소프트 로우폴리 매트 클레이 예수님 + 다관절(knee/elbow/handPivot) 리그
@@ -7038,6 +7873,20 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
       beardStyle: 'none', headwear: 'none', clubBadge: '#dc2626'
     };
     sc = 0.78;
+  } else if (preset === 'pathfinder_v2' || preset === 'adventurer_v2') {
+    // [온라인 멀티플레이 업그레이드] 소프트 로우폴리 클레이 패스파인더 / 어드벤처러 대원 (2× 확대 조형 → 축소)
+    isFemale = false;
+    const pV2 = CLUB_V2_PALETTES[preset];
+    cfg = {
+      shirt: pV2.shirt, shirtTrim: pV2.shirtTrim, shorts: pV2.shorts,
+      scarf: pV2.shorts, shoe: pV2.shoe, shoeTrim: pV2.shoeTrim, sock: pV2.sock,
+      hair: pV2.hair, skin: pV2.skin,
+      robe: pV2.shirt, sleeve: pV2.shirt, shawl: pV2.shorts,
+      belt: pV2.belt || pV2.shorts, beltSub: pV2.shirtTrim, sandal: pV2.shoe,
+      beardStyle: 'none', headwear: 'none',
+      clubBadge: preset === 'pathfinder_v2' ? '#facc15' : '#dc2626'
+    };
+    sc = pV2.scale;
   } else if (preset === 'woman' || preset.startsWith('female_')) {
     isFemale = true;
     const fIdx = preset.startsWith('female_') ? parseInt(preset.split('_')[1], 10) : (idx % 3);
@@ -7320,6 +8169,40 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
 
     gHigh.add(lLeg, rLeg, shortsHip);
     wrapUpperBodyWithTorsoPivot(gHigh, [shirtGroup, neck, clubGearGroup, waistBand, lArm, rArm, head]);
+    customUserData = collectCharacterJointRig(gHigh, {
+      walkPhase: idx * 0.9
+    });
+  } else if (isClubKidV2) {
+    // [온라인 멀티플레이 업그레이드] 소프트 로우폴리 클레이 패스파인더 / 어드벤처러 V2 조립
+    const pV2 = CLUB_V2_PALETTES[preset];
+    const isAdv = (preset === 'adventurer_v2');
+    const lLeg = createClubV2Leg(true, preset);
+    const rLeg = createClubV2Leg(false, preset);
+    const shortsHipGrp = createClubV2ShortsHipGroup(preset);
+
+    const shirtOpt = { roughness: 0.86, metalness: 0.03, emissiveIntensity: 0.22 };
+    const shirtMesh = createHeroClayMesh(getClubV2ShirtGeo(preset), pV2.shirt, 0, 0, 0, shirtOpt);
+    const crewNeck = createHeroClayMesh(
+      new THREE.TorusGeometry(isAdv ? 0.145 : 0.138, 0.022, 6, 12),
+      pV2.shirtTrim,
+      0, isAdv ? 1.515 : 1.535, 0,
+      { ...shirtOpt, castShadow: false }
+    );
+    crewNeck.rotation.x = Math.PI * 0.5;
+    crewNeck.scale.set(1.06, 0.82, 1.0);
+    const neck = createHeroClayMesh(
+      new THREE.CylinderGeometry(isAdv ? 0.092 : 0.086, isAdv ? 0.112 : 0.104, 0.22, 10),
+      pV2.skin,
+      0, isAdv ? 1.60 : 1.62, 0,
+      { roughness: 0.84, metalness: 0.02, emissiveIntensity: 0.25, castShadow: false }
+    );
+
+    const lArm = createClubV2Arm(true, preset);
+    const rArm = createClubV2Arm(false, preset);
+    const head = createClubV2HeadGroup(preset);
+
+    gHigh.add(lLeg, rLeg, shortsHipGrp);
+    wrapUpperBodyWithTorsoPivot(gHigh, [shirtMesh, crewNeck, neck, lArm, rArm, head]);
     customUserData = collectCharacterJointRig(gHigh, {
       walkPhase: idx * 0.9
     });
@@ -7894,24 +8777,26 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   const isShepherd = (preset === 'shepherd');
   const isTurnaroundDisciple = (preset === 'peter' || preset === 'james' || preset === 'john');
   const isClubKid = (preset === 'pathfinder' || preset === 'adventurer');
+  const isClubKidV2 = (preset === 'pathfinder_v2' || preset === 'adventurer_v2');
+  const isAnyClubKid = (isClubKid || isClubKidV2);
   const isHelmet = (!isJesus && !isFemale && cfg.headwear === 'helmet');
   const isHeadband = (!isJesus && !isFemale && cfg.headwear === 'headband');
-  const isHooded = (!isJesus && !isZac && !isParalytic && !isTurnaroundDisciple && !isHelmet && !isHeadband && !isClubKid) && (isFemale || cfg.headwear !== 'none');
+  const isHooded = (!isJesus && !isZac && !isParalytic && !isTurnaroundDisciple && !isHelmet && !isHeadband && !isAnyClubKid) && (isFemale || cfg.headwear !== 'none');
 
   const skinCol   = isJesus ? '#f0c4a0' : cfg.skin;
   const hairCol   = isJesus ? '#5a3824' : cfg.hair;
   const hoodCol   = isHooded ? (isFemale ? cfg.veil : cfg.headcloth) : '';
-  const bodiceCol = isJesus ? '#eceae6' : (isClubKid ? cfg.shirt : (isFemale ? cfg.bodice : cfg.robe));
-  const skirtCol  = isJesus ? '#eceae6' : (isClubKid ? cfg.shorts : (isFemale ? cfg.skirt : cfg.robe));
-  const shawlCol  = isJesus ? '#c9382c' : (isClubKid ? cfg.scarf : cfg.shawl);
-  const sleeveCol = isJesus ? '#eceae6' : ((isClubKid || isHero || isZac || isParalytic || isShepherd || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
+  const bodiceCol = isJesus ? '#eceae6' : (isAnyClubKid ? cfg.shirt : (isFemale ? cfg.bodice : cfg.robe));
+  const skirtCol  = isJesus ? '#eceae6' : (isAnyClubKid ? cfg.shorts : (isFemale ? cfg.skirt : cfg.robe));
+  const shawlCol  = isJesus ? '#c9382c' : (isClubKid ? cfg.scarf : (isClubKidV2 ? cfg.shirt : cfg.shawl));
+  const sleeveCol = isJesus ? '#eceae6' : ((isAnyClubKid || isHero || isZac || isParalytic || isShepherd || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
   const beltCol   = isJesus ? '#7c5638' : cfg.belt;
-  const shoeCol   = isJesus ? '#452a19' : (isClubKid ? cfg.shoe : (isFemale ? cfg.shoe : cfg.sandal));
+  const shoeCol   = isJesus ? '#452a19' : (isAnyClubKid ? cfg.shoe : (isFemale ? cfg.shoe : cfg.sandal));
   const hasWings  = Boolean(cfg.hasWings);
 
   const key = [
-    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isParalytic ? 'P' : (isShepherd ? 'S' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKid ? 'C' : (isFemale ? 'F' : 'M'))))))),
-    isClubKid ? preset : '',
+    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isParalytic ? 'P' : (isShepherd ? 'S' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKidV2 ? 'CV2' : (isClubKid ? 'C' : (isFemale ? 'F' : 'M')))))))),
+    isAnyClubKid ? preset : '',
     isHooded ? 'H' : (isHelmet ? 'K' : (isHeadband ? 'B' : 'U')),
     hasWings ? 'W' : 'N',
     skinCol, hairCol, hoodCol, bodiceCol, skirtCol, shawlCol, beltCol, shoeCol
@@ -7977,7 +8862,7 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
     appendPart(new THREE.BoxGeometry(0.28, 0.62, 0.10), shawlCol, -0.14, 0.72,  0.265, 1.0, 1.0, 1.0, 0.22, 0, -0.44);
     appendPart(new THREE.BoxGeometry(0.24, 0.56, 0.10), shawlCol,  0.04, 1.24, -0.175, 1.0, 1.0, 1.0, -0.10, 0, -0.44);
     appendPart(new THREE.BoxGeometry(0.28, 0.62, 0.10), shawlCol, -0.14, 0.72, -0.265, 1.0, 1.0, 1.0, -0.22, 0, -0.44);
-  } else if (!isZac && !isParalytic) {
+  } else if (!isZac && !isParalytic && !isClubKidV2) {
     appendPart(new THREE.CylinderGeometry(0.19, 0.35, 0.22, 6), shawlCol, 0, 1.46, -0.01, 1.08, 1.0, 0.72);
   }
   appendPart(new THREE.CylinderGeometry(0.24, 0.25, 0.09, 6), beltCol, 0, 0.98, 0, 1.02, 1.0, 0.72);
@@ -7998,10 +8883,10 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   // 4) 자연스럽게 내려온 양팔 & 손
   appendPart(new THREE.CylinderGeometry(0.098, 0.068, 0.56, 5), sleeveCol, -0.32, 1.25, 0, 1, 1, 1, 0, 0, -0.20);
   appendPart(new THREE.CylinderGeometry(0.098, 0.068, 0.56, 5), sleeveCol,  0.32, 1.25, 0, 1, 1, 1, 0, 0,  0.20);
-  if (isClubKid) {
+  if (isAnyClubKid) {
     appendPart(
       new THREE.IcosahedronGeometry(0.065, 0),
-      preset === 'pathfinder' ? '#dc2626' : '#1d4ed8',
+      (preset === 'pathfinder' || preset === 'pathfinder_v2') ? '#dc2626' : '#1d4ed8',
       -0.365, 1.37, 0,
       0.35, 1.0, 0.9,
       0, 0, -0.20

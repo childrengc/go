@@ -4221,7 +4221,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.26.0</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.27.0</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -4231,14 +4231,26 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.26.0) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.27.0) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.26.0)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.27.0)</h3>
 
           <div class="rounded-2xl bg-amber-100/75 border-2 border-amber-400 p-3 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-jua text-amber-950 text-sm">[v3.26.0]</span>
+              <span class="font-jua text-amber-950 text-sm">[v3.27.0]</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 「패스파인더 (NEW)」 · 「어드벤처러 (NEW)」 소프트 로우폴리 업그레이드 캐릭터 2종 추가</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>기존 대원 100% 보존 + 신규 업그레이드 대원 2종 추가 (총 15종)</b>: 기존 <code>패스파인더 대원</code>·<code>어드벤처러 대원</code>을 그대로 유지하고, 소프트 로우폴리 클레이 스타일로 정교하게 제작된 <code>패스파인더 (NEW)</code>·<code>어드벤처러 (NEW)</code>를 멀티플레이 캐릭터 선택창에 추가했습니다.</li>
+              <li><b>2배 확대 조형 후 축소 정규화 &amp; 세밀한 파츠 구현</b>: 다단 로프트 10각 두상, 역동적인 앞머리/정수리 가닥, 카고 반바지(가죽 벨트·은색 버클·측면 카고 포켓)·데님 롤업 반바지(뒷주머니), 왼손목 스포츠/무지개 시계, 운동화 끈/벨크로 스트랩까지 직각 표현 없이 부드럽게 조형했습니다.</li>
+              <li><b>오른쪽 어깨 클럽 심볼 패치 동일 적용</b>: 신규 캐릭터 2종의 오른쪽 반팔 소매 외측 곡면에도 기존 <code>pathfinder_logo</code> · <code>adventurer_logo</code> 클럽 심볼을 동일하게 부착했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.26.0]</span>
             </div>
             <p class="font-bold text-slate-800">EP4 온라인 「마을 일지」 모바일 가로모드 최적화 · 실측 기반 자동 쪽 나누기 · 말씀 팝업 &amp; 책장 넘김 UX 고도화</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
@@ -4711,9 +4723,9 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.26.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.27.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.26.0';
+    window.GAME_VERSION = '3.27.0';
     window.GAME_BUILD_DATE = '2026-12-02';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
@@ -4737,23 +4749,23 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.26.0"></script>
-  <script src="core.js?v=3.26.0"></script>
-  <script src="ep1_noah.js?v=3.26.0"></script>
-  <script src="ep2_exodus.js?v=3.26.0"></script>
-  <script src="ep3_david_base.js?v=3.26.0"></script>
-  <script src="ep3_david_st1_2.js?v=3.26.0"></script>
-  <script src="ep3_david_st3_end.js?v=3.26.0"></script>
-  <script src="ep4_miracle_base.js?v=3.26.0"></script>
-  <script src="ep4_miracle_assets.js?v=3.26.0"></script>
-  <script src="ep4_miracle_world.js?v=3.26.0"></script>
-  <script src="ep4_miracle_stages.js?v=3.26.0"></script>
-  <script src="ep4_multiplayer.js?v=3.26.0"></script>
-  <script src="ep4_mp_village.js?v=3.26.0"></script>
+  <script src="game_catalog.js?v=3.27.0"></script>
+  <script src="core.js?v=3.27.0"></script>
+  <script src="ep1_noah.js?v=3.27.0"></script>
+  <script src="ep2_exodus.js?v=3.27.0"></script>
+  <script src="ep3_david_base.js?v=3.27.0"></script>
+  <script src="ep3_david_st1_2.js?v=3.27.0"></script>
+  <script src="ep3_david_st3_end.js?v=3.27.0"></script>
+  <script src="ep4_miracle_base.js?v=3.27.0"></script>
+  <script src="ep4_miracle_assets.js?v=3.27.0"></script>
+  <script src="ep4_miracle_world.js?v=3.27.0"></script>
+  <script src="ep4_miracle_stages.js?v=3.27.0"></script>
+  <script src="ep4_multiplayer.js?v=3.27.0"></script>
+  <script src="ep4_mp_village.js?v=3.27.0"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.26.0';
+      const EXPECTED = window.GAME_VERSION || '3.27.0';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
         'catalog', 'core', 'ep1_noah', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',

@@ -5,18 +5,20 @@
 // - 멀티플레이 미션 1: 반석 위의 집 확장형 (돌 20 + 나무 20, 도끼질 5회 / 돌 캐기 5회, 완료 시 말씀 출력)
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.26.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.27.0';
 
 // [선택적 온라인 릴레이 설정] 무료 Firebase Realtime Database URL을 넣으면 서로 다른 기기 간 실시간 온라인 접속!
 // 예: window.MP_FIREBASE_DB_URL = 'https://your-church-game-default-rtdb.asia-southeast1.firebasedatabase.app';
 window.MP_FIREBASE_DB_URL = window.MP_FIREBASE_DB_URL || 'https://gwangneung-bible-game-default-rtdb.asia-southeast1.firebasedatabase.app/';
 
-// 멀티플레이 선택 가능 캐릭터 13종 (베드로·야고보·요한 및 온라인 전용 대원 포함 · 예수님/천사 제외 · 실제 3D 의상 색상 일치)
+// 멀티플레이 선택 가능 캐릭터 15종 (기존 패스파인더/어드벤처러 보존 + 업그레이드 V2 2종 · 베드로·야고보·요한 포함 · 예수님/천사 제외)
 const MP_FORBIDDEN_PRESETS = ['jesus', 'angel'];
 const MP_SELECTABLE_CHARACTERS = [
-  { id: 'hero',       preset: 'hero',       idx: 0, icon: '🧭', name: '갈릴리 탐험가',   desc: '청록 망토 · 아이보리 튜닉',   palette: { skyTop: '#3e648c', skyBot: '#5782ab', body: '#efe9d8', accent: '#1e6f7d', hair: '#4a3222' } },
-  { id: 'pathfinder', preset: 'pathfinder', idx: 0, icon: '🏕️', name: '패스파인더 대원', desc: '파란 반팔 · 노란 스카프',     palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#facc15', hair: '#261910' } },
-  { id: 'adventurer', preset: 'adventurer', idx: 0, icon: '⭐', name: '어드벤처러 대원', desc: '노란 반팔 · 자주 스카프',     palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#facc15', accent: '#b91c1c', hair: '#3b2314' } },
+  { id: 'hero',          preset: 'hero',          idx: 0, icon: '🧭', name: '갈릴리 탐험가',    desc: '청록 망토 · 아이보리 튜닉',      palette: { skyTop: '#3e648c', skyBot: '#5782ab', body: '#efe9d8', accent: '#1e6f7d', hair: '#4a3222' } },
+  { id: 'pathfinder',    preset: 'pathfinder',    idx: 0, icon: '🏕️', name: '패스파인더 대원',  desc: '파란 반팔 · 노란 스카프',        palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#facc15', hair: '#261910' } },
+  { id: 'pathfinder_v2', preset: 'pathfinder_v2', idx: 0, icon: '🏕️', name: '패스파인더 (NEW)', desc: '소프트 로우폴리 · 카고 반바지',  palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#4e84b4', accent: '#bca479', hair: '#6b4528' } },
+  { id: 'adventurer',    preset: 'adventurer',    idx: 0, icon: '⭐', name: '어드벤처러 대원',  desc: '노란 반팔 · 자주 스카프',        palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#facc15', accent: '#b91c1c', hair: '#3b2314' } },
+  { id: 'adventurer_v2', preset: 'adventurer_v2', idx: 0, icon: '⭐', name: '어드벤처러 (NEW)', desc: '소프트 로우폴리 · 데님 반바지',  palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#f5cf47', accent: '#3e5a78', hair: '#6e4729' } },
   { id: 'peter',      preset: 'peter',      idx: 0, icon: '⚓', name: '베드로',          desc: '청록 바다색 로브 · 황토 숄',  palette: { skyTop: '#385d82', skyBot: '#527ca6', body: '#46768e', accent: '#b26c2d', hair: '#533522' } },
   { id: 'james',      preset: 'james',      idx: 0, icon: '⛵', name: '야고보',          desc: '올리브 로브 · 베이지 숄',     palette: { skyTop: '#3e6486', skyBot: '#5882a6', body: '#7c8f52', accent: '#e2d3b3', hair: '#6b4328' } },
   { id: 'john',       preset: 'john',       idx: 0, icon: '❤️', name: '요한',            desc: '테라코타 로브 · 아이보리 숄', palette: { skyTop: '#45668a', skyBot: '#5e83a8', body: '#b35a40', accent: '#e8ddc4', hair: '#8c5e3a' } },
@@ -353,17 +355,22 @@ const MiracleMultiplayer = {
 
   refreshPortraitForClubKey(clubKey) {
     if (!clubKey) return;
-    delete window.__mpCharPortraitCache[`${clubKey}_front`];
-    delete window.__mpCharPortraitCache[`${clubKey}_back`];
+    const targetIds = (clubKey === 'pathfinder')
+      ? ['pathfinder', 'pathfinder_v2']
+      : ((clubKey === 'adventurer') ? ['adventurer', 'adventurer_v2'] : [clubKey]);
     const track = document.getElementById('mp-char-track');
-    if (!track) return;
-    const cfg = this.getCharConfig(clubKey);
-    if (!cfg || cfg.id !== clubKey) return;
-    const img = track.querySelector(`img[data-mp-portrait="${cfg.id}"]`);
-    if (img) {
-      const src = this.renderCharacterPortraitDataURL(cfg, this.getCharacterViewSide(cfg.id));
-      if (src) img.src = src;
-    }
+    targetIds.forEach(charId => {
+      delete window.__mpCharPortraitCache[`${charId}_front`];
+      delete window.__mpCharPortraitCache[`${charId}_back`];
+      if (!track) return;
+      const cfg = this.getCharConfig(charId);
+      if (!cfg || cfg.id !== charId) return;
+      const img = track.querySelector(`img[data-mp-portrait="${cfg.id}"]`);
+      if (img) {
+        const src = this.renderCharacterPortraitDataURL(cfg, this.getCharacterViewSide(cfg.id));
+        if (src) img.src = src;
+      }
+    });
   },
 
   toggleCharacterAngle(charId) {

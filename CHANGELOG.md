@@ -18,7 +18,14 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.26.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.27.0)
+
+### [v3.27.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 「패스파인더 (NEW)」 · 「어드벤처러 (NEW)」 소프트 로우폴리 업그레이드 캐릭터 2종 추가 ([ep4_miracle_assets.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_assets.js), [ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js))**:
+  - **기존 2종 100% 보존 + 신규 2종 추가 (13종 → 15종)**: 기존 `패스파인더 대원(pathfinder)`과 `어드벤처러 대원(adventurer)`을 변경 없이 유지하면서, 소프트 로우폴리 클레이 스타일(무광 `createHeroClayMesh` + 야간 발광 감쇠 연동)로 고도화된 `패스파인더 (NEW)(pathfinder_v2)` · `어드벤처러 (NEW)(adventurer_v2)`를 추가했습니다.
+  - **2배 확대(`2.0×`) 정밀 로프트 조형 → `0.5×` 축소 베이크**: 10각 다단 로프트 두상, 비대칭 뾰족 앞머리/정수리 잔머리 다면체 가닥, 카고 반바지(가죽 벨트·은색 버클·측면 카고 포켓/플랩·오각 뒷주머니), 데님 롤업 반바지(청바지 뒷주머니), 왼손목 스포츠 시계/4색 무지개 시계, 흰 양말 및 신발끈 3줄/벨크로 2줄 스니커즈를 직각 박스 없이 입체 다면체로 구현했습니다.
+  - **오른쪽 어깨 클럽 심볼 패치 동일 적용**: 기존 `getClubShoulderLogoMaterial('pathfinder' | 'adventurer')`와 소매 외경 맞춤 곡면 패치(`getClubV2ShoulderPatchGeo`)로 오른쪽 반팔 소매에 각 클럽 심볼을 동일하게 적용하고 `refreshPortraitForClubKey()` 비동기 로고 갱신도 V2 캐릭터에 함께 연동했습니다.
+  - **전신 다관절·LOD 1 실루엣 호환**: `torsoPivot` · `gripPoint` · `anklePivot(world y = 0.000)` 및 `getMergedLowPolySilhouetteGeo` V2 분기를 완비해 걷기·점프·도끼질·사다리·낚시·수확물 바구니·야간 등불·원거리 LOD 모두 정상 작동합니다.
 
 ### [v3.26.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
 - **EP4 온라인 「마을 일지」 모바일 가로모드 최적화 & 실측 기반 자동 페이지 분할 엔진 ([index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html), [ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js))**:
