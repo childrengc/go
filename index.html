@@ -1486,9 +1486,11 @@
     #adventure-badges-modal { z-index: 155 !important; }
     #ui-tutorial-overlay { z-index: 165 !important; }
     #toast-box { z-index: 170 !important; }
+    #action-zone button { pointer-events: auto; }
     body.overlay-modal-open #joystick-zone,
     body.overlay-modal-open #cam-bottom-bar,
-    body.overlay-modal-open #action-zone {
+    body.overlay-modal-open #action-zone,
+    body.overlay-modal-open #action-zone * {
       visibility: hidden !important;
       pointer-events: none !important;
     }
@@ -2479,10 +2481,10 @@
     .mp-jn-tab {
       position: relative;
       display: inline-flex;
-      flex-direction: column;
+      flex-direction: row;
       align-items: center;
       justify-content: center;
-      gap: 1px;
+      gap: 4px;
       padding: 0.38rem clamp(0.62rem, 1.4vw, 1.05rem) 0.42rem;
       border-radius: 13px 13px 0 0;
       border: 2px solid #c59b6d;
@@ -2654,10 +2656,22 @@
     }
     .mp-jn-page-left {
       border-right: 1px solid rgba(146, 98, 48, 0.22);
+      padding-left: clamp(16px, 2.1vw, 28px);
       padding-right: clamp(14px, 1.9vw, 26px);
     }
     .mp-jn-page-right {
       padding-left: clamp(14px, 1.9vw, 26px);
+      padding-right: clamp(16px, 2.1vw, 28px);
+    }
+    .mp-jn-page-right.has-next-page::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      width: 22px;
+      height: 22px;
+      background: linear-gradient(135deg, rgba(212, 166, 86, 0.38) 48%, rgba(161, 98, 7, 0.55) 50%, rgba(255, 250, 240, 0) 52%);
+      pointer-events: none;
     }
     .mp-jn-page-hdr {
       display: flex;
@@ -2697,7 +2711,93 @@
     .mp-jn-page-scroll::-webkit-scrollbar { width: 5px; }
     .mp-jn-page-scroll::-webkit-scrollbar-thumb { background: rgba(180, 130, 72, 0.4); border-radius: 9999px; }
 
-    /* 하단 페이지 넘김 바 */
+    /* 화면 밖 실측용 숨김 페이지 컨테이너 (--jn-s / 반응형 클래스 상속) */
+    .mp-jn-measure-host {
+      position: absolute;
+      left: -9999px;
+      top: 0;
+      visibility: hidden;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .mp-jn-measure-host .mp-jn-page-scroll {
+      flex: none !important;
+      height: auto !important;
+      max-height: none !important;
+      overflow: visible !important;
+      padding-right: 3px;
+    }
+
+    /* 책 좌·우 가장자리 반투명 넘김 화살표 */
+    .mp-jn-edge-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 12;
+      width: 34px;
+      height: 54px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 250, 236, 0.88);
+      color: #78350f;
+      border: 2px solid rgba(212, 166, 86, 0.92);
+      font-family: 'Jua', sans-serif;
+      font-size: 24px;
+      line-height: 1;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.34);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      cursor: pointer;
+      transition: opacity 0.16s ease, transform 0.14s ease, background 0.14s ease;
+    }
+    .mp-jn-edge-prev { left: 2px; }
+    .mp-jn-edge-next { right: 2px; }
+    .mp-jn-edge-btn:hover:not(:disabled) {
+      background: #fffbeb;
+      transform: translateY(-50%) scale(1.06);
+    }
+    .mp-jn-edge-btn:active:not(:disabled) {
+      transform: translateY(-50%) scale(0.95);
+    }
+    .mp-jn-edge-btn:disabled,
+    .mp-jn-edge-btn.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 책 내부 발자취 성경 말씀 상세 팝오버 */
+    .mp-jn-fp-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(28, 19, 10, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border-radius: inherit;
+    }
+    .mp-jn-fp-overlay.hidden {
+      display: none !important;
+    }
+    .mp-jn-fp-dialog {
+      width: min(94%, 470px);
+      max-height: 92%;
+      overflow-y: auto;
+      border-radius: 1.15rem;
+      background: linear-gradient(180deg, #fffdf6 0%, #fef3c7 100%);
+      border: 2.5px solid #d97706;
+      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.45);
+      padding: 14px 16px;
+      color: #451a03;
+      animation: mpJnFlipNext 0.18s ease-out;
+    }
+
+    /* 하단 페이지 넘김 바 & 페이지 점 */
     .mp-jn-pager {
       display: flex;
       align-items: center;
@@ -2706,6 +2806,34 @@
       padding: 6px 8px 1px;
       flex-shrink: 0;
       color: #fef3c7;
+    }
+    .mp-jn-pager-center {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+    .mp-jn-page-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .mp-jn-page-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: rgba(254, 243, 199, 0.38);
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, width 0.15s ease;
+    }
+    .mp-jn-page-dot.is-active {
+      width: 18px;
+      background: #fde047;
+      border-color: #fffbeb;
     }
     .mp-jn-page-btn {
       display: inline-flex;
@@ -2721,6 +2849,7 @@
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.26);
       cursor: pointer;
       transition: transform 0.14s ease, opacity 0.14s ease;
+      white-space: nowrap;
     }
     .mp-jn-page-btn:hover:not(:disabled) { transform: translateY(-1px); }
     .mp-jn-page-btn:disabled { opacity: 0.42; cursor: not-allowed; }
@@ -2732,6 +2861,7 @@
       border-radius: 9999px;
       background: rgba(66, 32, 6, 0.55);
       border: 1px solid rgba(251, 191, 36, 0.45);
+      white-space: nowrap;
     }
 
     /* 페이지 전환 애니메이션 */
@@ -2827,6 +2957,20 @@
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: calc(0.38rem * var(--jn-s, 1));
+    }
+    .mp-jn-rate-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 3px;
+    }
+    .mp-jn-rate-info {
+      min-width: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
     }
     #mp-village-journal-modal.mp-jn-large .mp-jn-rate-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2982,6 +3126,122 @@
     #mp-village-journal-modal.mp-jn-compact .mp-jn-decor-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+
+    /* 모바일 가로모드 전용 슬림 레이아웃 (vh <= 480: 갤럭시 S25 울트라 412px 포함) */
+    #mp-village-journal-modal.mp-jn-mobile-land {
+      padding: 4px 8px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-topbar {
+      margin-bottom: 2px !important;
+      align-items: center;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-title-text {
+      font-size: 0.98rem !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-title-sub,
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-pill-save {
+      display: none !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-pill {
+      padding: 0.12rem 0.44rem !important;
+      font-size: 9.5px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-close-btn {
+      padding: 0.16rem 0.56rem !important;
+      font-size: 11px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-tabs-row {
+      padding: 0 12px;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-tab {
+      padding: 0.2rem 0.55rem 0.24rem !important;
+      font-size: 10.5px !important;
+      border-radius: 10px 10px 0 0;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-tab.is-active {
+      padding-bottom: 0.3rem !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-deco-flags,
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-ribbon {
+      display: none !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-book {
+      padding: 4px 6px !important;
+      border-radius: 0.9rem !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-paper-frame {
+      padding: 2px 4px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page {
+      padding: 5px 16px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-hdr {
+      padding-bottom: 2px !important;
+      margin-bottom: 4px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-title {
+      font-size: 11.5px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-sub {
+      display: none !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-scroll {
+      gap: 4px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-pager {
+      padding: 3px 4px 0 !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-btn,
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-page-ind {
+      padding: 0.14rem 0.52rem !important;
+      font-size: 10px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-edge-btn,
+    #mp-village-journal-modal.mp-jn-single .mp-jn-edge-btn {
+      width: 28px;
+      height: 44px;
+      font-size: 20px;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-card {
+      padding: 0.34rem 0.48rem !important;
+      border-radius: 0.65rem !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-rate-item {
+      flex-direction: row !important;
+      text-align: left !important;
+      align-items: center !important;
+      gap: 6px !important;
+      padding: 4px 6px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-rate-item .mp-jn-illus-rate {
+      width: 28px !important;
+      height: 24px !important;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-temple { width: 72px; height: 48px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-dorcas { width: 52px; height: 42px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-banner { height: 54px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-build { width: 38px; height: 32px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-decor { width: 28px; height: 24px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-gather { width: 32px; height: 26px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-bag { width: 26px; height: 22px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-fp { width: 30px; height: 26px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-illus-news { width: 24px; height: 20px; }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-decor-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.28rem;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-bag-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.28rem;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-badges-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.28rem;
+    }
+    #mp-village-journal-modal.mp-jn-mobile-land .mp-jn-news-item {
+      padding: 0.28rem 0.42rem;
+    }
+
     #mp-village-journal-modal.mp-jn-ultra-compact {
       padding: 4px 6px !important;
     }
@@ -3354,18 +3614,18 @@
     </button>
   </div>
 
-  <!-- 우측 하단 액션 & 점프 버튼 (조이스틱 조작 중 동시 터치 즉시 작동 · 점프 버튼 반투명) -->
-  <div id="action-zone" style="display:none;" class="ingame-touch fixed bottom-4 right-4 z-20 flex flex-col items-end gap-1.5">
-    <button id="cert-open-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); showEndingCertificate();" class="ingame-touch hidden mc-btn px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-jua text-xs sm:text-sm animate-bounce">
+  <!-- 우측 하단 액션 & 점프 버튼 (조이스틱 조작 중 동시 터치 즉시 작동 · 점프 버튼 반투명 · 여백은 시점 드래그 통과) -->
+  <div id="action-zone" style="display:none;" class="ingame-touch pointer-events-none fixed bottom-4 right-4 z-20 flex flex-col items-end gap-1.5">
+    <button id="cert-open-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); showEndingCertificate();" class="ingame-touch pointer-events-auto hidden mc-btn px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-jua text-xs sm:text-sm animate-bounce">
       🏆 인증서 보기
     </button>
-    <button id="puzzle-build-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); triggerPuzzleBuildOrSwitch();" class="ingame-touch hidden mc-btn px-3.5 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-jua text-xs animate-pulse">
+    <button id="puzzle-build-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); triggerPuzzleBuildOrSwitch();" class="ingame-touch pointer-events-auto hidden mc-btn px-3.5 py-1.5 rounded-xl bg-sky-400 text-slate-950 font-jua text-xs animate-pulse">
       🔨 다리 통나무 놓기!
     </button>
-    <button id="context-action-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); triggerContextAction();" class="ingame-touch hidden mc-btn px-3.5 py-2 rounded-xl bg-emerald-400 text-slate-950 font-jua text-xs sm:text-sm animate-bounce">
+    <button id="context-action-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); triggerContextAction();" class="ingame-touch pointer-events-auto hidden mc-btn px-3.5 py-2 rounded-xl bg-emerald-400 text-slate-950 font-jua text-xs sm:text-sm animate-bounce">
       ✨ 액션 실행!
     </button>
-    <button id="jump-action-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); playerJump();" class="jump-action-btn translucent-control-btn ingame-touch mc-btn w-20 h-20 rounded-full bg-amber-500/50 hover:bg-amber-400/65 text-slate-950/90 font-jua text-base flex flex-col items-center justify-center">
+    <button id="jump-action-btn" type="button" onpointerdown="event.preventDefault(); event.stopPropagation(); playerJump();" class="jump-action-btn translucent-control-btn ingame-touch pointer-events-auto mc-btn w-20 h-20 rounded-full bg-amber-500/50 hover:bg-amber-400/65 text-slate-950/90 font-jua text-base flex flex-col items-center justify-center">
       <span class="text-xl leading-none pointer-events-none">🦘</span>
       <span class="pointer-events-none">점프</span>
     </button>
@@ -3961,7 +4221,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.21.0</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.26.0</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -3971,14 +4231,97 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.21.0) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.26.0) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.21.0)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.26.0)</h3>
+
+          <div class="rounded-2xl bg-amber-100/75 border-2 border-amber-400 p-3 space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.26.0]</span>
+              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 「마을 일지」 모바일 가로모드 최적화 · 실측 기반 자동 쪽 나누기 · 말씀 팝업 &amp; 책장 넘김 UX 고도화</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>모바일 가로모드 가변 레이아웃(<code>mp-jn-mobile-land</code>) 도입</b>: 갤럭시 S25 울트라 등 대화면 스마트폰 가로모드(<code>vh &lt;= 480</code>)에서도 슬림 상단바·단일 줄 탭·가로형 2×2 마을 평가 카드가 자동 적용되어 세로 공간을 최대한 확보합니다.</li>
+              <li><b>실측 높이 기반 자동 페이지 분할 엔진(<code>_paginateJournalUnits</code>)</b>: 현재 화면 크기에 맞춰 한 쪽에 담기지 않는 카드·건물·소식·배지 항목을 자동으로 다음 쪽으로 이월해 모바일·태블릿·PC 어디서든 세로 스크롤 없이 책장을 넘기듯 열람할 수 있습니다.</li>
+              <li><b>마을 발자취 성경 말씀 팝업 &amp; 직관적 넘김 UI</b>: 발자취 완료 카드를 터치하면 책 중앙 말씀 기념 팝업(<code>#mp-journal-fp-overlay</code>)으로 깔끔하게 말씀을 읽을 수 있으며, 책 좌·우 가장자리 화살표(<code>‹</code> / <code>›</code>)와 하단 클릭형 페이지 점(<code>● ○ ○</code>)으로 원하는 쪽에 바로 이동할 수 있습니다.</li>
+            </ul>
+          </div>
 
           <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
             <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.25.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 싱글 중풍병자 집 옆 가옥·생선 가게 간격 확장 &amp; 싱글 상점 2층 사다리 등반 활성화</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>중풍병자 왼쪽 가옥 ↔ 생선 가게 이격 확대</b>: 가버나움 중풍병자 집 왼쪽 가옥을 북측(<code>11.0, -56.5</code>)으로 물리고 생선 가게를(<code>14.2, -44.2</code>) 정렬해 두 건물 사이 보행 통로를 <code>6.2m</code> 이상 넓혔습니다.</li>
+              <li><b>싱글 상점 2층 다락 사다리 등반 지원</b>: <code>core.js</code>의 사다리 등반 판정(<code>isEp4OnlineOpenWorldWithLadders</code>)을 싱글 오픈월드에서도 동작하도록 확장해 상점 2층 다락 옥상까지 올라갈 수 있습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.25.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 야간 노란 식물 발광 버그 수정 · 싱글 1세기 석조 상점 건물 4종 이식 · 가나 혼인잔치 하인 NPC 남성 변경</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>밤에 식물의 노란색 부분이 밝게 빛나던 현상 수정</b>: 등불 불꽃(<code>decor_feast_courtyard</code> · <code>decor_house_interior</code>) 및 삭개오 동전 연출이 <code>matLowPoly</code> 전역 공유 재질의 <code>emissive</code>를 직접 수정해 야생화·겨자꽃 등 노란 식물까지 밤에 발광하던 문제를 전용 비캐시 재질 분리로 해결해 밤에 자연스럽게 어두워집니다.</li>
+              <li><b>싱글 맵 상점 노점 → 온라인 1세기 석조 상점 건물 4종 이식</b>: <code>MiracleMpVillage.buildStandaloneCompletedShop()</code> 공용 빌더로 4면 석회암 돌벽돌·2층 다락방·사다리·황마 천막·나무 보관함·진열 상품·상인 NPC가 완비된 양젖·생선·곡물·옷가게를 싱글 가옥 열과 조화롭게 배치했습니다.</li>
+              <li><b>싱글 가나의 혼인잔치 NPC 남성 변경</b>: <code>ev_cana</code>(혼인잔치 하인)의 프리셋을 <code>woman</code>에서 1세기 남성 캐릭터(<code>disciple</code>)로 변경했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.24.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 양떼 모으기 「언덕 위 목자」 인계 · 내 가방 클라우드 저장 · 잔치집 계단 옆 외벽 밀폐</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>길 잃은 양 모으기 → 낮 언덕 위 목자에게 데려다 주기</b>: 낮 랜덤 소동 시 흩어진 양을 몰아 밤 돌담 우리가 아닌 <b>언덕 위 목자(<code>hillPos</code>)</b>에게 데려다 주도록 반납 위치·자동 판정·초록 안내 링·구출 양 복귀 자리(<code>hillHome</code>)·안내 문구를 전면 개편했습니다.</li>
+              <li><b>내 가방(미납품 자원) Firebase 클라우드 저장 &amp; 초기화 보강</b>: <code>mp_rooms/{roomKey}/bags/{playerKey}.json</code> 실시간 클라우드 동기화(<code>_pushBagToCloud</code>)를 추가해 다른 기기에서도 같은 방·닉네임 접속 시 소지한 자원(나무·돌·씨앗·물·생선·밀·우유·양털)이 이어지며, 방 초기화 시 <code>randomEvent</code>와 <code>bags</code> 클라우드 정리도 함께 수행합니다.</li>
+              <li><b>반석 위의 집 잔치 시설 계단 옆 외벽 연결</b>: 잔치집 2단계 동측 벽을 2층 외부 계단 바깥선(<code>x = 71.30</code>)까지 북쪽으로 연장(<code>z = 19.6 ~ 33.1</code>)하고 남측 돌담과 연결해 계단·벽 사이 <code>2.7m</code> 틈새를 완전히 막았습니다(계단 통행 100% 유지).</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.23.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 헤롯성전 문·포털 사진 고증 개편 — 나무문 제거 · 개방형 석조 성문 · 문 없는 3단 음각 대리석 성소 입구 (온라인 &amp; 싱글)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>나무 스타일 아치문 &amp; 돌출 문짝 제거</b>: 싱글 성전(<code>ep4_miracle_world.js</code>)에서 갈릴리 목재 아치문(<code>createOrganicArchedEntranceGroup</code>) 호출을 제거하고, 온라인·싱글 측면 소문의 돌출 노란 문짝 판을 깔끔한 <b>개방형 석조 아치 출입구</b>(<code>addHerodOpenStoneGateway</code>)로 교체했습니다.</li>
+              <li><b>고전 열주 니카노르 문루 &amp; 문 없는 3단 음각 성소 입구</b>: 중앙 니카노르 문루를 고전 4열주·평지붕 코니스·내부 접힌 청동 문짝(<code>addHerodNicanorGatehouse</code>)으로 재구성하고, 성소 본관 정면을 사진과 같은 <b>문·휘장 없는 3단 계단식 음각 사각 대리석 포털</b>(<code>addHerodSteppedSanctuaryPortal</code>) + 4대 코린트 기둥으로 개편했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.23.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 목자 캐릭터 양 충돌 떨림 수정 · 헤롯성전 석회암 마름돌(Ashlar) 벽돌·성가퀴·망대 고도화 (온라인 30공정 &amp; 싱글 동시 적용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>목자 NPC 순찰 떨림 해소 (온라인 목초지·양 우리)</b>: 낮 순찰 중 목적지 도착 후 대기 위치 반전으로 양옆으로 떨던 현상을 명시적 순찰 상태 머신(<code>patrolState</code>)으로 제거하고, 양과 겹치지 않는 순찰 좌표 샘플링(<code>_pickShepherdPatrolTarget</code>) 및 방향 잠금 접선 우회(<code>avoidSide</code>)·일출/일몰 비례 이동 보간을 적용했습니다.</li>
+              <li><b>헤롯성전 공용 석재 텍스처 &amp; 건축 툴킷 (<code>ep4_miracle_assets.js</code>)</b>: 절차적 <code>512×512</code> <code>CanvasTexture</code>+<code>bumpMap</code> 3종(안뜰 성벽용 <b>정밀 석회암 마름돌</b> · 하단 옹벽용 <b>헤롯식 돋을새김 마름돌</b> · 성소 본관용 <b>백색 대리석 줄눈</b>)과 성벽·모서리 간 벽돌 층고가 일직선으로 맞물리는 정렬 UV 병합기(<code>mergeTexturedHerodStoneGroup</code>)를 구축했습니다(<code>_cached</code> 보호 적용).</li>
+              <li><b>헤롯성전 벽·망대 입체 조형 (온라인 30공정 &amp; 싱글 맵 동시 적용)</b>: 모든 안뜰 성벽·외곽 여장에 수평 돌림띠(Cornice)와 연속 사각 성가퀴(Merlons)를, 사방 옹벽에 수직 벽기둥(필라스터)을, 모서리 방형 망대에 3D 입체 코너 마름돌(Quoins)·이중 코니스·쌍창 개구부·8성가퀴 왕관을 적용했습니다(기존 보행 발판 및 충돌 영역 100% 유지).</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.22.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 랜덤 이벤트(길 잃은 양 흩어짐 소동) · 1세기 원형 석재 양 우리 &amp; 낮·밤 시세/활동 · 도르가 사랑의 헌금(5일 주기) · 음성 엔진 · 조작/시각 개선</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
+              <li><b>확장형 랜덤 이벤트 &amp; 「길 잃은 양 흩어짐 소동」</b>: 낮 시간 기준 <code>3~4일</code> 랜덤 주기(첫 방문 빠른 체험 포함)로 양들이 마을 외곽·광장 <code>16</code>곳으로 흩어지며, 양을 불러 최대 <code>4</code>마리까지 뒤로 따라오게 몰아 양 우리(<code>(-50, 38)</code>)로 안전하게 인도하면 전원 <code>+150</code> 달란트 보상과 누가복음 15:5~6 축하 연출이 재생됩니다(일몰 시 미복귀 양 안전 회수 + 구조 마리당 <code>+5</code> 달란트, 마을일지 이벤트 카드·<code>🔭 위치 확인</code> 빛기둥·타 유저 몰기 <code>leadingSheepIds</code> 및 Firebase CRDT 동기화 지원).</li>
+              <li><b>1세기 원형 석재 양 우리 &amp; 낮·밤 활동/시세 차별화</b>: 양 우리가 목초지 언덕(<code>(-68, 12)</code>)과 분리된 원형 석재 우리(<code>(-50, 38)</code>)로 정돈되고 낮 방목↔밤 우리 취침이 전환되며, 낮·밤 상점 시세(<code>우유 12/18</code> · <code>양털 14/24</code> · <code>생선 22/11</code> · <code>밀 45/45</code>) 및 밤 대어 낚시·밤 조심스러운 양털 깎기(<code>3타</code> · <code>28초</code> 쿨타임)를 도입했습니다.</li>
+              <li><b>도르가 사랑의 헌금(<code>5일</code> 주기) · 청동 뿔나팔 헌금함 · 목각 푯말</b>: 여리고 여관 도르가 치유 모금(목표 <code>900</code> 달란트, <code>DORCAS_RESPAWN_DAYS = 5</code>일 주기 재방문)과 청동 뿔나팔 헌금함 뒷면 컬링 수정(투명해 보임 해결)·목각 푯말·수확 멜빵 가방 착용/동기화·외곽 손님 유입 AI를 반영했습니다.</li>
+              <li><b>EP4 음성 엔진 &amp; 터치/문구 UX 개선</b>: 싱글·온라인 미션 음성 자동 재생/폴백(<code>EP4_VOICE_CONFIG</code>)을 적용하고, 우측 <code>#action-zone</code> 빈 여백 시선 드래그 투과(버튼만 터치 수신) 및 중풍병자 미션의 지붕 표기를 <code>지붕</code>으로 통일했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/75 border border-amber-200 p-3 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="font-jua text-amber-950 text-sm">[v3.21.0]</span>
-              <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
             </div>
             <p class="font-bold text-slate-800">EP4 온라인 공방 자동 입장 · 2층 옥상 등반 · 야간 게시판 음영 &amp; 손등잔 · 잔치 이웃 초청 · 마을 평가제 · 밭 씨앗/2분 성장 · 하늘 빛기둥 위치 확인</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-700">
@@ -4368,10 +4711,10 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.21.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.26.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.21.0';
-    window.GAME_BUILD_DATE = '2026-11-29';
+    window.GAME_VERSION = '3.26.0';
+    window.GAME_BUILD_DATE = '2026-12-02';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
       if (m) m.classList.remove('hidden');
@@ -4394,23 +4737,23 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.21.0"></script>
-  <script src="core.js?v=3.21.0"></script>
-  <script src="ep1_noah.js?v=3.21.0"></script>
-  <script src="ep2_exodus.js?v=3.21.0"></script>
-  <script src="ep3_david_base.js?v=3.21.0"></script>
-  <script src="ep3_david_st1_2.js?v=3.21.0"></script>
-  <script src="ep3_david_st3_end.js?v=3.21.0"></script>
-  <script src="ep4_miracle_base.js?v=3.21.0"></script>
-  <script src="ep4_miracle_assets.js?v=3.21.0"></script>
-  <script src="ep4_miracle_world.js?v=3.21.0"></script>
-  <script src="ep4_miracle_stages.js?v=3.21.0"></script>
-  <script src="ep4_multiplayer.js?v=3.21.0"></script>
-  <script src="ep4_mp_village.js?v=3.21.0"></script>
+  <script src="game_catalog.js?v=3.26.0"></script>
+  <script src="core.js?v=3.26.0"></script>
+  <script src="ep1_noah.js?v=3.26.0"></script>
+  <script src="ep2_exodus.js?v=3.26.0"></script>
+  <script src="ep3_david_base.js?v=3.26.0"></script>
+  <script src="ep3_david_st1_2.js?v=3.26.0"></script>
+  <script src="ep3_david_st3_end.js?v=3.26.0"></script>
+  <script src="ep4_miracle_base.js?v=3.26.0"></script>
+  <script src="ep4_miracle_assets.js?v=3.26.0"></script>
+  <script src="ep4_miracle_world.js?v=3.26.0"></script>
+  <script src="ep4_miracle_stages.js?v=3.26.0"></script>
+  <script src="ep4_multiplayer.js?v=3.26.0"></script>
+  <script src="ep4_mp_village.js?v=3.26.0"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.21.0';
+      const EXPECTED = window.GAME_VERSION || '3.26.0';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
         'catalog', 'core', 'ep1_noah', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',

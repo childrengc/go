@@ -18,7 +18,70 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.21.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.26.0)
+
+### [v3.26.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 「마을 일지」 모바일 가로모드 최적화 & 실측 기반 자동 페이지 분할 엔진 ([index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html), [ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js))**:
+  - **모바일 가로모드 전용 레이아웃(`mp-jn-mobile-land`)**: 기존 `vh <= 410` 제한을 `vh <= 480`으로 확장해 갤럭시 S25 울트라 가로모드(`~412px`) 및 일반 스마트폰 가로모드에서 슬림 상단바·단일 줄 탭·가로형 2×2 마을 평가 카드(`.mp-jn-rate-item`)와 컴팩트 가방·꾸미기 그리드가 적용됩니다.
+  - **화면 실측 자동 쪽 나누기(`_paginateJournalUnits`, `_getJournalPageMetrics`, `_ensureJournalMeasureScroll`)**: 화면 밖 실측 컨테이너로 실제 `.mp-jn-page-scroll`의 높이를 계산해, 한 쪽에 안 담기는 블록과 카드 컬렉션(꾸미기 5종·공동 건물 5종·마을 발자취 12종·칭찬 배지 10종·실시간 소식)을 자동으로 다음 쪽으로 이월해 세로 스크롤 없이 책장을 넘겨 볼 수 있습니다.
+  - **마을 발자취 성경 말씀 팝업(`#mp-journal-fp-overlay`, `renderFootprintDetailOverlay`, `closeFootprintDetail`)**: 완료된 발자취 카드를 터치하면 책 중앙 말씀 기념 팝업에서 큰 글씨로 성경 구절과 현장 바로가기 버튼을 이용할 수 있어 페이지 높이가 흔들리지 않습니다.
+  - **책 가장자리 넘김 화살표 & 하단 페이지 점(`#mp-journal-edge-prev`/`next`, `#mp-journal-page-dots`)**: 하단 버튼·클릭형 페이지 점·책 좌우 반투명 화살표(`‹` / `›`)·터치 스와이프·키보드 `←`/`→`를 모두 지원합니다.
+
+### [v3.25.1] - 2026-12-02 (`Patch` · 개발 폴더 전용)
+- **싱글 중풍병자 왼쪽 가옥 ↔ 생선 가게 간격 확장 ([ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js))**:
+  - 중풍병자 집 왼쪽 가옥을 `(11.6, -52.0)` → `(11.0, -56.5)`로 뒤로 물리고, 생선 가게를 `(14.2, -44.2)`로 조정해 두 건물 사이 보행 통로를 `6.2m` 이상 확보했습니다.
+- **싱글 상점 2층 다락 사다리 등반 활성화 ([core.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/core.js))**:
+  - `isEp4OnlineOpenWorldWithLadders()`에서 `isMiracleMultiplayerMode` 제약을 제거해 싱글 오픈월드에 이식된 상점 2층 다락 사다리도 정상 등반할 수 있습니다.
+
+### [v3.25.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **밤 시간대 식물 노란색 발광 현상 수정 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js), [ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js))**:
+  - 반석 위의 집 등잔대 불꽃(`#facc15`), 잔치 마당 감실 등불(`#fbbf24`), 삭개오 동전 연출(`#fde047`)이 `createLowPolyMesh()` 전역 캐시 재질(`miracleLowPolyMatCache`)의 `emissive`를 직접 덮어쓰던 문제를 전용 비캐시 `THREE.MeshPhongMaterial` 생성으로 분리해, 밤에도 밝던 야생화 군락·겨자꽃 등 노란색 식물 부위가 밤 시간에 정상적으로 어두워지도록 수정했습니다.
+- **싱글 오픈월드에 온라인 1세기 석조 상점 건물 4종 이식 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js), [ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js))**:
+  - `MiracleMpVillage._populateShopStages()` 공용 빌더와 `MiracleMpVillage.buildStandaloneCompletedShop(shopId, opts)`를 추가해 온라인 3단계 완공 상점(4면 석회암 둥근 돌벽돌, 2층 다락방·창문·등반 사다리, 황마 천막·기둥, 3종 나무 보관함, 1층 카운터·선반·테마 진열 상품, 벽 부착 상징 명판, 상인 NPC)을 코드 중복 없이 싱글 맵에 이식했습니다.
+  - 기존 노점형 가판대 4개와 단독 보관함 4개를 대체하여 도로·가옥 열과 조화롭게 양젖 가게(`-15.8, -68.5`), 생선 가게(`13.8, -43.6`), 곡물 가게(`-15.0, -0.5`), 옷가게(`16.0, 11.2`)를 배치하고, `isNearSingleShopZone()` 바위/야생화 회피 및 `rumor_paralytic` 광장 위치(`7.5, -44.0`)를 보정했습니다.
+- **싱글 가나의 혼인잔치 NPC 남성 캐릭터 변경 ([ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js))**:
+  - `ev_cana`(혼인잔치 하인)의 `npcPreset`을 `'woman'`에서 1세기 남성 프리셋 `'disciple'`로 변경했습니다.
+
+### [v3.24.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **길 잃은 양 모으기 반납 대상을 낮 언덕 위 목자로 변경 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js), [ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js))**:
+  - `_getSheepScatterDropoffPos()`를 추가해 낮 시간 목자(`this.pastureShepherd.mesh.position` / `hillPos`) 위치에 초록 안내 링·자동 반납(`dDrop < 4.6 || dHill < 5.6`)·수동 버튼(`dDrop < 5.8 || dHill < 7.0`)을 연동하고, 구출된 양이 언덕 방목 자리(`hillHomeX, hillHomeZ`)로 안전 복귀하도록 수정했습니다.
+  - 상단 이벤트 배너·토스트·액션 버튼·마을일지 협동 카드·완료 축하 대화·뉴스 안내 문구를 모두 `언덕 위 목자` 기준으로 통일했습니다.
+- **내 가방(미납품 자원) Firebase 클라우드 저장 추가 & 방 초기화 동기화 보강**:
+  - `mp_rooms/{roomKey}/bags/{playerKey}.json` 경로에 플레이어 소지 자원(`wood`, `stone`, `seed`, `waterBucket`, `fish`, `wheat`, `milk`, `wool`, `harvestOrder`)을 저장·복원(`_pushBagToCloud`, `_applyBagSnapshot`, 변경 시그니처 `_getBagSignature()` 기반 루프 방지)하도록 확장해 다른 기기에서도 같은 방·닉네임 접속 시 내 가방이 그대로 이어집니다.
+  - `resetRoomVillage()`에 `randomEvent.json` 및 `bags.json` 클라우드 초기화 구문을 추가했습니다.
+- **공동건물(반석 위의 집) 잔치집 계단 옆 외벽 연결·밀폐**:
+  - 잔치집 2단계 동측 벽을 2층 외부 계단 바깥선(`x = 71.30`)으로 이동해 남동 모서리(`z = 33.1`)에서 계단 옆(`z = 19.6`)까지 끊김 없이 막고(`pushDecorCol`), 남측 돌담(`58.7 ~ 71.30`)·바닥 플랫폼(`maxX: 71.25`)·`miracleBuildingBounds`(`maxX: 71.9`)를 정렬해 계단 통행은 유지하면서 틈새를 완전히 차단했습니다.
+
+### [v3.23.1] - 2026-12-02 (`Patch` · 개발 폴더 전용)
+- **EP4 헤롯성전 문·포털 사진 고증 개편 (온라인 30공정 & 싱글 맵 동시 적용)**:
+  - **공용 개방형 석조 포털 3종 ([ep4_miracle_assets.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_assets.js))**: `addHerodSteppedSanctuaryPortal`(문짝·휘장 없는 3단 계단식 음각 사각 대리석 포털 + 깊은 어두운 내실), `addHerodOpenStoneGateway`(나무 문짝/노란 돌출 판 없는 깊은 음영 석조 아치·사각 개구부), `addHerodNicanorGatehouse`(고전 4열주·평지붕 코니스·내벽 접힌 청동 문짝 포인트) 추가.
+  - **싱글 맵 ([ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js))**: 안뜰 정문과 니카노르 현관에서 나무 스타일 아치문(`createOrganicArchedEntranceGroup`)을 제거하고, 측면 소문의 노란 판을 `addHerodOpenStoneGateway`로 교체하며, 성소 본관 정면을 문 없는 `addHerodSteppedSanctuaryPortal` + 4대 코린트 기둥으로 개편했습니다(기존 충돌 박스 유지).
+  - **온라인 30공정 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js))**: 13공정 개방 석조 정문·14공정 `addHerodOpenStoneGateway` 측면 소문·17공정 보행 개방 `addHerodNicanorGatehouse`·23~24공정 `addHerodSteppedSanctuaryPortal` + 4대 코린트 기둥·28공정 정제된 상단 황금 프리즈 띠로 개편했습니다(기존 보행 `platforms`·`colliders` 100% 유지).
+
+### [v3.23.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 목자 캐릭터 양 충돌 떨림 현상 수정**:
+  - [ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js) `this.pastureShepherd` 낮 순찰 루프에 명시적 상태 머신(`patrolState`: `'walk' | 'idle'`)을 도입해 목적지 도달 후 기본 대기 위치(`pose`)와 순찰 목표 사이에서 매 프레임 180° 왕복 반전되던 버그를 해결했습니다.
+  - `_pickShepherdPatrolTarget()`으로 모든 양(`this.pastureSheep`)과 거리가 확보된 순찰 지점을 우선 선택하며, 이동 중 전방 `1.25m` 내 양 근접 시 `0.65초` 방향 잠금 접선 우회(`avoidSide`)와 일출/일몰 비례 속도 보간을 적용해 떨림을 원천 제거했습니다.
+- **헤롯성전 석회암 마름돌(Ashlar) 텍스처 · 성벽/망대 조형 고도화 (온라인 30공정 & 싱글 맵 동시 적용)**:
+  - **공용 툴킷 ([ep4_miracle_assets.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_assets.js))**:
+    - 절차적 `512×512` `CanvasTexture` + `bumpMap` 3종(`getHerodAshlarWallMaterial`, `getHerodRetainingWallMaterial`, `getHerodSanctuaryMarbleMaterial`, 모두 `userData._cached = true` 보호 적용).
+    - 벽돌 층고가 성벽·90° 모서리·망대 사이에서 끊김 없이 일직선으로 맞물리는 정렬 UV 트라이플래너 병합기(`mergeTexturedHerodStoneGroup`) 및 공용 건축 빌더 3종(`addHerodAshlarWallRun`, `addHerodWatchtower`, `addHerodPortalGate`).
+  - **온라인 30공정 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js) `rebuildTempleVisuals`)**: 3단 성전산 옹벽 돋을새김 마름돌+코너 마름돌+사방 수직 벽기둥, 로열 주랑 주초·주두+황금 엔타블러처, 안뜰 4면 성벽 전체 수평 돌림띠·연속 사각 성가퀴, 4모서리 방형 망대(입체 코너 마름돌·이중 코니스·쌍창 개구부·8성가퀴), 성소 백색 대리석 줄눈 적용(기존 보행 `platforms`·`colliders` 100% 유지).
+  - **싱글 맵 ([ep4_miracle_world.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_world.js) `buildLowPolyJerusalemTempleComplex`)**: 남부 초입 외곽 성문·날개 성벽(`z = 46`)과 중앙 성전 본관(`z = 72`)에 동일한 마름돌 텍스처·연속 성가퀴·방형 망대·수직 필라스터·백색 대리석 성소 마감 적용(중앙 개방 통로 및 기존 충돌 박스 유지).
+
+### [v3.22.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 확장형 랜덤 이벤트 시스템 & 「길 잃은 양 흩어짐 소동」 (`sheep_scatter`)**:
+  - **랜덤 발생 스케줄러**: 낮 시간(`isDaytime`) 중 게임 시간 기준 `3~4일`(`RANDOM_EVENT_MIN_DAYS = 3`, `RANDOM_EVENT_MAX_DAYS = 4`) 랜덤 주기로 자동 발생하며, 첫 방 진입(`dayIndex <= 1`) 시에도 빠르게 체험할 수 있도록 초기 대기 일수를 단축했습니다. `RANDOM_EVENT_DEFS` 레지스트리와 Firebase `randomEvent` CRDT(`mp_rooms/{roomKey}/randomEvent.json` + `rescuedMap` 합집합 병합) 구조로 추후 이벤트 추가 확장이 가능합니다.
+  - **16곳 분산 · 부르면 따라오기(최대 4마리) · 원형 석재 양 우리 복귀**: 이벤트 시작 시 목초지의 양들이 마을 외곽·광장 `16`개 지점(`SHEEP_SCATTER_SPOTS`)으로 흩어지고(시드 기반 전원 동일 위치), 플레이어가 접근해 액션 버튼으로 부르면 최대 `4`마리(`SHEEP_SCATTER_MAX_LEAD = 4`)까지 뒤로 따라옵니다. 타 유저 화면에도 `leadingSheepIds` 동기화를 통해 친구를 따라가는 양이 실시간 표시됩니다.
+  - **보상 · UI · 일몰 안전 처리**: 원형 석재 양 우리(`(-50, 38)`) 안으로 데려오면 자동/버튼 반납되며, 10마리 전원 구출 완료 시 방 전원에게 `+150` 달란트 보상(`getEconomySummary().eventRewardTalents`)과 누가복음 15:5~6 축하 대화가 재생됩니다. 일몰 전 미완료 시에도 안전 회수(구출 마리당 `+5` 달란트)가 적용되며, 상단 이벤트 알약 배너·마을일지 협동 탭 카드·`🔭 위치 확인`(`locateNearestScatteredSheep()`) 55m 하늘 빛기둥을 제공합니다.
+- **1세기 원형 석재 양 우리 & 낮·밤 시세/활동 차별화 (이전 미기록 업데이트 포함)**:
+  - 목초지 언덕(`(-68, 12)`)과 분리된 1세기 원형 석재 양 우리(`createCircularStoneSheepfoldGroup`, `(-50, 38)`)를 배치하고 낮 방목↔밤 우리 취침 전환, 낮·밤 상점 시세(`GOODS_META`: 우유 `12/18`, 양털 `14/24`, 생선 `22/11`, 밀 `45/45`), 밤 대어 낚시 및 밤 조심스러운 양털 깎기(`3타`, `28초` 쿨타임)를 적용했습니다.
+- **여리고 여관 도르가 사랑의 헌금 · 성전 헌금함 투명/시각 개선 · 수확 가방 & 외곽 손님 AI**:
+  - 도르가 사랑의 헌금(`900` 달란트 목표, `DORCAS_RESPAWN_DAYS = 5`일 주기 치유 재방문), 청동 뿔나팔 헌금함(`createTempleOfferingBoxMesh`) 뒷면 컬링/와인딩 수정(투명해 보임 해결), 목각 푯말(`createCarvedWoodenSignpostMesh`), 수확 멜빵 가방(`createHarvestSlingBagProp`, `harvestBag` 동기화), 외곽 손님 시장 유입 AI를 반영했습니다.
+- **EP4 음성 엔진 · 우측 터치 여백 시선 회전 · 중풍병자 미션 문구 통일**:
+  - 싱글·온라인 미션 음성 자동 재생/폴백(`EP4_VOICE_CONFIG` `'auto'` 모드, `playEp4Voice`)을 적용했습니다.
+  - 우측 `#action-zone`·`#mp-harvest-btn-wrap`·`#miracle-paralytic-hammer-wrap` 빈 여백은 `pointer-events-none`으로 터치가 통과하고 `#action-zone button`만 `pointer-events: auto`로 입력을 받도록 수정해, 액션 버튼 아래 여백에서도 카메라 시선 드래그가 정상 동작합니다.
+  - 에피소드 4 중풍병자 미션의 `지붕1`/`지붕2` 표기를 `지붕`으로 통일했습니다.
 
 ### [v3.21.0] - 2026-11-29 (`Minor` · 개발 폴더 전용)
 - **EP4 온라인 공방 자동 입장 · 2층 옥상 등반 · 야간 게시판 음영 & 개인 손등잔 · 잔치집 이웃 초청 · 우리 마을 평가제 · 공방 씨앗/2분 성장 · 하늘 빛기둥 위치 확인 (`ep4_mp_village.js`, `ep4_multiplayer.js`, `ep4_miracle_assets.js`)**:

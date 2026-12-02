@@ -5,7 +5,7 @@
 // - 멀티플레이 미션 1: 반석 위의 집 확장형 (돌 20 + 나무 20, 도끼질 5회 / 돌 캐기 5회, 완료 시 말씀 출력)
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.21.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.26.0';
 
 // [선택적 온라인 릴레이 설정] 무료 Firebase Realtime Database URL을 넣으면 서로 다른 기기 간 실시간 온라인 접속!
 // 예: window.MP_FIREBASE_DB_URL = 'https://your-church-game-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -77,6 +77,9 @@ const MiracleMultiplayer = {
   _localNightLamp: null,
   _localNightLampHostRef: null,
   _registeredLocalLampLight: false,
+  _localHarvestBag: null,
+  _localHarvestBagHostRef: null,
+  _localHarvestBagLastGood: undefined,
   questCollapsed: false,
   harvestCooldown: 0,
   nearestTarget: null, // { kind: 'wood'|'stone'|'deliver', node?, dist }
@@ -906,12 +909,12 @@ const MiracleMultiplayer = {
     if (!actWrap) {
       actWrap = document.createElement('div');
       actWrap.id = 'mp-harvest-btn-wrap';
-      actWrap.className = 'hidden fixed bottom-[6.4rem] sm:bottom-[6.75rem] right-2 sm:right-4 z-30 pointer-events-auto';
+      actWrap.className = 'hidden fixed bottom-[6.4rem] sm:bottom-[6.75rem] right-2 sm:right-4 z-30 pointer-events-none';
       actWrap.innerHTML = `
         <button id="mp-harvest-btn" type="button"
                 onpointerdown="event.preventDefault(); event.stopPropagation(); if(window.MiracleMultiplayer){window.MiracleMultiplayer._lastHarvestPtrAt=Date.now(); window.MiracleMultiplayer.performContextAction();}"
                 onclick="if(window.MiracleMultiplayer){if(Date.now()-(window.MiracleMultiplayer._lastHarvestPtrAt||0)<350)return; window.MiracleMultiplayer.performContextAction();}"
-                class="mc-btn px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap">
+                class="mc-btn pointer-events-auto px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap">
           🪓 나무 베기 (0/5)
         </button>
       `;
@@ -929,8 +932,10 @@ const MiracleMultiplayer = {
     const jumpBtn = document.getElementById('jump-action-btn');
     if (az && jumpBtn && actWrap.parentElement !== az) {
       az.insertBefore(actWrap, jumpBtn);
-      actWrap.classList.remove('fixed', 'bottom-24', 'sm:bottom-28', 'left-1/2', '-translate-x-1/2', 'bottom-[6.4rem]', 'sm:bottom-[6.75rem]', 'right-2', 'sm:right-4');
-      actWrap.classList.add('ingame-touch', 'pointer-events-auto');
+      actWrap.classList.remove('fixed', 'bottom-24', 'sm:bottom-28', 'left-1/2', '-translate-x-1/2', 'bottom-[6.4rem]', 'sm:bottom-[6.75rem]', 'right-2', 'sm:right-4', 'pointer-events-auto');
+      actWrap.classList.add('ingame-touch', 'pointer-events-none');
+      const btn = actWrap.querySelector('#mp-harvest-btn');
+      if (btn) btn.classList.add('pointer-events-auto');
     }
   },
 
@@ -1011,6 +1016,10 @@ const MiracleMultiplayer = {
     this._localNightLampHostRef = null;
     this._localLampLightSrc = null;
     window.__ep4PlayerHoldingNightLamp = false;
+    this._localHarvestBag = null;
+    this._localHarvestBagHostRef = null;
+    this._localHarvestBagLastGood = undefined;
+    window.__ep4PlayerHarvestBag = '';
 
     if (typeof buildMiracleOpenWorld === 'function') {
       buildMiracleOpenWorld(false);
@@ -1070,6 +1079,16 @@ const MiracleMultiplayer = {
     this._localNightLamp = null;
     this._localNightLampHostRef = null;
     this._localLampLightSrc = null;
+    if (this._localHarvestBag) {
+      this._syncCharacterHarvestBagVisual(this._localHarvestBag, null);
+      if (this._localHarvestBag.group && this._localHarvestBag.group.parent) {
+        this._localHarvestBag.group.parent.remove(this._localHarvestBag.group);
+      }
+    }
+    this._localHarvestBag = null;
+    this._localHarvestBagHostRef = null;
+    this._localHarvestBagLastGood = undefined;
+    window.__ep4PlayerHarvestBag = '';
     if (window.MiracleDayNight) window.MiracleDayNight._qaTimeOverride = false;
     if (typeof window.syncMiracleTimeHUD === 'function') window.syncMiracleTimeHUD();
     window.selectedMiracleHeroPreset = { preset: 'hero', idx: 0 };
@@ -1086,6 +1105,10 @@ const MiracleMultiplayer = {
       if (typeof window.MiracleMpVillage.stopFishingMinigame === 'function') {
         window.MiracleMpVillage.stopFishingMinigame({ skipReposition: true, skipCamSnap: true });
       }
+      if (typeof window.MiracleMpVillage.cleanupRandomEventUiAndProps === 'function') {
+        window.MiracleMpVillage.cleanupRandomEventUiAndProps();
+      }
+      window.MiracleMpVillage.localLeadingSheepIds = [];
       window.MiracleMpVillage.closeJournalModal();
       window.MiracleMpVillage.closeBulletinModal();
       if (typeof window.MiracleMpVillage.closeCraftShopModal === 'function') window.MiracleMpVillage.closeCraftShopModal();
@@ -1318,6 +1341,7 @@ const MiracleMultiplayer = {
         mesh.position.set(px, py, pz);
         if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(mesh);
         const nightOilLamp = this._attachNightOilLampToCharacter(mesh, 1.0);
+        const harvestBagProp = this._attachHarvestSlingBagToCharacter(mesh, 1.0);
         const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel(`🟢 ${msg.name || '친구'}`) : null;
         const bub = document.createElement('div');
         bub.className = 'hidden fixed z-30 pointer-events-none px-2.5 py-1 rounded-2xl bg-white text-slate-950 border-2 border-emerald-400 font-jua text-xs shadow-lg whitespace-nowrap';
@@ -1330,7 +1354,10 @@ const MiracleMultiplayer = {
           idx: msg.idx || 0,
           mesh,
           nightOilLamp,
+          harvestBagProp,
           _nightLampLightSrc: null,
+          harvestBag: '',
+          _appliedHarvestBag: undefined,
           label: lbl,
           bubble: bub,
           targetPos: new THREE.Vector3(px, py, pz),
@@ -1373,6 +1400,9 @@ const MiracleMultiplayer = {
       rp.chopping = Boolean(msg.chopping);
       rp.petting = Boolean(msg.petting);
       rp.climbing = Boolean(msg.climbing);
+      const rawHb = (typeof msg.harvestBag === 'string') ? msg.harvestBag : '';
+      rp.harvestBag = (rawHb === 'fish' || rawHb === 'wool' || rawHb === 'wheat' || rawHb === 'milk') ? rawHb : '';
+      rp.leadingSheepIds = Array.isArray(msg.leadingSheepIds) ? msg.leadingSheepIds.slice(0, 6).map(String) : [];
       if (msg.fromCloud) rp.fromCloud = true;
       rp.lastSeen = performance.now();
 
@@ -1902,6 +1932,35 @@ const MiracleMultiplayer = {
       return;
     }
 
+    if (tgt.kind === 'sheep_scatter_dropoff' && v) {
+      if (typeof v.deliverLeadingSheepToPen === 'function') {
+        v.deliverLeadingSheepToPen();
+      }
+      this.syncHUD();
+      this.updateHarvestButtonUI();
+      this.harvestCooldown = 0.28;
+      return;
+    }
+
+    if (tgt.kind === 'sheep_scatter_catch' && v) {
+      const res = (typeof v.catchScatteredSheep === 'function') ? v.catchScatteredSheep(tgt.sheep) : { ok: false };
+      if (res && res.ok && tgt.sheep && tgt.sheep.mesh) {
+        const mp = tgt.sheep.mesh.position;
+        if (typeof playerFacing !== 'undefined' && typeof playerPos !== 'undefined' && playerPos) {
+          playerFacing = Math.atan2(mp.x - playerPos.x, mp.z - playerPos.z);
+        }
+        this._localPetTimer = 0.65;
+        if (window.ep4CharacterAnimator && typeof window.ep4CharacterAnimator.triggerEmote === 'function') {
+          window.ep4CharacterAnimator.triggerEmote('pet_sheep', 0.65);
+        }
+        this.spawnHitParticles(mp.x, mp.y + 0.7, mp.z, '#fde047');
+      }
+      this.syncHUD();
+      this.updateHarvestButtonUI();
+      this.harvestCooldown = 0.25;
+      return;
+    }
+
     if (tgt.kind === 'sheep_care' && v) {
       const res = v.performPastureAction(tgt.sheep);
       if (res.ok && tgt.sheep && tgt.sheep.mesh) {
@@ -2147,6 +2206,19 @@ const MiracleMultiplayer = {
           ? 'mc-btn px-5 py-2.5 rounded-2xl bg-lime-200 border-2 border-white text-slate-900 font-jua text-sm sm:text-base shadow-2xl'
           : 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
       }
+    } else if (tgt.kind === 'sheep_scatter_dropoff') {
+      btn.textContent = `🐑 언덕 위 목자에게 데려다 주기! (${tgt.count || 1}마리)`;
+      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+    } else if (tgt.kind === 'sheep_scatter_catch') {
+      const leadCnt = tgt.leadingCount || 0;
+      const maxLead = tgt.maxLead || 4;
+      if (leadCnt >= maxLead) {
+        btn.textContent = `🐑 최대 ${maxLead}마리 인솔 중! 언덕 위 목자에게 데려가세요`;
+        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-amber-200 border-2 border-white text-slate-900 font-jua text-xs sm:text-sm shadow-2xl';
+      } else {
+        btn.textContent = `🐑 길 잃은 양 부르기! (인솔 ${leadCnt}/${maxLead})`;
+        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-bounce';
+      }
     } else if (tgt.kind === 'sheep_care') {
       if (!tgt.unlocked) {
         btn.textContent = tgt.careKind === 'milk' ? '🔒 양젖 가게 완공 시 해금' : '🔒 옷가게 완공 시 해금';
@@ -2175,6 +2247,7 @@ const MiracleMultiplayer = {
       btn.textContent = `⛏️ 바위 돌 캐기 (${done}/5)`;
       btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
     }
+    btn.classList.add('pointer-events-auto');
   },
 
   _attachNightOilLampToCharacter(charRoot, scale = 1.0, rig = null) {
@@ -2229,11 +2302,68 @@ const MiracleMultiplayer = {
     }
   },
 
+  _attachHarvestSlingBagToCharacter(charRoot, scale = 1.0, rig = null) {
+    if (typeof window.createHarvestSlingBagProp !== 'function') return null;
+    const torsoPivot = (rig && rig.torsoPivot) || (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('torsoPivot') : null);
+    const torsoContent =
+      (torsoPivot && typeof torsoPivot.getObjectByName === 'function' ? torsoPivot.getObjectByName('torsoPivotContent') : null) ||
+      (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('torsoPivotContent') : null) ||
+      (rig && rig.stanceRoot) ||
+      charRoot;
+    if (!torsoContent) return null;
+
+    const bagProp = window.createHarvestSlingBagProp(scale);
+    torsoContent.add(bagProp.group);
+    const searchRoot = torsoPivot || charRoot || torsoContent;
+    bagProp._heroCrossStrap = (searchRoot && typeof searchRoot.getObjectByName === 'function') ? searchRoot.getObjectByName('heroCrossStrap') : null;
+    bagProp._heroHipPouch = (searchRoot && typeof searchRoot.getObjectByName === 'function') ? searchRoot.getObjectByName('heroHipPouch') : null;
+    bagProp.setContent(null);
+    return bagProp;
+  },
+
+  _syncCharacterHarvestBagVisual(bagProp, goodId) {
+    if (!bagProp || typeof bagProp.setContent !== 'function') return null;
+    const activeKey = bagProp.setContent(goodId);
+    const hideDefaultHeroBag = Boolean(activeKey);
+    if (bagProp._heroCrossStrap) bagProp._heroCrossStrap.visible = !hideDefaultHeroBag;
+    if (bagProp._heroHipPouch) bagProp._heroHipPouch.visible = !hideDefaultHeroBag;
+    return activeKey;
+  },
+
+  _ensureLocalPlayerHarvestBag() {
+    if (!this.active || typeof playerLimbs === 'undefined' || !playerLimbs) return;
+    const charRoot = (typeof playerGroup !== 'undefined' && playerGroup) ? playerGroup : null;
+    const torsoPivot = playerLimbs.torsoPivot || (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('torsoPivot') : null);
+    const torsoContent =
+      (torsoPivot && typeof torsoPivot.getObjectByName === 'function' ? torsoPivot.getObjectByName('torsoPivotContent') : null) ||
+      playerLimbs.stanceRoot ||
+      charRoot;
+    if (!torsoContent) return;
+    if (!this._localHarvestBag || this._localHarvestBagHostRef !== torsoContent) {
+      if (this._localHarvestBag) {
+        this._syncCharacterHarvestBagVisual(this._localHarvestBag, null);
+        if (this._localHarvestBag.group && this._localHarvestBag.group.parent) {
+          this._localHarvestBag.group.parent.remove(this._localHarvestBag.group);
+        }
+      }
+      this._localHarvestBag = this._attachHarvestSlingBagToCharacter(charRoot, 1.0, playerLimbs);
+      this._localHarvestBagHostRef = torsoContent;
+      this._localHarvestBagLastGood = undefined;
+    }
+  },
+
   updateFrame(dt, now) {
     if (!this.active) return;
 
     const v = window.MiracleMpVillage;
     this._ensureLocalPlayerNightLamp();
+    this._ensureLocalPlayerHarvestBag();
+    const activeHarvestGood = (v && typeof v.getActiveHarvestBagGood === 'function') ? (v.getActiveHarvestBagGood() || '') : '';
+    if (this._localHarvestBag && this._localHarvestBagLastGood !== activeHarvestGood) {
+      this._localHarvestBagLastGood = activeHarvestGood;
+      this._syncCharacterHarvestBagVisual(this._localHarvestBag, activeHarvestGood || null);
+    }
+    window.__ep4PlayerHarvestBag = activeHarvestGood;
     const lampLit = Boolean(window.MiracleDayNight && window.MiracleDayNight.nightFactor > 0.12);
     const showLocalLamp = lampLit && !(v && v.mpFishing && v.mpFishing.active);
     if (this._localNightLamp) {
@@ -2473,6 +2603,10 @@ const MiracleMultiplayer = {
             }
           }
         }
+        if (rp.harvestBagProp && rp._appliedHarvestBag !== rp.harvestBag) {
+          rp._appliedHarvestBag = rp.harvestBag;
+          this._syncCharacterHarvestBagVisual(rp.harvestBagProp, rp.harvestBag || null);
+        }
         if (rp.emoteTimer > 0) {
           rp.emoteTimer -= dt;
           if (rp.bubble && typeof camera !== 'undefined' && camera) {
@@ -2517,7 +2651,9 @@ const MiracleMultiplayer = {
         rotY: Number((typeof playerFacing !== 'undefined' ? playerFacing : 0).toFixed(2)),
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
-        climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState)
+        climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
+        harvestBag: activeHarvestGood,
+        leadingSheepIds: (v && Array.isArray(v.localLeadingSheepIds)) ? v.localLeadingSheepIds.slice(0, 6) : []
       });
     }
 
@@ -2596,6 +2732,8 @@ const MiracleMultiplayer = {
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
         climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
+        harvestBag: (typeof window !== 'undefined' && window.__ep4PlayerHarvestBag) ? window.__ep4PlayerHarvestBag : '',
+        leadingSheepIds: (window.MiracleMpVillage && Array.isArray(window.MiracleMpVillage.localLeadingSheepIds)) ? window.MiracleMpVillage.localLeadingSheepIds.slice(0, 6) : [],
         lastEmote: (this.localEmote && this.localEmote.at) ? { text: this.localEmote.text, at: this.localEmote.at } : null,
         seq: this._syncSeq,
         clientTs: Date.now(),
@@ -2643,7 +2781,8 @@ const MiracleMultiplayer = {
         const p = liveMap[pid];
         if (!p || typeof p !== 'object' || pid === this.peerId) return;
 
-        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${p.lastEmote ? p.lastEmote.at : 0}`;
+        const leadKey = Array.isArray(p.leadingSheepIds) ? p.leadingSheepIds.join(',') : '';
+        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${leadKey}|${p.lastEmote ? p.lastEmote.at : 0}`;
         const obs = this._peerCloudObs.get(pid);
         const wasExpired = Boolean(obs && obs.expired);
         const changed = Boolean(obs && (

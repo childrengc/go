@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.21.0';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.26.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -4571,10 +4571,13 @@ function createHeroGearGroup() {
   gearGrp.add(buckleGrp);
 
   // 2) 대각선 가죽 크로스 끈 (우측 가슴 브로치 -> 좌측 골반)
-  gearGrp.add(createHeroClayMesh(getHeroCrossStrapGeo(), HERO_CLAY_PALETTE.beltLeather, 0, 0, 0, { roughness: 0.80, metalness: 0.05 }));
+  const crossStrapMesh = createHeroClayMesh(getHeroCrossStrapGeo(), HERO_CLAY_PALETTE.beltLeather, 0, 0, 0, { roughness: 0.80, metalness: 0.05 });
+  crossStrapMesh.name = 'heroCrossStrap';
+  gearGrp.add(crossStrapMesh);
 
   // 3) 왼쪽 허리춤(+X) 가죽 파우치 & 금색 잠금장치 (벨트에 가죽 고리로 물리적 연결)
   const pouchGrp = new THREE.Group();
+  pouchGrp.name = 'heroHipPouch';
   pouchGrp.position.set(0.305, 0.890, 0.055);
   pouchGrp.rotation.set(0.04, 0.24, 0.12);
 
@@ -4600,6 +4603,285 @@ function createHeroGearGroup() {
 
   return gearGrp;
 }
+
+// -------------------------------------------------------------------------
+// [수확물 전용 작업가방] 레퍼런스 기반 고리버들 크로스 바구니 + 4종 수확물(생선·양털·곡식·양젖)
+// -------------------------------------------------------------------------
+let _harvestSlingStrapGeo = null;
+function getHarvestSlingStrapGeo() {
+  if (_harvestSlingStrapGeo) return _harvestSlingStrapGeo;
+
+  // 오른쪽 어깨(-X) → 앞가슴 사선 → 왼쪽 허리 바구니(+X, y≈0.93) → 등 뒤 사선 → 오른쪽 어깨 폐곡선 가죽끈
+  const anchors = [
+    { pos: [-0.165, 1.460,  0.222], nrm: [-0.40,  0.16,  0.90] },
+    { pos: [-0.068, 1.345,  0.226], nrm: [-0.18,  0.08,  0.98] },
+    { pos: [ 0.055, 1.215,  0.222], nrm: [ 0.16,  0.04,  0.99] },
+    { pos: [ 0.185, 1.080,  0.195], nrm: [ 0.48, -0.02,  0.88] },
+    { pos: [ 0.295, 0.960,  0.125], nrm: [ 0.80, -0.04,  0.60] },
+    { pos: [ 0.325, 0.925,  0.035], nrm: [ 0.99, -0.02,  0.08] },
+    { pos: [ 0.295, 0.965, -0.145], nrm: [ 0.78,  0.00, -0.62] },
+    { pos: [ 0.168, 1.125, -0.296], nrm: [ 0.40,  0.06, -0.91] },
+    { pos: [ 0.000, 1.280, -0.325], nrm: [ 0.00,  0.12, -0.99] },
+    { pos: [-0.138, 1.430, -0.296], nrm: [-0.36,  0.20, -0.91] },
+    { pos: [-0.205, 1.545, -0.165], nrm: [-0.48,  0.65, -0.59] },
+    { pos: [-0.200, 1.592, -0.015], nrm: [-0.36,  0.93, -0.06] },
+    { pos: [-0.185, 1.545,  0.128], nrm: [-0.38,  0.72,  0.58] }
+  ];
+
+  const halfW = 0.036;
+  const outOff = 0.022;
+  const inOff = -0.004;
+  const rings = [];
+  const count = anchors.length;
+  for (let i = 0; i < count; i++) {
+    const prev = anchors[(i - 1 + count) % count].pos;
+    const curr = anchors[i].pos;
+    const next = anchors[(i + 1) % count].pos;
+    const tan = new THREE.Vector3(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]).normalize();
+    const nrm = new THREE.Vector3(anchors[i].nrm[0], anchors[i].nrm[1], anchors[i].nrm[2]).normalize();
+    const side = new THREE.Vector3().crossVectors(tan, nrm).normalize();
+    const pC = new THREE.Vector3(curr[0], curr[1], curr[2]);
+    const pOL = pC.clone().addScaledVector(nrm, outOff).addScaledVector(side, -halfW);
+    const pOR = pC.clone().addScaledVector(nrm, outOff).addScaledVector(side,  halfW);
+    const pIL = pC.clone().addScaledVector(nrm, inOff).addScaledVector(side, -halfW);
+    const pIR = pC.clone().addScaledVector(nrm, inOff).addScaledVector(side,  halfW);
+    rings.push({
+      ol: [pOL.x, pOL.y, pOL.z],
+      or: [pOR.x, pOR.y, pOR.z],
+      il: [pIL.x, pIL.y, pIL.z],
+      ir: [pIR.x, pIR.y, pIR.z]
+    });
+  }
+
+  const v = [];
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    pushQuad(v, rings[i].ol, rings[i].or, rings[j].or, rings[j].ol);
+    pushQuad(v, rings[i].or, rings[i].ir, rings[j].ir, rings[j].or);
+    pushQuad(v, rings[i].ir, rings[i].il, rings[j].il, rings[j].ir);
+    pushQuad(v, rings[i].il, rings[i].ol, rings[j].ol, rings[j].il);
+  }
+  _harvestSlingStrapGeo = markCachedGeo(buildBufferGeoFromTriangles(v));
+  return _harvestSlingStrapGeo;
+}
+
+window.createHarvestSlingBagProp = function (scale = 1.0) {
+  const root = new THREE.Group();
+  root.name = 'harvestSlingBag';
+  root.visible = false;
+  if (scale !== 1.0) root.scale.setScalar(scale);
+
+  const strapOpt = { roughness: 0.80, metalness: 0.05 };
+  const strapMesh = createHeroClayMesh(getHarvestSlingStrapGeo(), '#855731', 0, 0, 0, strapOpt);
+  strapMesh.name = 'harvestSlingStrap';
+  root.add(strapMesh);
+
+  // 왼쪽 허리춤(+X) 고리버들 엮음 바구니 본체
+  const basketGrp = new THREE.Group();
+  basketGrp.name = 'harvestBasketBody';
+  basketGrp.position.set(0.355, 0.775, 0.045);
+  basketGrp.rotation.set(0.04, 0.16, 0.08);
+  root.add(basketGrp);
+
+  const reedBaseOpt = { roughness: 0.88, metalness: 0.02 };
+  const reedLightOpt = { roughness: 0.85, metalness: 0.02 };
+
+  // 가죽 끈과 바구니 상단 테두리 연결 고리 (앞·뒤)
+  basketGrp.add(
+    createHeroClayMesh(new THREE.BoxGeometry(0.036, 0.082, 0.048), '#6b4322', -0.045, 0.155,  0.125, strapOpt),
+    createHeroClayMesh(new THREE.BoxGeometry(0.036, 0.082, 0.048), '#6b4322', -0.045, 0.155, -0.125, strapOpt)
+  );
+
+  // 바구니 원통 코어 + 어두운 안쪽 바닥 + 하단 마감 링
+  const coreMesh = createHeroClayMesh(new THREE.CylinderGeometry(0.158, 0.124, 0.285, 10), '#b58445', 0, 0, 0, reedBaseOpt);
+  const innerFloor = createHeroClayMesh(new THREE.CylinderGeometry(0.142, 0.136, 0.024, 10), '#4a3118', 0, 0.118, 0, { roughness: 0.95, metalness: 0.0, castShadow: false });
+  const baseBand = createHeroClayMesh(new THREE.CylinderGeometry(0.131, 0.127, 0.034, 10), '#8f602b', 0, -0.130, 0, reedBaseOpt);
+  basketGrp.add(coreMesh, innerFloor, baseBand);
+
+  // 수평 고리버들 엮음 띠 4단 + 어긋난 세로/수평 직조 블록
+  const ringHeights = [-0.082, -0.026, 0.030, 0.086];
+  const ringCols = ['#c69553', '#a67437', '#bf8e4c', '#a97739'];
+  ringHeights.forEach((ry, ri) => {
+    const t = (ry + 0.142) / 0.285;
+    const rad = 0.125 + (0.159 - 0.125) * t;
+    const band = createHeroClayMesh(new THREE.CylinderGeometry(rad + 0.008, rad + 0.006, 0.036, 10), ringCols[ri], 0, ry, 0, reedLightOpt);
+    basketGrp.add(band);
+
+    const segCount = 8;
+    const angOffset = (ri % 2) * (Math.PI / segCount);
+    for (let si = 0; si < segCount; si++) {
+      const a = angOffset + (si / segCount) * Math.PI * 2;
+      const lx = Math.cos(a) * (rad + 0.011);
+      const lz = Math.sin(a) * (rad + 0.011);
+      const lug = createHeroClayMesh(
+        new THREE.BoxGeometry(0.052, 0.028, 0.022),
+        (si + ri) % 2 === 0 ? '#cf9f5d' : '#9c6a30',
+        lx, ry, lz,
+        { roughness: 0.86, metalness: 0.02, castShadow: false }
+      );
+      lug.rotation.y = -a + Math.PI * 0.5;
+      basketGrp.add(lug);
+    }
+  });
+
+  // 두툼한 상단 땋은 테두리 림
+  const rimTorus = createHeroClayMesh(new THREE.TorusGeometry(0.158, 0.023, 6, 12), '#c89855', 0, 0.144, 0, reedLightOpt);
+  rimTorus.rotation.x = Math.PI * 0.5;
+  basketGrp.add(rimTorus);
+
+  // -----------------------------------------------------------------------
+  // 수확물 4종 내용물 서브그룹 (fish / wool / wheat / milk)
+  // -----------------------------------------------------------------------
+  const buildFishMesh = (tintA, tintB, tailUp = false) => {
+    const fGrp = new THREE.Group();
+    const fOpt = { roughness: 0.45, metalness: 0.18 };
+    const bellyOpt = { roughness: 0.52, metalness: 0.12, castShadow: false };
+    // 몸통 (머리 +Y 방향, 꼬리 -Y 방향 기준; tailUp이면 180도 뒤집음)
+    const body = createHeroClayMesh(new THREE.CylinderGeometry(0.036, 0.022, 0.175, 6), tintA, 0, 0.01, 0, fOpt);
+    body.scale.set(0.68, 1.0, 1.08);
+    const belly = createHeroClayMesh(new THREE.BoxGeometry(0.032, 0.135, 0.052), tintB, 0, 0.005, 0.006, bellyOpt);
+    const nose = createHeroClayMesh(new THREE.ConeGeometry(0.036, 0.068, 6), tintA, 0, 0.128, 0, fOpt);
+    nose.scale.set(0.68, 1.0, 1.04);
+    // V자 꼬리지느러미
+    const tailL = createHeroClayMesh(new THREE.BoxGeometry(0.012, 0.064, 0.036), tintB, 0, -0.095, -0.016, bellyOpt);
+    tailL.rotation.x = 0.42;
+    const tailR = createHeroClayMesh(new THREE.BoxGeometry(0.012, 0.064, 0.036), tintB, 0, -0.095, 0.016, bellyOpt);
+    tailR.rotation.x = -0.42;
+    // 등지느러미 & 양쪽 눈
+    const dorsal = createHeroClayMesh(new THREE.BoxGeometry(0.010, 0.068, 0.034), tintA, 0, 0.02, -0.044, bellyOpt);
+    const eyeOpt = { roughness: 0.35, metalness: 0.10, castShadow: false };
+    const eyeL = createHeroClayMesh(new THREE.BoxGeometry(0.010, 0.016, 0.016), '#1e293b', -0.023, 0.105, 0.014, eyeOpt);
+    const eyeR = createHeroClayMesh(new THREE.BoxGeometry(0.010, 0.016, 0.016), '#1e293b',  0.023, 0.105, 0.014, eyeOpt);
+    fGrp.add(body, belly, nose, tailL, tailR, dorsal, eyeL, eyeR);
+    if (tailUp) fGrp.rotation.z = Math.PI;
+    return fGrp;
+  };
+
+  // [1] 생선 (fish) — 은청색 물고기 4마리가 머리·꼬리로 입구 위로 삐져나옴
+  const fishGrp = new THREE.Group();
+  fishGrp.name = 'bagContent_fish';
+  fishGrp.visible = false;
+  const f1 = buildFishMesh('#8aa9c2', '#d3e1ec', false);
+  f1.position.set(-0.045, 0.165, 0.038);
+  f1.rotation.set(0.22, 0.45, 0.38);
+  const f2 = buildFishMesh('#7596b0', '#c8d7e4', true);
+  f2.position.set(0.055, 0.180, -0.035);
+  f2.rotation.set(-0.28, -0.35, -0.34);
+  const f3 = buildFishMesh('#96b4cc', '#dce7f0', true);
+  f3.position.set(0.035, 0.165, 0.052);
+  f3.rotation.set(0.32, 0.90, -0.26);
+  const f4 = buildFishMesh('#6d8ea8', '#bfd0de', false);
+  f4.position.set(-0.030, 0.155, -0.055);
+  f4.rotation.set(-0.34, -0.75, 0.28);
+  fishGrp.add(f1, f2, f3, f4);
+  basketGrp.add(fishGrp);
+
+  // [2] 양털 (wool) — 크림화이트 몽글몽글 양털 뭉치 수북이
+  const woolGrp = new THREE.Group();
+  woolGrp.name = 'bagContent_wool';
+  woolGrp.visible = false;
+  const woolOpt = { roughness: 0.92, metalness: 0.01 };
+  const woolSpecs = [
+    { x:  0.00, y: 0.175, z:  0.00, r: 0.088, col: '#faf6ec' },
+    { x: -0.068, y: 0.155, z:  0.048, r: 0.068, col: '#f2ecdc' },
+    { x:  0.072, y: 0.162, z:  0.042, r: 0.070, col: '#fffdf7' },
+    { x: -0.058, y: 0.152, z: -0.056, r: 0.066, col: '#f4efe0' },
+    { x:  0.062, y: 0.158, z: -0.052, r: 0.068, col: '#faf6ec' },
+    { x:  0.008, y: 0.148, z:  0.092, r: 0.062, col: '#fffdf7' },
+    { x: -0.012, y: 0.148, z: -0.092, r: 0.060, col: '#efe8d6' },
+    { x:  0.092, y: 0.152, z: -0.005, r: 0.058, col: '#f7f2e5' },
+    { x: -0.088, y: 0.146, z: -0.004, r: 0.056, col: '#f2ecdc' },
+    { x:  0.018, y: 0.228, z:  0.012, r: 0.064, col: '#fffdf7' }
+  ];
+  woolSpecs.forEach((ws, wi) => {
+    const puff = createHeroClayMesh(new THREE.DodecahedronGeometry(ws.r, 0), ws.col, ws.x, ws.y, ws.z, woolOpt);
+    puff.rotation.set(wi * 0.6, wi * 0.9, wi * 0.4);
+    woolGrp.add(puff);
+  });
+  basketGrp.add(woolGrp);
+
+  // [3] 곡식 / 밀단 (wheat) — 황금빛 밀 줄기와 이삭들이 부채꼴로 솟아오름
+  const wheatGrp = new THREE.Group();
+  wheatGrp.name = 'bagContent_wheat';
+  wheatGrp.visible = false;
+  const stemOpt = { roughness: 0.84, metalness: 0.04 };
+  const headOpt = { roughness: 0.78, metalness: 0.06 };
+  const stalkAngles = [
+    { x: -0.04, z:  0.04, rx:  0.22, rz: -0.28, h: 0.24 },
+    { x:  0.04, z:  0.06, rx:  0.32, rz: -0.46, h: 0.26 },
+    { x:  0.07, z:  0.01, rx:  0.08, rz: -0.56, h: 0.27 },
+    { x:  0.05, z: -0.05, rx: -0.26, rz: -0.44, h: 0.25 },
+    { x: -0.02, z: -0.05, rx: -0.20, rz: -0.22, h: 0.24 },
+    { x:  0.01, z:  0.00, rx:  0.04, rz: -0.34, h: 0.28 },
+    { x:  0.08, z:  0.05, rx:  0.24, rz: -0.62, h: 0.23 }
+  ];
+  stalkAngles.forEach((sa, si) => {
+    const sGrp = new THREE.Group();
+    sGrp.position.set(sa.x, 0.095, sa.z);
+    sGrp.rotation.set(sa.rx, si * 0.35, sa.rz);
+    const stem = createHeroClayMesh(new THREE.CylinderGeometry(0.007, 0.010, sa.h, 5), '#c99636', 0, sa.h * 0.5, 0, stemOpt);
+    sGrp.add(stem);
+    for (let gi = 0; gi < 4; gi++) {
+      const gy = sa.h * 0.68 + gi * 0.032;
+      const gxOff = (gi % 2 === 0 ? -1 : 1) * 0.011;
+      const grain = createHeroClayMesh(
+        new THREE.DodecahedronGeometry(0.021 - gi * 0.002, 0),
+        (gi % 2 === 0) ? '#e3b64b' : '#cfa037',
+        gxOff, gy, 0, headOpt
+      );
+      grain.scale.set(0.85, 1.38, 0.78);
+      grain.rotation.z = (gi % 2 === 0 ? 0.32 : -0.32);
+      sGrp.add(grain);
+    }
+    const awn = createHeroClayMesh(new THREE.ConeGeometry(0.009, 0.052, 4), '#ebd078', 0, sa.h + 0.055, 0, headOpt);
+    sGrp.add(awn);
+    wheatGrp.add(sGrp);
+  });
+  basketGrp.add(wheatGrp);
+
+  // [4] 양젖 (milk) — 테라코타 양손잡이 점토 항아리 + 하얀 양젖
+  const milkGrp = new THREE.Group();
+  milkGrp.name = 'bagContent_milk';
+  milkGrp.visible = false;
+  const jugPivot = new THREE.Group();
+  jugPivot.position.set(0.005, 0.145, 0.0);
+  jugPivot.rotation.set(0.05, 0.25, -0.08);
+  const clayOpt = { roughness: 0.80, metalness: 0.05 };
+  const jugBelly = createHeroClayMesh(new THREE.CylinderGeometry(0.098, 0.072, 0.145, 10), '#c87245', 0, -0.025, 0, clayOpt);
+  const jugShoulder = createHeroClayMesh(new THREE.CylinderGeometry(0.054, 0.098, 0.058, 10), '#c26b3f', 0, 0.074, 0, clayOpt);
+  const jugNeck = createHeroClayMesh(new THREE.CylinderGeometry(0.050, 0.056, 0.055, 10), '#b86237', 0, 0.125, 0, clayOpt);
+  const jugRim = createHeroClayMesh(new THREE.TorusGeometry(0.056, 0.015, 6, 10), '#d68153', 0, 0.155, 0, clayOpt);
+  jugRim.rotation.x = Math.PI * 0.5;
+  const milkTop = createHeroClayMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.014, 10), '#fffdf4', 0, 0.151, 0, { roughness: 0.45, metalness: 0.04, castShadow: false });
+  const handleL = createHeroClayMesh(new THREE.TorusGeometry(0.036, 0.011, 5, 8), '#b25b31', -0.068, 0.092, 0, clayOpt);
+  handleL.scale.set(0.75, 1.15, 0.85);
+  const handleR = createHeroClayMesh(new THREE.TorusGeometry(0.036, 0.011, 5, 8), '#b25b31',  0.068, 0.092, 0, clayOpt);
+  handleR.scale.set(0.75, 1.15, 0.85);
+  jugPivot.add(jugBelly, jugShoulder, jugNeck, jugRim, milkTop, handleL, handleR);
+  milkGrp.add(jugPivot);
+  basketGrp.add(milkGrp);
+
+  const contentGroups = { fish: fishGrp, wool: woolGrp, wheat: wheatGrp, milk: milkGrp };
+  let currentGood = null;
+  const setContent = (goodId) => {
+    const key = (goodId && contentGroups[goodId]) ? String(goodId) : null;
+    currentGood = key;
+    root.visible = Boolean(key);
+    Object.keys(contentGroups).forEach(k => {
+      contentGroups[k].visible = (k === key);
+    });
+    return key;
+  };
+  root.userData._harvestSlingBag = { contentGroups, getCurrent: () => currentGood };
+
+  return {
+    group: root,
+    basketGroup: basketGrp,
+    contentGroups,
+    setContent,
+    getCurrent: () => currentGood
+  };
+};
 
 function createHeroBoyArm(isLeft) {
   const side = isLeft ? -1 : 1;
@@ -5914,6 +6196,256 @@ function createParalyticRopeBeltGroup() {
   return beltGrp;
 }
 
+// =========================================================================
+// [목자 NPC 3면 턴어라운드 레퍼런스 기반 전용 조형 파츠]
+// - 크림 리넨 케피예 두건 & 이중 꼬임 밧줄 아갈 · 짧은 턱수염 · 거친 린넨 긴팔 튜닉
+// - 왼쪽 어깨 대각선 삼베 망토 · 오른손 양치기 지팡이 · 가죽 크로스백(좌측 엉덩이) & 물매/막대(우측)
+// =========================================================================
+const SHEPHERD_CLAY_PALETTE = {
+  skin: '#ebb48c',
+  hair: '#5a351c',
+  beard: '#553219',
+  brow: '#4c2c16',
+  eye: '#261a14',
+  mouth: '#a5674b',
+  headcloth: '#e2d7c2',
+  headclothShade: '#cfc1a6',
+  headband: '#5a3820',
+  headbandDark: '#442815',
+  tunic: '#c6b08c',
+  tunicTrim: '#b39b74',
+  mantle: '#a98a5f',
+  mantleShade: '#94754d',
+  belt: '#5e381d',
+  leather: '#7d4a26',
+  leatherDark: '#5b3317',
+  rope: '#8d6a42',
+  stone: '#7b7873',
+  wood: '#724622',
+  woodDark: '#583316',
+  sandal: '#6a3f1f',
+  sandalSole: '#4a2a14'
+};
+
+window.createShepherdStaffMesh = function (scale = 1.0) {
+  const sp = SHEPHERD_CLAY_PALETTE;
+  const s = scale || 1.0;
+  const g = new THREE.Group();
+  g.name = 'shepherdStaff';
+  const upVec = new THREE.Vector3(0, 1, 0);
+
+  // 손잡이 원점 (0, 0, 0) 기준으로 아래쪽(-0.80) ~ 위쪽 갈고리(+0.78)까지 자연스럽게 굽은 목재 지팡이
+  const pts = [
+    new THREE.Vector3(0.00, -0.80 * s,  0.00),
+    new THREE.Vector3(0.01 * s, -0.40 * s, -0.01 * s),
+    new THREE.Vector3(0.00,  0.00,  0.00),
+    new THREE.Vector3(-0.01 * s, 0.34 * s,  0.01 * s),
+    new THREE.Vector3(0.00,  0.60 * s,  0.00),
+    new THREE.Vector3(0.035 * s, 0.72 * s, 0.00),
+    new THREE.Vector3(0.115 * s, 0.77 * s, 0.00),
+    new THREE.Vector3(0.185 * s, 0.72 * s, 0.00),
+    new THREE.Vector3(0.195 * s, 0.62 * s, 0.00),
+    new THREE.Vector3(0.140 * s, 0.57 * s, 0.00)
+  ];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const pA = pts[i], pB = pts[i + 1];
+    const delta = new THREE.Vector3().subVectors(pB, pA);
+    const len = delta.length();
+    if (len < 1e-4) continue;
+    const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+    const r0 = (i === 0) ? 0.024 * s : (i >= 6 ? 0.022 * s : 0.028 * s);
+    const r1 = (i >= 6) ? 0.024 * s : 0.028 * s;
+    const seg = createLowPolyMesh(
+      new THREE.CylinderGeometry(r1, r0, len * 1.12, 6),
+      i % 2 === 0 ? sp.wood : sp.woodDark,
+      mid.x, mid.y, mid.z,
+      true
+    );
+    seg.quaternion.setFromUnitVectors(upVec, delta.normalize());
+    g.add(seg);
+  }
+  const endCap = createLowPolyMesh(new THREE.DodecahedronGeometry(0.025 * s, 0), sp.woodDark, pts[pts.length - 1].x, pts[pts.length - 1].y, 0, false);
+  g.add(endCap);
+  // 팔 자연 내림 각도(rArmX ≈ -0.28 ~ -0.35)에서 수직으로 서도록 손잡이 전방 기울기 보정
+  g.rotation.x = 0.30;
+  return g;
+};
+
+function createShepherdHeadclothGroup() {
+  const sp = SHEPHERD_CLAY_PALETTE;
+  const grp = new THREE.Group();
+  grp.name = 'shepherdHeadcloth';
+  const cOpt = { roughness: 0.90, metalness: 0.02 };
+
+  // 이마 아래로 살짝 보이는 짙은 갈색 앞머리
+  const bangs = [
+    [-0.10, 0.145, 0.228, 0.95, 0.62, 0.65],
+    [ 0.00, 0.158, 0.236, 1.05, 0.60, 0.66],
+    [ 0.10, 0.145, 0.228, 0.95, 0.62, 0.65],
+    [-0.225, 0.08, 0.095, 0.55, 0.92, 0.62],
+    [ 0.225, 0.08, 0.095, 0.55, 0.92, 0.62]
+  ];
+  bangs.forEach((b, i) => {
+    const m = createHeroClayMesh(new THREE.DodecahedronGeometry(0.085, 0), sp.hair, b[0], b[1], b[2], { roughness: 0.88, metalness: 0.03, castShadow: false });
+    m.scale.set(b[3], b[4], b[5]);
+    m.rotation.y = (i - 1) * 0.16;
+    grp.add(m);
+  });
+
+  // 크림색 리넨 케피예 두건 상단 돔 & 좌우·뒷목 주름 늘어짐 (z <= 0.05 유지로 얼굴 가림 0%)
+  const crown = createHeroClayMesh(new THREE.IcosahedronGeometry(0.296, 1), sp.headcloth, 0, 0.092, -0.055, cOpt);
+  crown.scale.set(1.06, 0.96, 1.04);
+  grp.add(crown);
+
+  // 이마 테두리 아치
+  const browRoll = createHeroClayMesh(new THREE.CylinderGeometry(0.295, 0.308, 0.095, 10, 1, false, Math.PI * 0.16, Math.PI * 0.68), sp.headcloth, 0, 0.205, 0.015, { ...cOpt, castShadow: false });
+  browRoll.rotation.y = Math.PI;
+  grp.add(browRoll);
+
+  // 뒤통수~어깨까지 주름져 내려오는 케피예 천
+  const backDrape = createHeroClayMesh(new THREE.CylinderGeometry(0.285, 0.365, 0.44, 10), sp.headcloth, 0, -0.115, -0.105, cOpt);
+  backDrape.scale.set(1.04, 1.0, 0.82);
+  grp.add(backDrape);
+
+  // 양쪽 뺨 뒤쪽 늘어짐(앞모습에서도 부드러운 실루엣 형성)
+  [-1, 1].forEach(side => {
+    const cheekFold = createHeroClayMesh(new THREE.BoxGeometry(0.095, 0.38, 0.19), sp.headclothShade, side * 0.292, -0.105, -0.055, cOpt);
+    cheekFold.rotation.set(0.08, side * 0.14, side * -0.12);
+    grp.add(cheekFold);
+  });
+
+  // 머리 둘레 2중 꼬임 짙은 갈색 밧줄(아갈)
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const segs = 16;
+  [0.145, 0.188].forEach((rowY, rowIdx) => {
+    const pts = [];
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      pts.push(new THREE.Vector3(
+        Math.sin(a) * 0.305,
+        rowY + Math.sin(a * 3 + rowIdx) * 0.008 + (Math.cos(a) > 0 ? 0.015 : -0.010),
+        -0.025 + Math.cos(a) * 0.295
+      ));
+    }
+    for (let i = 0; i < segs; i++) {
+      const pA = pts[i], pB = pts[(i + 1) % segs];
+      const delta = new THREE.Vector3().subVectors(pB, pA);
+      const len = delta.length();
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+      const seg = createHeroClayMesh(
+        new THREE.CylinderGeometry(0.022, 0.024, len * 1.12, 6),
+        ((i + rowIdx) % 2 === 0) ? sp.headband : sp.headbandDark,
+        mid.x, mid.y, mid.z,
+        { roughness: 0.88, metalness: 0.02, castShadow: false }
+      );
+      seg.quaternion.setFromUnitVectors(upVec, delta.normalize());
+      grp.add(seg);
+    }
+  });
+
+  return grp;
+}
+
+function createShepherdArm(isLeft) {
+  const sp = SHEPHERD_CLAY_PALETTE;
+  const side = isLeft ? -1 : 1;
+  const armGrp = new THREE.Group();
+  armGrp.name = isLeft ? 'lArm' : 'rArm';
+  armGrp.position.set(side * 0.285, 1.375, 0.0);
+
+  const pivot = new THREE.Group();
+  pivot.rotation.z = side * 0.16;
+
+  // 레퍼런스 기반 긴팔 린넨 튜닉 소매 (팔꿈치~손목까지 이어짐)
+  const shCap = createHeroClayMesh(new THREE.DodecahedronGeometry(0.072, 0), isLeft ? sp.mantle : sp.tunic, -side * 0.018, -0.032, 0);
+  shCap.scale.set(0.92, 0.82, 0.92);
+  const upperSleeve = createHeroClayMesh(new THREE.CylinderGeometry(0.078, 0.095, 0.245, 8), sp.tunic, 0, -0.14, 0);
+  pivot.add(shCap, upperSleeve);
+
+  const lowerArmGrp = new THREE.Group();
+  lowerArmGrp.name = 'elbowPivot';
+  lowerArmGrp.position.set(0, -0.24, 0);
+  lowerArmGrp.rotation.z = -side * 0.08;
+
+  const lowerSleeve = createHeroClayMesh(new THREE.CylinderGeometry(0.088, 0.082, 0.22, 8), sp.tunic, 0, -0.105, 0);
+  const cuffTrim = createHeroClayMesh(new THREE.CylinderGeometry(0.085, 0.088, 0.024, 8), sp.tunicTrim, 0, -0.215, 0, { roughness: 0.86, metalness: 0.02, castShadow: false });
+  const wristSkin = createHeroClayMesh(new THREE.CylinderGeometry(0.056, 0.052, 0.05, 7), sp.skin, 0, -0.24, 0, { roughness: 0.84, metalness: 0.02, castShadow: false });
+
+  const palm = createHeroClayMesh(new THREE.CylinderGeometry(0.058, 0.052, 0.092, 6), sp.skin, 0, -0.292, 0.008, { roughness: 0.84, metalness: 0.02 });
+  palm.scale.set(0.84, 1.0, 1.04);
+  const fingers = createHeroClayMesh(getZacchaeusFingersGeo(isLeft), sp.skin, 0, -0.326, 0.010, { roughness: 0.84, metalness: 0.02 });
+  const thumb = createHeroClayMesh(new THREE.CylinderGeometry(0.018, 0.024, 0.068, 6), sp.skin, -side * 0.046, -0.304, 0.050, { roughness: 0.84, metalness: 0.02, castShadow: false });
+  thumb.rotation.x = 0.28;
+  thumb.rotation.z = side * 0.16;
+
+  const gripPoint = new THREE.Object3D();
+  gripPoint.name = 'gripPoint';
+  gripPoint.position.set(0, -0.312, 0.012);
+
+  const wristPivot = wrapWristPivot(-0.245, [palm, fingers, thumb, gripPoint]);
+  lowerArmGrp.add(lowerSleeve, cuffTrim, wristSkin, wristPivot);
+  pivot.add(lowerArmGrp);
+  armGrp.add(pivot);
+  return armGrp;
+}
+
+function createShepherdGearGroup() {
+  const sp = SHEPHERD_CLAY_PALETTE;
+  const g = new THREE.Group();
+  g.name = 'shepherdGear';
+  const mOpt = { roughness: 0.90, metalness: 0.02 };
+  const lOpt = { roughness: 0.72, metalness: 0.08 };
+
+  // 1) 왼쪽 어깨(-X)를 감싸며 대각선으로 내려오는 거친 삼베 망토 (바깥면 이중 안전 처리)
+  const shoulderCap = createHeroClayMesh(new THREE.IcosahedronGeometry(0.145, 0), sp.mantle, -0.205, 1.48, 0.0, mOpt);
+  shoulderCap.scale.set(1.08, 0.56, 1.35);
+  g.add(shoulderCap);
+
+  // 앞·뒤 대각선 삼베 천 띠 + 하단 삼베 겹침 자락
+  [1, -1].forEach(zSign => {
+    const diagBand = createHeroClayMesh(new THREE.BoxGeometry(0.24, 0.62, 0.085), zSign > 0 ? sp.mantle : sp.mantleShade, -0.025, 1.24, zSign * 0.165, mOpt);
+    diagBand.rotation.set(zSign * 0.08, 0, zSign > 0 ? 0.52 : -0.52);
+    const hipDrape = createHeroClayMesh(new THREE.BoxGeometry(0.32, 0.42, 0.085), sp.mantleShade, 0.06, 0.86, zSign * 0.195, mOpt);
+    hipDrape.rotation.set(zSign * 0.16, 0, zSign > 0 ? 0.28 : -0.28);
+    g.add(diagBand, hipDrape);
+  });
+
+  // 2) 짙은 갈색 가죽 허리띠 & 금속/매듭 버클
+  const waistBelt = createHeroClayMesh(new THREE.CylinderGeometry(0.248, 0.258, 0.095, 10), sp.belt, 0, 1.035, 0, lOpt);
+  waistBelt.scale.set(1.06, 1.0, 0.80);
+  const beltBuckle = createHeroClayMesh(new THREE.BoxGeometry(0.08, 0.088, 0.04), sp.leather, 0.03, 1.035, 0.205, lOpt);
+  g.add(waistBelt, beltBuckle);
+
+  // 3) 오른쪽 어깨(+X)에서 왼쪽 엉덩이(-X) 가죽 가방으로 이어지는 크로스백 끈 + 가죽 주머니 가방
+  [1, -1].forEach(zSign => {
+    const strap = createHeroClayMesh(new THREE.BoxGeometry(0.048, 0.68, 0.036), sp.leatherDark, -0.02, 1.25, zSign * 0.178, lOpt);
+    strap.rotation.set(zSign * 0.07, 0, zSign > 0 ? -0.56 : 0.56);
+    g.add(strap);
+  });
+  const bag = new THREE.Group();
+  bag.position.set(-0.275, 0.87, -0.02);
+  bag.rotation.z = -0.10;
+  const bagBody = createHeroClayMesh(new THREE.DodecahedronGeometry(0.145, 0), sp.leather, 0, 0, 0, lOpt);
+  bagBody.scale.set(0.68, 1.12, 0.96);
+  const bagFlap = createHeroClayMesh(new THREE.DodecahedronGeometry(0.132, 0), sp.leatherDark, -0.02, 0.055, 0, lOpt);
+  bagFlap.scale.set(0.62, 0.72, 0.95);
+  const bagStrapTab = createHeroClayMesh(new THREE.BoxGeometry(0.025, 0.11, 0.045), sp.wood, -0.088, 0.02, 0, lOpt);
+  bag.add(bagBody, bagFlap, bagStrapTab);
+  g.add(bag);
+
+  // 4) 오른쪽 허리(+X)에 찬 작은 목재 목동 피리/막대 & 돌을 담은 가죽 물매 주머니
+  const flute = createHeroClayMesh(new THREE.CylinderGeometry(0.026, 0.022, 0.30, 6), sp.wood, 0.245, 0.95, 0.09, lOpt);
+  flute.rotation.set(0.18, 0, 0.22);
+  const slingCord = createHeroClayMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.20, 5), sp.rope, 0.20, 0.92, 0.19, lOpt);
+  slingCord.rotation.z = -0.12;
+  const slingCup = createHeroClayMesh(new THREE.DodecahedronGeometry(0.055, 0), sp.leatherDark, 0.185, 0.80, 0.205, lOpt);
+  slingCup.scale.set(1.0, 0.85, 0.82);
+  const slingStone = createHeroClayMesh(new THREE.DodecahedronGeometry(0.044, 0), sp.stone, 0.185, 0.815, 0.215, { roughness: 0.92, metalness: 0.02, castShadow: false });
+  g.add(flute, slingCord, slingCup, slingStone);
+
+  return g;
+}
+
 const _turnaroundPleatedSashGeoCache = {};
 function getTurnaroundPleatedSashGeos(sashOverBelt = false) {
   const cacheKey = sashOverBelt ? 'over_belt' : 'under_belt';
@@ -6599,6 +7131,27 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
       headwear: 'headband'
     };
     sc = 0.96;
+  } else if (preset === 'shepherd') {
+    // [3면 턴어라운드 레퍼런스 기반] 베들레헴·갈릴리 양치기 목자
+    isFemale = false;
+    cfg = {
+      robe: SHEPHERD_CLAY_PALETTE.tunic,
+      sleeve: SHEPHERD_CLAY_PALETTE.tunic,
+      shawl: SHEPHERD_CLAY_PALETTE.mantle,
+      stripe1: SHEPHERD_CLAY_PALETTE.belt,
+      stripe2: SHEPHERD_CLAY_PALETTE.leather,
+      headcloth: SHEPHERD_CLAY_PALETTE.headcloth,
+      agal1: SHEPHERD_CLAY_PALETTE.headband,
+      agal2: SHEPHERD_CLAY_PALETTE.headbandDark,
+      belt: SHEPHERD_CLAY_PALETTE.belt,
+      beltSub: SHEPHERD_CLAY_PALETTE.leather,
+      hair: SHEPHERD_CLAY_PALETTE.hair,
+      skin: SHEPHERD_CLAY_PALETTE.skin,
+      sandal: SHEPHERD_CLAY_PALETTE.sandal,
+      beardStyle: 'full',
+      headwear: 'keffiyeh'
+    };
+    sc = 1.02;
   } else if (preset === 'child') {
     isFemale = (idx % 2 === 1);
     cfg = isFemale
@@ -7053,6 +7606,80 @@ window.createLowPolyPersonMesh = function (preset = 'disciple', idx = 0) {
     customUserData = collectCharacterJointRig(gHigh, {
       walkPhase: idx * 0.9
     });
+  } else if (preset === 'shepherd') {
+    // [3면 턴어라운드 레퍼런스 기반] 크림 케피예 두건 · 삼베 망토 · 가죽 가방 · 지팡이 목자
+    const sp = SHEPHERD_CLAY_PALETTE;
+    const lLeg = createTurnaroundDiscipleLeg(true, sp);
+    const rLeg = createTurnaroundDiscipleLeg(false, sp);
+
+    const tunicSkirtGrp = new THREE.Group();
+    tunicSkirtGrp.name = 'shepherdTunicSkirt';
+    tunicSkirtGrp.add(
+      createHeroClayMesh(getHeroTunicSkirtGeo(), sp.tunic, 0, 0, 0, { roughness: 0.90, metalness: 0.02 })
+    );
+
+    const tunicBodiceGrp = new THREE.Group();
+    tunicBodiceGrp.name = 'shepherdTunicBodice';
+    tunicBodiceGrp.add(
+      createHeroClayMesh(getHeroTunicBodiceGeo(), sp.tunic, 0, 0, 0, { roughness: 0.90, metalness: 0.02 })
+    );
+
+    const neck = createHeroClayMesh(new THREE.CylinderGeometry(0.088, 0.108, 0.22, 10), sp.skin, 0, 1.59, 0, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    const gearGroup = createShepherdGearGroup();
+    const lArm = createShepherdArm(true);
+    const rArm = createShepherdArm(false);
+
+    let shepherdStaff = null;
+    const rGripObj = rArm.getObjectByName('gripPoint');
+    if (rGripObj && typeof window.createShepherdStaffMesh === 'function') {
+      shepherdStaff = window.createShepherdStaffMesh(1.0);
+      rGripObj.add(shepherdStaff);
+    }
+
+    const head = new THREE.Group();
+    head.name = 'headPivot';
+    head.position.set(0, 1.88, 0);
+    const faceMesh = createHeroClayMesh(getHeroBoyHeadGeo(), sp.skin, 0, 0, 0, { roughness: 0.84, metalness: 0.02 });
+    faceMesh.name = 'headBase';
+
+    const facialFeatures = new THREE.Group();
+    facialFeatures.name = 'facialFeatures';
+    const eyeOpt   = { roughness: 0.48, metalness: 0.05, castShadow: false };
+    const browOpt  = { roughness: 0.86, metalness: 0.03, castShadow: false };
+    const noseOpt  = { roughness: 0.84, metalness: 0.02, castShadow: false };
+    const mouthOpt = { roughness: 0.78, metalness: 0.02, castShadow: false };
+
+    const eyeL = createHeroClayMesh(getHeroEyeGeo(), sp.eye, -0.098, -0.026, 0.243, eyeOpt);
+    eyeL.rotation.y = -0.11;
+    const eyeR = createHeroClayMesh(getHeroEyeGeo(), sp.eye,  0.098, -0.026, 0.243, eyeOpt);
+    eyeR.rotation.y =  0.11;
+    const browL = createHeroClayMesh(getHeroBrowGeo(true),  sp.brow, -0.102, 0.064, 0.244, browOpt);
+    browL.rotation.set(0, -0.11, 0);
+    const browR = createHeroClayMesh(getHeroBrowGeo(false), sp.brow,  0.102, 0.064, 0.244, browOpt);
+    browR.rotation.set(0,  0.11, 0);
+    const nose = createHeroClayMesh(getSculptedNoseGeo(false), sp.skin, 0, -0.066, 0.249, noseOpt);
+    nose.scale.set(0.78, 0.66, 0.64);
+    const smileMesh = createHeroClayMesh(getHeroSmileGeo(), sp.mouth, 0, -0.138, 0.236, mouthOpt);
+    smileMesh.rotation.x = 0.26;
+    facialFeatures.add(eyeL, eyeR, browL, browR, nose, smileMesh);
+
+    const earL = createHeroClayMesh(getSculptedEarGeo(true),  sp.skin, -0.282, -0.042, -0.018, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    const earR = createHeroClayMesh(getSculptedEarGeo(false), sp.skin,  0.282, -0.042, -0.018, { roughness: 0.84, metalness: 0.02, castShadow: false });
+    earL.name = 'ear'; earR.name = 'ear';
+
+    head.add(
+      faceMesh, facialFeatures, earL, earR,
+      createShepherdHeadclothGroup(),
+      createTurnaroundDiscipleBeardGroup(sp.beard)
+    );
+
+    gHigh.add(lLeg, rLeg, tunicSkirtGrp);
+    wrapUpperBodyWithTorsoPivot(gHigh, [tunicBodiceGrp, neck, gearGroup, lArm, rArm, head]);
+
+    customUserData = collectCharacterJointRig(gHigh, {
+      walkPhase: idx * 0.9,
+      shepherdStaff
+    });
   } else {
     const buildLeg = (isLeft) => {
       const legGrp = new THREE.Group();
@@ -7264,6 +7891,7 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   const isHero  = (preset === 'hero');
   const isZac   = (preset === 'zacchaeus');
   const isParalytic = (preset === 'paralytic');
+  const isShepherd = (preset === 'shepherd');
   const isTurnaroundDisciple = (preset === 'peter' || preset === 'james' || preset === 'john');
   const isClubKid = (preset === 'pathfinder' || preset === 'adventurer');
   const isHelmet = (!isJesus && !isFemale && cfg.headwear === 'helmet');
@@ -7276,13 +7904,13 @@ function getMergedLowPolySilhouetteGeo(preset, cfg, isFemale) {
   const bodiceCol = isJesus ? '#eceae6' : (isClubKid ? cfg.shirt : (isFemale ? cfg.bodice : cfg.robe));
   const skirtCol  = isJesus ? '#eceae6' : (isClubKid ? cfg.shorts : (isFemale ? cfg.skirt : cfg.robe));
   const shawlCol  = isJesus ? '#c9382c' : (isClubKid ? cfg.scarf : cfg.shawl);
-  const sleeveCol = isJesus ? '#eceae6' : ((isClubKid || isHero || isZac || isParalytic || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
+  const sleeveCol = isJesus ? '#eceae6' : ((isClubKid || isHero || isZac || isParalytic || isShepherd || isTurnaroundDisciple) ? (cfg.shirt || cfg.robe) : cfg.shawl);
   const beltCol   = isJesus ? '#7c5638' : cfg.belt;
   const shoeCol   = isJesus ? '#452a19' : (isClubKid ? cfg.shoe : (isFemale ? cfg.shoe : cfg.sandal));
   const hasWings  = Boolean(cfg.hasWings);
 
   const key = [
-    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isParalytic ? 'P' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKid ? 'C' : (isFemale ? 'F' : 'M')))))),
+    isJesus ? 'J' : (isHero ? 'E' : (isZac ? 'Z' : (isParalytic ? 'P' : (isShepherd ? 'S' : (isTurnaroundDisciple ? ('TD_' + preset) : (isClubKid ? 'C' : (isFemale ? 'F' : 'M'))))))),
     isClubKid ? preset : '',
     isHooded ? 'H' : (isHelmet ? 'K' : (isHeadband ? 'B' : 'U')),
     hasWings ? 'W' : 'N',
@@ -10000,5 +10628,1571 @@ window.createBibleScrollProp = function (scale = 1.0) {
     }
     grp.scale.setScalar(scale);
     return grp;
+  };
+})();
+
+// =========================================================================
+// [성전 나팔형 청동 헌금함 & 1세기 음각 나무 표지판 공용 빌더]
+// - 온라인(성전 터·도르가·반석 위의 집·상점 건축 터) & 싱글(두 렙돈 과부) 공용
+// =========================================================================
+(function () {
+  const _shofarGeoCache = {};
+  const _woodSignMatCache = {};
+
+  function _seededRand(seed) {
+    const s = Math.sin((Number(seed) || 1) * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  function _getShofarVesselGeo(variant = 'bronze') {
+    const cacheKey = variant === 'dorcas' ? 'dorcas' : 'bronze';
+    if (_shofarGeoCache[cacheKey]) return _shofarGeoCache[cacheKey];
+
+    // [localY (above plinth), radius] — 12각 소프트 로우폴리곤 나팔형 청동 항아리 단면
+    const profile = [
+      [0.00, 0.340],
+      [0.04, 0.355],
+      [0.14, 0.250],
+      [0.20, 0.215],
+      [0.34, 0.355],
+      [0.45, 0.415],
+      [0.48, 0.435],
+      [0.68, 0.435],
+      [0.71, 0.415],
+      [0.90, 0.285],
+      [1.12, 0.210],
+      [1.17, 0.228],
+      [1.31, 0.228],
+      [1.36, 0.205],
+      [1.54, 0.285],
+      [1.66, 0.355],
+      [1.70, 0.342],
+      [1.60, 0.252]
+    ];
+    const radialSegs = 12;
+    const positions = [];
+    const colors = [];
+
+    const cDarkBronze = new THREE.Color(cacheKey === 'dorcas' ? '#7b432b' : '#6f421f');
+    const cMidBronze = new THREE.Color(cacheKey === 'dorcas' ? '#a4613b' : '#965f2e');
+    const cWarmBronze = new THREE.Color(cacheKey === 'dorcas' ? '#c88355' : '#b9804a');
+    const tmpCol = new THREE.Color();
+
+    const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, faceHash) => {
+      positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      const midY = (ay + by + cy) / 3.0;
+      const heightRatio = Math.max(0, Math.min(1, midY / 1.70));
+      // 복부·상단 나팔 입구는 따뜻하게, 굽목·안쪽 테두리는 깊게 음영
+      const isBellyOrRim = (midY > 0.36 && midY < 0.85) || midY > 1.48;
+      const shadeT = Math.max(0, Math.min(1, 0.30 + (isBellyOrRim ? 0.42 : 0.16) + heightRatio * 0.14 + (faceHash - 0.5) * 0.24));
+      if (shadeT < 0.5) {
+        tmpCol.copy(cDarkBronze).lerp(cMidBronze, shadeT * 2.0);
+      } else {
+        tmpCol.copy(cMidBronze).lerp(cWarmBronze, (shadeT - 0.5) * 2.0);
+      }
+      colors.push(tmpCol.r, tmpCol.g, tmpCol.b, tmpCol.r, tmpCol.g, tmpCol.b, tmpCol.r, tmpCol.g, tmpCol.b);
+    };
+
+    for (let rIdx = 0; rIdx < profile.length - 1; rIdx++) {
+      const [y0, rad0] = profile[rIdx];
+      const [y1, rad1] = profile[rIdx + 1];
+      for (let s = 0; s < radialSegs; s++) {
+        const a0 = (s / radialSegs) * Math.PI * 2;
+        const a1 = ((s + 1) / radialSegs) * Math.PI * 2;
+        const x00 = Math.cos(a0) * rad0, z00 = Math.sin(a0) * rad0;
+        const x01 = Math.cos(a1) * rad0, z01 = Math.sin(a1) * rad0;
+        const x10 = Math.cos(a0) * rad1, z10 = Math.sin(a0) * rad1;
+        const x11 = Math.cos(a1) * rad1, z11 = Math.sin(a1) * rad1;
+        const fh1 = _seededRand(rIdx * 31 + s * 7 + 3);
+        const fh2 = _seededRand(rIdx * 31 + s * 7 + 19);
+        // 바깥 방향 CCW 와인딩 (외벽: 바깥쪽, 상단 나팔 깔때기 내벽: 위/안쪽 가시 방향)
+        pushTri(x00, y0, z00, x11, y1, z11, x01, y0, z01, fh1);
+        pushTri(x00, y0, z00, x10, y1, z10, x11, y1, z11, fh2);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(positions), 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(colors), 3));
+    if (typeof geo.computeVertexNormals === 'function') geo.computeVertexNormals();
+    geo.userData = geo.userData || {};
+    geo.userData._cached = true;
+    _shofarGeoCache[cacheKey] = geo;
+    return geo;
+  }
+
+  window.createTempleOfferingBoxMesh = function (opts = {}) {
+    const scale = (opts && typeof opts.scale === 'number') ? opts.scale : 1.0;
+    const seed = (opts && typeof opts.seed === 'number') ? opts.seed : 610;
+    const variant = (opts && opts.variant === 'dorcas') ? 'dorcas' : 'bronze';
+    const isDorcas = variant === 'dorcas';
+
+    const grp = new THREE.Group();
+    const plinthH = 0.22;
+
+    // 1) 마모된 1세기 예루살렘 석회암 기단 (2단 베벨)
+    const skirtGeo = (typeof createOrganicBoxGeo === 'function')
+      ? createOrganicBoxGeo(1.22, 0.055, 1.22, seed + 1, 0.025, 0.98, 1)
+      : new THREE.BoxGeometry(1.22, 0.055, 1.22);
+    const skirt = createLowPolyMesh(skirtGeo, '#cbb99b', 0, 0.0275, 0, true);
+
+    const plinthGeo = (typeof createOrganicBoxGeo === 'function')
+      ? createOrganicBoxGeo(1.16, plinthH, 1.16, seed + 2, 0.032, 0.96, 2)
+      : new THREE.BoxGeometry(1.16, plinthH, 1.16);
+    const plinth = createLowPolyMesh(plinthGeo, '#e3d5bc', 0, plinthH * 0.5, 0, true);
+    grp.add(skirt, plinth);
+
+    // 2) 12각 소프트 로우폴리곤 청동 나팔형 본체
+    const vesselWrap = new THREE.Group();
+    vesselWrap.position.y = plinthH;
+
+    const vesselMat = new THREE.MeshPhongMaterial({
+      vertexColors: true,
+      flatShading: true,
+      shininess: 22,
+      specular: isDorcas ? 0x543426 : 0x4b331b
+    });
+    const vesselMesh = new THREE.Mesh(_getShofarVesselGeo(variant), vesselMat);
+    vesselMesh.castShadow = true;
+    vesselMesh.receiveShadow = true;
+    vesselWrap.add(vesselMesh);
+
+    const ringCol = isDorcas ? '#83462c' : '#774621';
+    const studHiCol = isDorcas ? '#c47c52' : '#b27a44';
+    const studMidCol = isDorcas ? '#935235' : '#824f27';
+
+    // 3) 복부 양각 띠 (몰딩 링 2줄 + 석류/메달리온 보스 6개 + 분할 리브 6개)
+    [0.48, 0.68].forEach(ry => {
+      const mRing = createLowPolyMesh(new THREE.TorusGeometry(0.435, 0.022, 5, 12), ringCol, 0, ry, 0, false);
+      mRing.rotation.x = Math.PI * 0.5;
+      vesselWrap.add(mRing);
+    });
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const rBand = 0.432;
+      const bx = Math.cos(ang) * rBand;
+      const bz = Math.sin(ang) * rBand;
+      if (i % 2 === 0) {
+        const pom = createLowPolyMesh(new THREE.DodecahedronGeometry(0.062, 0), studHiCol, bx, 0.58, bz, false);
+        pom.scale.set(1.0, 1.15, 0.48);
+        pom.rotation.y = Math.atan2(bx, bz);
+        vesselWrap.add(pom);
+      } else {
+        const div = createLowPolyMesh(new THREE.OctahedronGeometry(0.046, 0), studMidCol, bx, 0.58, bz, false);
+        div.scale.set(0.75, 1.35, 0.45);
+        div.rotation.y = Math.atan2(bx, bz);
+        vesselWrap.add(div);
+      }
+    }
+
+    // 4) 목 칼라 양각 띠 (칼라 링 2줄 + 12개 마름모 양각 스터드)
+    [1.17, 1.31].forEach(ny => {
+      const cRing = createLowPolyMesh(new THREE.TorusGeometry(0.228, 0.016, 5, 12), ringCol, 0, ny, 0, false);
+      cRing.rotation.x = Math.PI * 0.5;
+      vesselWrap.add(cRing);
+    });
+    for (let i = 0; i < 12; i++) {
+      const ang = ((i + 0.5) / 12) * Math.PI * 2;
+      const nx = Math.cos(ang) * 0.228;
+      const nz = Math.sin(ang) * 0.228;
+      const dia = createLowPolyMesh(new THREE.OctahedronGeometry(0.036, 0), studHiCol, nx, 1.24, nz, false);
+      dia.scale.set(0.9, 1.0, 0.45);
+      dia.rotation.y = Math.atan2(nx, nz);
+      vesselWrap.add(dia);
+    }
+
+    // 5) 나팔 입구 안쪽 청동 덮개판 & 직사각형 동전 투입구
+    const lidCol = isDorcas ? '#a4613b' : '#9a6536';
+    const lidDisk = createLowPolyMesh(new THREE.CylinderGeometry(0.252, 0.252, 0.036, 12), lidCol, 0, 1.60, 0, false);
+    const slotBezel = createLowPolyMesh(new THREE.BoxGeometry(0.22, 0.024, 0.068), ringCol, 0, 1.622, 0, false);
+    const coinSlot = createLowPolyMesh(new THREE.BoxGeometry(0.165, 0.030, 0.030), '#191009', 0, 1.628, 0, false);
+    vesselWrap.add(lidDisk, slotBezel, coinSlot);
+
+    grp.add(vesselWrap);
+    grp.scale.setScalar(scale);
+    grp.userData.offeringBoxStyle = 'shofar_bronze_v1';
+    grp.userData.variant = variant;
+    grp.userData.slotLocalY = (plinthH + 1.64) * scale;
+    grp.userData.topY = (plinthH + 1.70) * scale;
+    return grp;
+  };
+
+  function _drawFittedCarvedText(ctx, text, maxW, centerX, centerY, basePx, minPx, fontFamily) {
+    let sz = basePx;
+    while (sz > minPx) {
+      ctx.font = `bold ${sz}px ${fontFamily}`;
+      if (ctx.measureText(text).width <= maxW) break;
+      sz -= 2;
+    }
+    ctx.font = `bold ${sz}px ${fontFamily}`;
+    // 아래·오른쪽 옅은 목재 양각 하이라이트 + 깊은 암갈색 음각 글씨
+    ctx.fillStyle = 'rgba(232, 198, 154, 0.42)';
+    ctx.fillText(text, centerX + 1.5, centerY + 1.6);
+    ctx.fillStyle = '#261306';
+    ctx.fillText(text, centerX, centerY);
+  }
+
+  function _createWoodBoardMaterials(titleText, subText, seed = 700) {
+    const cleanTitle = String(titleText || '').trim();
+    const cleanSub = String(subText || '').trim();
+    const key = `${cleanTitle}|${cleanSub}`;
+    if (_woodSignMatCache[key]) return _woodSignMatCache[key];
+
+    const fallbackSide = new THREE.MeshPhongMaterial({ color: '#5b3519', flatShading: true, shininess: 0, specular: 0x000000 });
+    const fallbackFace = new THREE.MeshPhongMaterial({ color: '#8a5933', flatShading: true, shininess: 0, specular: 0x000000 });
+    fallbackSide.userData = { _cached: true };
+    fallbackFace.userData = { _cached: true };
+    if (typeof document === 'undefined' || typeof THREE === 'undefined' || typeof THREE.CanvasTexture !== 'function') {
+      return [fallbackSide, fallbackSide, fallbackSide, fallbackSide, fallbackFace, fallbackFace];
+    }
+
+    const paintWoodPlanks = (isFront) => {
+      const W = 512, H = 256;
+      const cv = document.createElement('canvas');
+      cv.width = W;
+      cv.height = H;
+      const ctx = cv.getContext('2d');
+      if (!ctx) return null;
+
+      // 3단 거친 횡방향 목재 판자 바탕
+      const plankCols = ['#8a5933', '#7e4f2c', '#8f5e36'];
+      const plankH = H / 3;
+      for (let p = 0; p < 3; p++) {
+        ctx.fillStyle = plankCols[p];
+        ctx.fillRect(0, p * plankH, W, plankH + 1);
+      }
+
+      // 절차적 나뭇결 & 옹이
+      for (let i = 0; i < 64; i++) {
+        const gy = _seededRand(seed + i * 11) * H;
+        const gAlpha = 0.08 + _seededRand(seed + i * 17) * 0.14;
+        ctx.strokeStyle = i % 3 === 0 ? `rgba(222, 184, 138, ${gAlpha * 0.55})` : `rgba(48, 24, 9, ${gAlpha})`;
+        ctx.lineWidth = 1 + _seededRand(seed + i * 23) * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, gy);
+        const midWave = (_seededRand(seed + i * 29) - 0.5) * 14;
+        ctx.quadraticCurveTo(W * 0.5, gy + midWave, W, gy + (_seededRand(seed + i * 31) - 0.5) * 10);
+        ctx.stroke();
+      }
+
+      // 3단 판자 사이 깊은 이음선 홈
+      for (let p = 1; p < 3; p++) {
+        const sy = Math.round(p * plankH);
+        ctx.fillStyle = '#3e210c';
+        ctx.fillRect(0, sy - 2, W, 4);
+        ctx.fillStyle = 'rgba(228, 190, 144, 0.28)';
+        ctx.fillRect(0, sy + 2, W, 2);
+      }
+
+      // 가장자리 풍화 음영 & 음각 이중 테두리
+      ctx.strokeStyle = '#4a2910';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, W - 10, H - 10);
+
+      if (isFront) {
+        ctx.strokeStyle = 'rgba(230, 194, 148, 0.30)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 20, W - 40, H - 40);
+        ctx.strokeStyle = '#3c1f0a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(18, 18, W - 36, H - 36);
+
+        const fontSerif = '"Batang", "Gungsuh", "Nanum Myeongjo", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (cleanSub) {
+          _drawFittedCarvedText(ctx, cleanTitle, W - 76, W * 0.5, H * 0.39, 46, 24, fontSerif);
+          _drawFittedCarvedText(ctx, cleanSub, W - 72, W * 0.5, H * 0.72, 23, 14, fontSerif);
+        } else {
+          _drawFittedCarvedText(ctx, cleanTitle, W - 76, W * 0.5, H * 0.52, 50, 26, fontSerif);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    try {
+      const fTex = paintWoodPlanks(true);
+      const bTex = paintWoodPlanks(false);
+      if (fTex) fTex.userData = { _cached: true };
+      if (bTex) bTex.userData = { _cached: true };
+      const frontMat = fTex
+        ? new THREE.MeshPhongMaterial({ map: fTex, flatShading: true, shininess: 0, specular: 0x000000 })
+        : fallbackFace;
+      const backMat = bTex
+        ? new THREE.MeshPhongMaterial({ map: bTex, flatShading: true, shininess: 0, specular: 0x000000 })
+        : fallbackFace;
+      const mats = [fallbackSide, fallbackSide, fallbackSide, fallbackSide, frontMat, backMat];
+      mats.forEach(m => { if (m) m.userData = Object.assign({}, m.userData, { _cached: true }); });
+      _woodSignMatCache[key] = mats;
+      return mats;
+    } catch (e) {
+      return [fallbackSide, fallbackSide, fallbackSide, fallbackSide, fallbackFace, fallbackFace];
+    }
+  }
+
+  window.createCarvedWoodenSignpostMesh = function (titleText, subText, opts = {}) {
+    const width = (opts && typeof opts.width === 'number') ? opts.width : 2.25;
+    const height = (opts && typeof opts.height === 'number') ? opts.height : 0.96;
+    const postHeight = (opts && typeof opts.postHeight === 'number') ? opts.postHeight : 1.55;
+    const seed = (opts && typeof opts.seed === 'number') ? opts.seed : 700;
+
+    const grp = new THREE.Group();
+    const postX = width * 0.36;
+    const woodPostCol = '#5b3519';
+    const woodTrimCol = '#4a2a12';
+
+    // 1) 손도끼로 깎은 비정형 나무 기둥 2본 + 상단 경사 깎임 캡
+    [-postX, postX].forEach((px, idx) => {
+      const pGeo = (typeof createOrganicBoxGeo === 'function')
+        ? createOrganicBoxGeo(0.16, postHeight, 0.16, seed + idx * 13, 0.045, 0.94, 2)
+        : new THREE.BoxGeometry(0.16, postHeight, 0.16);
+      const post = createLowPolyMesh(pGeo, woodPostCol, px, postHeight * 0.5, 0, true);
+      grp.add(post);
+
+      const cap = createLowPolyMesh(new THREE.CylinderGeometry(0.055, 0.11, 0.10, 4), woodTrimCol, px, postHeight + 0.04, 0, false);
+      cap.rotation.y = Math.PI * 0.25;
+      grp.add(cap);
+
+      // 기둥 밑동 고정용 거친 유대 석회암 돌덩이 3개씩
+      [[-0.14, 0.11, 0.08], [0.14, -0.09, 0.10], [0.02, 0.15, 0.07]].forEach(([ox, oz, rad], si) => {
+        const stCol = (si + idx) % 2 === 0 ? '#d6c7ae' : '#c4b090';
+        const st = createLowPolyMesh(new THREE.DodecahedronGeometry(rad, 0), stCol, px + ox, rad * 0.65, oz, true);
+        st.scale.set(1.22, 0.72, 1.12);
+        st.rotation.y = _seededRand(seed + idx * 19 + si * 7) * Math.PI;
+        grp.add(st);
+      });
+    });
+
+    // 2) 뒷면 가로 보강목 & 정면 모서리 나무못 4개
+    const boardY = postHeight - height * 0.44;
+    const braceGeo = (typeof createOrganicBoxGeo === 'function')
+      ? createOrganicBoxGeo(width * 0.90, 0.11, 0.07, seed + 41, 0.03, 0.98, 1)
+      : new THREE.BoxGeometry(width * 0.90, 0.11, 0.07);
+    grp.add(createLowPolyMesh(braceGeo, woodTrimCol, 0, boardY, -0.09, false));
+
+    // 3) 1세기 음각 나무 판자 (+Z 정면에 글자 각인, -Z 뒷면은 나뭇결)
+    const boardMats = _createWoodBoardMaterials(titleText, subText, seed);
+    const boardGeo = new THREE.BoxGeometry(width, height, 0.11);
+    const board = new THREE.Mesh(boardGeo, boardMats);
+    board.position.set(0, boardY, 0.06);
+    board.castShadow = true;
+    board.receiveShadow = true;
+    grp.add(board);
+
+    [[-postX, height * 0.30], [postX, height * 0.30], [-postX, -height * 0.30], [postX, -height * 0.30]].forEach(([dx, dy]) => {
+      const peg = createLowPolyMesh(new THREE.CylinderGeometry(0.028, 0.028, 0.04, 5), '#3c200b', dx, boardY + dy, 0.125, false);
+      peg.rotation.x = Math.PI * 0.5;
+      grp.add(peg);
+    });
+
+    grp.userData.signpostStyle = 'carved_wood_1c_v1';
+    grp.userData.signTitle = String(titleText || '');
+    grp.userData.signSub = String(subText || '');
+    return grp;
+  };
+
+  // =========================================================================
+  // [1세기 유대 원형 돌담 양 우리(가시덤불 방벽 · 양문형 목재 대문 · 물구유 · 여물통) 빌더]
+  // =========================================================================
+  window.createCircularStoneSheepfoldGroup = function (opts = {}) {
+    const radius = (opts && typeof opts.radius === 'number') ? opts.radius : 7.4;
+    const gateAngle = (opts && typeof opts.gateAngle === 'number') ? opts.gateAngle : -Math.PI * 0.5;
+    const centerX = (opts && typeof opts.centerX === 'number') ? opts.centerX : -50.0;
+    const centerZ = (opts && typeof opts.centerZ === 'number') ? opts.centerZ : 38.0;
+    const baseY = (opts && typeof opts.baseY === 'number') ? opts.baseY : 0.29;
+    const seed = (opts && typeof opts.seed === 'number') ? opts.seed : 820;
+
+    const getLocalGY = (lx, lz) => {
+      if (typeof getMiracleOpenWorldGroundHeight === 'function') {
+        return getMiracleOpenWorldGroundHeight(centerX + lx, centerZ + lz) - baseY;
+      }
+      return 0;
+    };
+
+    const grp = new THREE.Group();
+    grp.name = 'circularStoneSheepfold';
+    const staticGrp = new THREE.Group();
+
+    const stoneCols = ['#dfd2ba', '#d2c2a6', '#c4b293', '#e6dbc6', '#bdb09a'];
+    const brambleCols = ['#634124', '#4f3218', '#785230'];
+    const woodPostCol = '#6c4322';
+    const woodDarkCol = '#543216';
+    const woodDoorCol = '#87552f';
+    const strawCols = ['#eab308', '#d4a234', '#facc15'];
+    const upVec = new THREE.Vector3(0, 1, 0);
+
+    const normalizeAngleDiff = (a, b) => {
+      let d = a - b;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return Math.abs(d);
+    };
+
+    // 1) 4단 원형 자연석 돌담 + 상단 가시덤불 방벽 (북쪽 -Z 대문 구간 개방)
+    const wallSlots = 36;
+    const gateHalfArc = 0.21; // 약 3.1m 개구부 (양문형 대문 폭 2.8m 포함)
+    const courseH = 0.36;
+    const courses = 4;
+    const wallTopY = courses * courseH - 0.14;
+    const wallColliders = [];
+
+    for (let s = 0; s < wallSlots; s++) {
+      const ang = (s / wallSlots) * Math.PI * 2 - Math.PI;
+      if (normalizeAngleDiff(ang, gateAngle) < gateHalfArc) continue;
+
+      const nextAng = ang + (Math.PI * 2 / wallSlots);
+      const midAng = (ang + nextAng) * 0.5;
+      const sx = Math.cos(ang) * radius;
+      const sz = Math.sin(ang) * radius;
+      const gy = getLocalGY(sx, sz);
+
+      // 4단 엇갈림 돌블록 쌓기
+      for (let c = 0; c < courses; c++) {
+        const subBlocks = 2;
+        for (let b = 0; b < subBlocks; b++) {
+          const bAng = ang + ((b + (c % 2) * 0.45) / subBlocks) * (Math.PI * 2 / wallSlots);
+          if (normalizeAngleDiff(bAng, gateAngle) < gateHalfArc - 0.015) continue;
+          const bx = Math.cos(bAng) * radius;
+          const bz = Math.sin(bAng) * radius;
+          const bgy = getLocalGY(bx, bz);
+          const bw = 0.62 + (_seededRand(seed + s * 17 + c * 7 + b) - 0.5) * 0.14;
+          const bh = courseH + 0.03;
+          const bd = 0.56 + (_seededRand(seed + s * 23 + c * 11 + b) - 0.5) * 0.12;
+          const bGeo = (typeof createOrganicBoxGeo === 'function')
+            ? createOrganicBoxGeo(bw, bh, bd, seed + s * 31 + c * 13 + b, 0.075, 0.94, 1)
+            : new THREE.BoxGeometry(bw, bh, bd);
+          const col = stoneCols[(s + c * 2 + b) % stoneCols.length];
+          const stone = createLowPolyMesh(bGeo, col, bx, bgy - 0.12 + (c + 0.5) * courseH, bz, true);
+          stone.rotation.y = -bAng + Math.PI * 0.5 + (_seededRand(seed + s + c + b) - 0.5) * 0.12;
+          staticGrp.add(stone);
+        }
+      }
+
+      // 돌담 상단 가시덤불 방벽 (이웃 슬롯이 대문 개구부가 아닐 때만 연결 가지 배치)
+      const ex = Math.cos(midAng) * radius;
+      const ez = Math.sin(midAng) * radius;
+      const egy = getLocalGY(ex, ez);
+      if (normalizeAngleDiff(nextAng, gateAngle) >= gateHalfArc) {
+        const nx = Math.cos(nextAng) * radius;
+        const nz = Math.sin(nextAng) * radius;
+        const ngy = getLocalGY(nx, nz);
+        for (let t = 0; t < 3; t++) {
+          const rOff = (t - 1) * 0.16;
+          const hOff = (t % 2) * 0.10 + 0.06;
+          const pA = new THREE.Vector3(sx + Math.cos(ang) * rOff, gy + wallTopY + hOff, sz + Math.sin(ang) * rOff);
+          const pB = new THREE.Vector3(nx - Math.cos(nextAng) * rOff, ngy + wallTopY + 0.16 - (t % 2) * 0.08, nz - Math.sin(nextAng) * rOff);
+          const delta = new THREE.Vector3().subVectors(pB, pA);
+          const len = delta.length();
+          if (len > 0.05) {
+            const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5);
+            const twig = createLowPolyMesh(
+              new THREE.CylinderGeometry(0.026, 0.034, len * 1.16, 4),
+              brambleCols[(s + t) % brambleCols.length],
+              mid.x, mid.y, mid.z,
+              false
+            );
+            twig.quaternion.setFromUnitVectors(upVec, delta.normalize());
+            staticGrp.add(twig);
+          }
+        }
+      }
+      // 돌출 가시 2개씩
+      for (let sp = 0; sp < 2; sp++) {
+        const spAng = midAng + (sp - 0.5) * 0.04;
+        const thorn = createLowPolyMesh(new THREE.ConeGeometry(0.025, 0.22, 3), '#3d2511', ex + (sp - 0.5) * 0.18, egy + wallTopY + 0.18, ez + (sp - 0.5) * 0.16, false);
+        thorn.rotation.set((sp === 0 ? 0.65 : -0.65), spAng, 0.45);
+        staticGrp.add(thorn);
+      }
+
+      // 충돌 박스 (원형 돌담 따라 틈새 없이 등록)
+      wallColliders.push({
+        minX: centerX + sx - 0.72,
+        maxX: centerX + sx + 0.72,
+        minZ: centerZ + sz - 0.72,
+        maxZ: centerZ + sz + 0.72
+      });
+    }
+
+    // 2) 북쪽(-Z) 대형 목재 문틀 + 사선 버팀목 + 바닥 판석 진입로
+    const gCos = Math.cos(gateAngle);
+    const gSin = Math.sin(gateAngle);
+    const gateW = 2.84;
+    const postHalfW = gateW * 0.5;
+    const gateCenterX = gCos * radius;
+    const gateCenterZ = gSin * radius;
+    const gateGY = getLocalGY(gateCenterX, gateCenterZ);
+
+    // 대문 로컬 기저 (법선 out = (gCos, gSin), 접선 tan = (-gSin, gCos))
+    const tanX = -gSin, tanZ = gCos;
+    const postLX = gateCenterX - tanX * postHalfW, postLZ = gateCenterZ - tanZ * postHalfW;
+    const postRX = gateCenterX + tanX * postHalfW, postRZ = gateCenterZ + tanZ * postHalfW;
+
+    const gateFrameYaw = Math.atan2(gCos, gSin) + Math.PI;
+    [
+      [postLX, postLZ, seed + 51],
+      [postRX, postRZ, seed + 52]
+    ].forEach(([px, pz, pSeed]) => {
+      const pgy = getLocalGY(px, pz);
+      const postGeo = (typeof createOrganicBoxGeo === 'function')
+        ? createOrganicBoxGeo(0.26, 2.38, 0.26, pSeed, 0.035, 0.96, 1)
+        : new THREE.BoxGeometry(0.26, 2.38, 0.26);
+      const post = createLowPolyMesh(postGeo, woodPostCol, px, pgy + 1.14, pz, true);
+      post.rotation.y = gateFrameYaw;
+      staticGrp.add(post);
+    });
+
+    const lintelGeo = (typeof createOrganicBoxGeo === 'function')
+      ? createOrganicBoxGeo(gateW + 0.72, 0.24, 0.28, seed + 53, 0.03, 0.98, 1)
+      : new THREE.BoxGeometry(gateW + 0.72, 0.24, 0.28);
+    const lintel = createLowPolyMesh(lintelGeo, woodPostCol, gateCenterX, gateGY + 2.26, gateCenterZ, true);
+    lintel.rotation.y = gateFrameYaw;
+    staticGrp.add(lintel);
+
+    [-1, 1].forEach(side => {
+      const brace = createLowPolyMesh(new THREE.BoxGeometry(0.14, 0.78, 0.14), woodDarkCol,
+        gateCenterX + tanX * side * (postHalfW - 0.34),
+        gateGY + 1.94,
+        gateCenterZ + tanZ * side * (postHalfW - 0.34),
+        false
+      );
+      brace.rotation.y = gateFrameYaw;
+      brace.rotation.z = side * 0.76;
+      staticGrp.add(brace);
+    });
+
+    // 문 앞뒤 평평한 판석 디딤돌
+    for (let pr = -1; pr <= 2; pr++) {
+      for (let pc = -1; pc <= 1; pc++) {
+        const px = gateCenterX + tanX * (pc * 0.78 + ((pr + pc) % 2) * 0.12) + gCos * (pr * 0.85);
+        const pz = gateCenterZ + tanZ * (pc * 0.78 + ((pr + pc) % 2) * 0.12) + gSin * (pr * 0.85);
+        const pgy = getLocalGY(px, pz);
+        const paver = createLowPolyMesh(
+          new THREE.BoxGeometry(0.68, 0.08, 0.62),
+          (pr + pc) % 2 === 0 ? '#d8cbb4' : '#c6b79c',
+          px, pgy + 0.03, pz, false
+        );
+        paver.rotation.y = gateFrameYaw + ((pr + pc) * 0.12);
+        staticGrp.add(paver);
+      }
+    }
+
+    // 3) 내부 물구유 2기 · 나무 건초 여물통 3기 · 건초 더미 · 항아리 · 장작 · 외부 벤치 (레퍼런스 디테일)
+    const addStoneWaterTrough = (lx, lz, yaw) => {
+      const y = getLocalGY(lx, lz);
+      const tg = new THREE.Group();
+      tg.add(
+        createLowPolyMesh(new THREE.BoxGeometry(1.72, 0.56, 0.78), '#9ba3ad', 0, 0.28, 0, true),
+        createLowPolyMesh(new THREE.BoxGeometry(1.42, 0.12, 0.54), '#0ea5e9', 0, 0.54, 0, false),
+        createLowPolyMesh(new THREE.BoxGeometry(0.24, 0.30, 0.24), '#7b828c', 0, 0.72, -0.32, false)
+      );
+      tg.position.set(lx, y, lz);
+      tg.rotation.y = yaw;
+      staticGrp.add(tg);
+    };
+    addStoneWaterTrough(-5.4, 0.2, Math.PI * 0.5);
+    addStoneWaterTrough( 5.4, 0.2, -Math.PI * 0.5);
+
+    const addHayTrough = (lx, lz, yaw) => {
+      const y = getLocalGY(lx, lz);
+      const hg = new THREE.Group();
+      hg.add(
+        createLowPolyMesh(new THREE.BoxGeometry(1.85, 0.44, 0.72), '#734826', 0, 0.24, 0, true),
+        createLowPolyMesh(new THREE.DodecahedronGeometry(0.42, 0), strawCols[0], -0.38, 0.48, 0, false),
+        createLowPolyMesh(new THREE.DodecahedronGeometry(0.44, 0), strawCols[1],  0.34, 0.49, 0, false)
+      );
+      hg.position.set(lx, y, lz);
+      hg.rotation.y = yaw;
+      staticGrp.add(hg);
+    };
+    addHayTrough(-3.2, -4.4, -0.58);
+    addHayTrough( 3.2, -4.4,  0.58);
+    addHayTrough( 0.0,  5.3,  0.0);
+
+    // 건초 더미 & 바닥 짚자리 패치
+    [[-4.8, 3.8, 1.15], [4.5, 4.1, 1.0]].forEach(([hx, hz, hs], idx) => {
+      const hy = getLocalGY(hx, hz);
+      const hay = createLowPolyMesh(new THREE.DodecahedronGeometry(0.95 * hs, 0), strawCols[idx % strawCols.length], hx, hy + 0.42 * hs, hz, true);
+      hay.scale.set(1.3, 0.65, 1.08);
+      staticGrp.add(hay);
+    });
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2 + 0.3;
+      const sx = Math.cos(ang) * 2.8, sz = Math.sin(ang) * 2.8 + 0.4;
+      const sy = getLocalGY(sx, sz);
+      const strawMat = createLowPolyMesh(new THREE.CylinderGeometry(0.85, 0.95, 0.04, 6), strawCols[f % strawCols.length], sx, sy + 0.02, sz, false);
+      strawMat.scale.set(1.2, 1.0, 0.85);
+      staticGrp.add(strawMat);
+    }
+
+    // 테라코타 항아리 · 나무 물통 · 장작 더미 · 문 밖 돌 벤치
+    [[-5.8, -2.4, 1.0], [5.8, -2.4, 0.95], [-2.5, 5.6, 1.05], [-3.4, -8.3, 1.1]].forEach(([px, pz, sc], idx) => {
+      const py = getLocalGY(px, pz);
+      const body = createLowPolyMesh(new THREE.CylinderGeometry(0.22 * sc, 0.28 * sc, 0.64 * sc, 7), idx % 2 === 0 ? '#b86232' : '#c26a38', px, py + 0.32 * sc, pz, true);
+      const rim = createLowPolyMesh(new THREE.CylinderGeometry(0.16 * sc, 0.22 * sc, 0.18 * sc, 7), '#9e4c21', px, py + 0.72 * sc, pz, true);
+      staticGrp.add(body, rim);
+    });
+    // 문 앞 외부 돌 벤치 (서쪽 편)
+    const benchX = gateCenterX - tanX * 3.0 + gCos * 1.4;
+    const benchZ = gateCenterZ - tanZ * 3.0 + gSin * 1.4;
+    const benchY = getLocalGY(benchX, benchZ);
+    const benchTop = createLowPolyMesh(new THREE.BoxGeometry(1.45, 0.14, 0.48), '#dfd2ba', benchX, benchY + 0.42, benchZ, true);
+    const benchLegL = createLowPolyMesh(new THREE.BoxGeometry(0.24, 0.36, 0.40), '#c4b293', benchX - 0.50, benchY + 0.18, benchZ, true);
+    const benchLegR = createLowPolyMesh(new THREE.BoxGeometry(0.24, 0.36, 0.40), '#c4b293', benchX + 0.50, benchY + 0.18, benchZ, true);
+    staticGrp.add(benchTop, benchLegL, benchLegR);
+
+    if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+      mergeStaticLowPolyGroupToVertexColor(staticGrp, { registerWall: false, castShadow: true });
+    }
+    grp.add(staticGrp);
+
+    // 4) 동적 양문형 목재 대문 (문 여닫힘 애니메이션 지원)
+    const buildGateLeaf = (isLeftLeaf) => {
+      const leafPivot = new THREE.Group();
+      const hingeX = isLeftLeaf ? (postLX + tanX * 0.13) : (postRX - tanX * 0.13);
+      const hingeZ = isLeftLeaf ? (postLZ + tanZ * 0.13) : (postRZ - tanZ * 0.13);
+      leafPivot.position.set(hingeX, getLocalGY(hingeX, hingeZ), hingeZ);
+      leafPivot.rotation.y = gateFrameYaw;
+
+      const leafW = (gateW - 0.28) * 0.5;
+      const dirSign = isLeftLeaf ? 1 : -1;
+      for (let p = 0; p < 4; p++) {
+        const px = dirSign * ((p + 0.5) / 4) * leafW;
+        const plank = createLowPolyMesh(new THREE.BoxGeometry(leafW / 4 - 0.02, 1.38, 0.08), p % 2 === 0 ? woodDoorCol : '#7b4c28', px, 0.72, 0, true);
+        leafPivot.add(plank);
+      }
+      const railTop = createLowPolyMesh(new THREE.BoxGeometry(leafW, 0.11, 0.11), woodDarkCol, dirSign * leafW * 0.5, 1.18, 0.01, false);
+      const railBot = createLowPolyMesh(new THREE.BoxGeometry(leafW, 0.11, 0.11), woodDarkCol, dirSign * leafW * 0.5, 0.32, 0.01, false);
+      const diag = createLowPolyMesh(new THREE.BoxGeometry(leafW * 1.12, 0.09, 0.10), woodDarkCol, dirSign * leafW * 0.5, 0.75, 0.02, false);
+      diag.rotation.z = dirSign * 0.62;
+      leafPivot.add(railTop, railBot, diag);
+      return leafPivot;
+    };
+
+    const gateDoorL = buildGateLeaf(true);
+    const gateDoorR = buildGateLeaf(false);
+    grp.add(gateDoorL, gateDoorR);
+
+    const setGateOpenRatio = (ratio = 0) => {
+      const r = Math.max(0, Math.min(1, Number(ratio) || 0));
+      // 양 떼와 목자 진로를 방해하지 않도록 바깥쪽으로 넉넉히 열림
+      gateDoorL.rotation.y = gateFrameYaw + r * 1.38;
+      gateDoorR.rotation.y = gateFrameYaw - r * 1.38;
+    };
+    setGateOpenRatio(0.75);
+
+    grp.userData.sheepfold = {
+      radius,
+      gateAngle,
+      gateCenterLocal: { x: gateCenterX, z: gateCenterZ },
+      gateDoorL,
+      gateDoorR,
+      setGateOpenRatio
+    };
+    grp.userData.wallColliders = wallColliders;
+    return grp;
+  };
+
+  // =========================================================================
+  // 13. 헤롯성전 마름돌(Ashlar) 텍스처 · 돋을새김 옹벽 · 성가퀴 · 망대 공용 툴킷
+  //     - 싱글(ep4_miracle_world.js) & 온라인 30공정(ep4_mp_village.js) 공통 사용
+  // =========================================================================
+  const _herodHash = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
+
+  let _herodAshlarWallMat = null;
+  window.getHerodAshlarWallMaterial = function () {
+    if (_herodAshlarWallMat) return _herodAshlarWallMat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      const bcv = document.createElement('canvas');
+      bcv.width = S; bcv.height = S;
+      const bctx = bcv.getContext('2d');
+
+      // 깊은 석회암 줄눈 베이스
+      ctx.fillStyle = '#8f7b5e';
+      ctx.fillRect(0, 0, S, S);
+      bctx.fillStyle = 'rgb(42, 42, 42)';
+      bctx.fillRect(0, 0, S, S);
+
+      const courses = 8;
+      const cols = 4;
+      const rowH = S / courses;
+      const colW = S / cols;
+      const gap = 4.2;
+      const palette = ['#f2e7cf', '#eadcc0', '#e2d1b0', '#f5ecda', '#dac6a2', '#ebe0c7'];
+
+      for (let r = 0; r < courses; r++) {
+        const y0 = r * rowH;
+        const stagger = (r % 2 === 1) ? colW * 0.5 : 0;
+        for (let c = -1; c <= cols; c++) {
+          const jW = (_herodHash(r * 31 + c * 17 + 5) - 0.5) * 8;
+          const x0 = c * colW + stagger;
+          const bx = x0 + gap * 0.5;
+          const by = y0 + gap * 0.5;
+          const bw = colW - gap + jW * 0.25;
+          const bh = rowH - gap;
+
+          const baseCol = palette[Math.floor(_herodHash(r * 19 + c * 29 + 11) * palette.length) % palette.length];
+          const lum = 184 + Math.floor(_herodHash(r * 41 + c * 13 + 7) * 44);
+
+          [-S, 0, S].forEach(ox => {
+            if (bx + ox + bw < -4 || bx + ox > S + 4) return;
+            const dx = bx + ox;
+            // 기본 마름돌 면
+            ctx.fillStyle = baseCol;
+            ctx.fillRect(dx, by, bw, bh);
+            bctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+            bctx.fillRect(dx, by, bw, bh);
+
+            // 상단·좌측 하이라이트 / 하단·우측 음영 (입체 베벨)
+            ctx.fillStyle = 'rgba(255, 252, 242, 0.28)';
+            ctx.fillRect(dx, by, bw, 3.0);
+            ctx.fillRect(dx, by, 3.0, bh);
+            ctx.fillStyle = 'rgba(110, 88, 56, 0.24)';
+            ctx.fillRect(dx, by + bh - 3.2, bw, 3.2);
+            ctx.fillRect(dx + bw - 3.0, by, 3.0, bh);
+
+            bctx.fillStyle = 'rgba(238, 238, 238, 0.55)';
+            bctx.fillRect(dx + 1, by + 1, bw - 2, 2.5);
+            bctx.fillStyle = 'rgba(92, 92, 92, 0.65)';
+            bctx.fillRect(dx + 1, by + bh - 3, bw - 2, 3);
+          });
+        }
+      }
+
+      // 미세 석회암 치즐 흔적 및 기공
+      for (let g = 0; g < 1600; g++) {
+        const gx = _herodHash(g * 13 + 3) * S;
+        const gy = _herodHash(g * 19 + 9) * S;
+        const gw = 1.5 + _herodHash(g * 23 + 17) * 5.0;
+        const gh = 1.2 + _herodHash(g * 29 + 21) * 2.4;
+        const dark = (g % 3 !== 0);
+        ctx.fillStyle = dark ? 'rgba(96, 74, 48, 0.11)' : 'rgba(255, 250, 238, 0.16)';
+        ctx.fillRect(gx, gy, gw, gh);
+        bctx.fillStyle = dark ? 'rgba(115, 115, 115, 0.35)' : 'rgba(235, 235, 235, 0.30)';
+        bctx.fillRect(gx, gy, gw, gh);
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.userData = { _cached: true };
+      tex.needsUpdate = true;
+
+      const bumpTex = new THREE.CanvasTexture(bcv);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.userData = { _cached: true };
+      bumpTex.needsUpdate = true;
+
+      _herodAshlarWallMat = new THREE.MeshPhongMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: 0.18,
+        vertexColors: true,
+        flatShading: true,
+        shininess: 3,
+        specular: 0x161410
+      });
+      _herodAshlarWallMat.userData = { _cached: true };
+    } else if (typeof THREE !== 'undefined') {
+      _herodAshlarWallMat = new THREE.MeshPhongMaterial({ color: '#eedbb9', vertexColors: true, flatShading: true, shininess: 3 });
+      _herodAshlarWallMat.userData = { _cached: true };
+    }
+    return _herodAshlarWallMat;
+  };
+
+  let _herodRetainingWallMat = null;
+  window.getHerodRetainingWallMaterial = function () {
+    if (_herodRetainingWallMat) return _herodRetainingWallMat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      const bcv = document.createElement('canvas');
+      bcv.width = S; bcv.height = S;
+      const bctx = bcv.getContext('2d');
+
+      // 깊은 옹벽 줄눈 베이스
+      ctx.fillStyle = '#7c674a';
+      ctx.fillRect(0, 0, S, S);
+      bctx.fillStyle = 'rgb(28, 28, 28)';
+      bctx.fillRect(0, 0, S, S);
+
+      const courses = 6;
+      const cols = 3;
+      const rowH = S / courses;
+      const colW = S / cols;
+      const gap = 5.5;
+      const palette = ['#dfd0b3', '#d4c19e', '#e6d9be', '#c8b28c'];
+
+      for (let r = 0; r < courses; r++) {
+        const y0 = r * rowH;
+        const stagger = (r % 2 === 1) ? colW * 0.5 : 0;
+        for (let c = -1; c <= cols; c++) {
+          const bx = c * colW + stagger + gap * 0.5;
+          const by = y0 + gap * 0.5;
+          const bw = colW - gap;
+          const bh = rowH - gap;
+          const baseCol = palette[Math.floor(_herodHash(r * 23 + c * 41 + 19) * palette.length) % palette.length];
+          const margin = 9.0;
+
+          [-S, 0, S].forEach(ox => {
+            if (bx + ox + bw < -4 || bx + ox > S + 4) return;
+            const dx = bx + ox;
+
+            // 오목 테두리(Drafted Margin)
+            ctx.fillStyle = '#bba47e';
+            ctx.fillRect(dx, by, bw, bh);
+            bctx.fillStyle = 'rgb(112, 112, 112)';
+            bctx.fillRect(dx, by, bw, bh);
+
+            // 돌출 보스 중앙면(Raised Bossed Center)
+            ctx.fillStyle = baseCol;
+            ctx.fillRect(dx + margin, by + margin * 0.8, bw - margin * 2, bh - margin * 1.6);
+            const lum = 198 + Math.floor(_herodHash(r * 37 + c * 17) * 38);
+            bctx.fillStyle = `rgb(${lum},${lum},${lum})`;
+            bctx.fillRect(dx + margin, by + margin * 0.8, bw - margin * 2, bh - margin * 1.6);
+
+            // 중앙 보스 상단/좌측 밝은 모서리 + 하단/우측 강한 그림자
+            ctx.fillStyle = 'rgba(255, 250, 236, 0.30)';
+            ctx.fillRect(dx + margin, by + margin * 0.8, bw - margin * 2, 3.4);
+            ctx.fillRect(dx + margin, by + margin * 0.8, 3.4, bh - margin * 1.6);
+            ctx.fillStyle = 'rgba(72, 54, 34, 0.34)';
+            ctx.fillRect(dx + margin, by + bh - margin * 0.8 - 4.0, bw - margin * 2, 4.0);
+            ctx.fillRect(dx + bw - margin - 3.6, by + margin * 0.8, 3.6, bh - margin * 1.6);
+          });
+        }
+      }
+
+      // 풍화 수직 줄무늬 & 암석 질감
+      for (let w = 0; w < 64; w++) {
+        const wx = _herodHash(w * 31 + 7) * S;
+        const wy = _herodHash(w * 43 + 11) * S;
+        const wh = 22 + _herodHash(w * 53 + 13) * 65;
+        ctx.fillStyle = 'rgba(84, 65, 42, 0.11)';
+        ctx.fillRect(wx, wy, 2.2 + _herodHash(w * 7) * 3.2, wh);
+      }
+      for (let g = 0; g < 1800; g++) {
+        const gx = _herodHash(g * 17 + 1) * S;
+        const gy = _herodHash(g * 29 + 5) * S;
+        const gw = 1.8 + _herodHash(g * 31 + 9) * 5.5;
+        const gh = 1.4 + _herodHash(g * 37 + 13) * 3.0;
+        const dark = (g % 2 === 0);
+        ctx.fillStyle = dark ? 'rgba(76, 58, 36, 0.14)' : 'rgba(255, 248, 230, 0.16)';
+        ctx.fillRect(gx, gy, gw, gh);
+        bctx.fillStyle = dark ? 'rgba(92, 92, 92, 0.42)' : 'rgba(242, 242, 242, 0.32)';
+        bctx.fillRect(gx, gy, gw, gh);
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.userData = { _cached: true };
+      tex.needsUpdate = true;
+
+      const bumpTex = new THREE.CanvasTexture(bcv);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.userData = { _cached: true };
+      bumpTex.needsUpdate = true;
+
+      _herodRetainingWallMat = new THREE.MeshPhongMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: 0.25,
+        vertexColors: true,
+        flatShading: true,
+        shininess: 2,
+        specular: 0x12100d
+      });
+      _herodRetainingWallMat.userData = { _cached: true };
+    } else if (typeof THREE !== 'undefined') {
+      _herodRetainingWallMat = new THREE.MeshPhongMaterial({ color: '#d7bc92', vertexColors: true, flatShading: true, shininess: 2 });
+      _herodRetainingWallMat.userData = { _cached: true };
+    }
+    return _herodRetainingWallMat;
+  };
+
+  let _herodSanctuaryMarbleMat = null;
+  window.getHerodSanctuaryMarbleMaterial = function () {
+    if (_herodSanctuaryMarbleMat) return _herodSanctuaryMarbleMat;
+    if (typeof document !== 'undefined' && typeof THREE !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const ctx = cv.getContext('2d');
+      const bcv = document.createElement('canvas');
+      bcv.width = S; bcv.height = S;
+      const bctx = bcv.getContext('2d');
+
+      ctx.fillStyle = '#d4cbb9';
+      ctx.fillRect(0, 0, S, S);
+      bctx.fillStyle = 'rgb(112, 112, 112)';
+      bctx.fillRect(0, 0, S, S);
+
+      const courses = 8;
+      const cols = 4;
+      const rowH = S / courses;
+      const colW = S / cols;
+      const gap = 2.6;
+      const palette = ['#faf7f0', '#f3eee3', '#ece5d8', '#fdfbf6'];
+
+      for (let r = 0; r < courses; r++) {
+        const y0 = r * rowH;
+        const stagger = (r % 2 === 1) ? colW * 0.5 : 0;
+        for (let c = -1; c <= cols; c++) {
+          const bx = c * colW + stagger + gap * 0.5;
+          const by = y0 + gap * 0.5;
+          const bw = colW - gap;
+          const bh = rowH - gap;
+          const col = palette[Math.floor(_herodHash(r * 17 + c * 31 + 3) * palette.length) % palette.length];
+          [-S, 0, S].forEach(ox => {
+            if (bx + ox + bw < -4 || bx + ox > S + 4) return;
+            const dx = bx + ox;
+            ctx.fillStyle = col;
+            ctx.fillRect(dx, by, bw, bh);
+            bctx.fillStyle = 'rgb(214, 214, 214)';
+            bctx.fillRect(dx, by, bw, bh);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.fillRect(dx, by, bw, 2.0);
+          });
+        }
+      }
+
+      // 미세 대리석 결
+      for (let v = 0; v < 42; v++) {
+        let vx = _herodHash(v * 23 + 1) * S;
+        let vy = _herodHash(v * 29 + 2) * S;
+        ctx.strokeStyle = 'rgba(186, 174, 152, 0.16)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        for (let s = 0; s < 4; s++) {
+          vx += 16 + _herodHash(v * 11 + s * 5) * 24;
+          vy += (_herodHash(v * 13 + s * 7) - 0.5) * 14;
+          ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.userData = { _cached: true };
+      tex.needsUpdate = true;
+
+      const bumpTex = new THREE.CanvasTexture(bcv);
+      bumpTex.wrapS = THREE.RepeatWrapping;
+      bumpTex.wrapT = THREE.RepeatWrapping;
+      bumpTex.userData = { _cached: true };
+      bumpTex.needsUpdate = true;
+
+      _herodSanctuaryMarbleMat = new THREE.MeshPhongMaterial({
+        map: tex,
+        bumpMap: bumpTex,
+        bumpScale: 0.08,
+        vertexColors: true,
+        flatShading: true,
+        shininess: 8,
+        specular: 0x22201c
+      });
+      _herodSanctuaryMarbleMat.userData = { _cached: true };
+    } else if (typeof THREE !== 'undefined') {
+      _herodSanctuaryMarbleMat = new THREE.MeshPhongMaterial({ color: '#f8f5ee', vertexColors: true, flatShading: true, shininess: 8 });
+      _herodSanctuaryMarbleMat.userData = { _cached: true };
+    }
+    return _herodSanctuaryMarbleMat;
+  };
+
+  window.mergeTexturedHerodStoneGroup = function (rootGrp, mat, opts = {}) {
+    if (!rootGrp || typeof THREE === 'undefined') return rootGrp;
+    const registerWall = Boolean(opts.registerWall);
+    const castShadow = opts.castShadow !== false;
+    const receiveShadow = opts.receiveShadow !== false;
+    const uvScaleU = opts.uvScaleU || opts.uvScale || 3.2;
+    const uvScaleV = opts.uvScaleV || opts.uvScale || 2.8;
+    const baseY = opts.baseY || 0;
+
+    const getLocalMat = (obj) => {
+      if (typeof obj.updateMatrix === 'function') {
+        obj.updateMatrix();
+        if (obj.matrix && obj.matrix.elements) return obj.matrix;
+      }
+      if (typeof obj.getLocalMatrix === 'function') return obj.getLocalMatrix();
+      return new THREE.Matrix4();
+    };
+    const getDet3 = (m) => {
+      if (typeof m.determinant === 'function') return m.determinant();
+      const e = m.elements;
+      return e[0] * (e[5] * e[10] - e[6] * e[9])
+           - e[4] * (e[1] * e[10] - e[2] * e[9])
+           + e[8] * (e[1] * e[6]  - e[2] * e[5]);
+    };
+
+    const items = [];
+    const disposableGeos = new Set();
+    const walk = (obj, parentMat) => {
+      if (!obj || obj.visible === false) return;
+      for (let i = 0; i < obj.children.length; i++) {
+        const ch = obj.children[i];
+        if (!ch || ch.visible === false) continue;
+        const relMat = new THREE.Matrix4().multiplyMatrices(parentMat, getLocalMat(ch));
+        if (ch.isMesh && ch.geometry) {
+          const chMat = Array.isArray(ch.material) ? ch.material[0] : ch.material;
+          items.push({ mesh: ch, mat: chMat, relMat });
+          if (!(ch.geometry.userData && ch.geometry.userData._cached)) {
+            disposableGeos.add(ch.geometry);
+          }
+        }
+        if (ch.children && ch.children.length > 0) walk(ch, relMat);
+      }
+    };
+    walk(rootGrp, new THREE.Matrix4());
+    if (items.length === 0) return rootGrp;
+
+    let totalVerts = 0;
+    const prepared = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const src = it.mesh.geometry;
+      const g = (src.index && typeof src.toNonIndexed === 'function') ? src.toNonIndexed() : src;
+      const pos = g.attributes && g.attributes.position;
+      if (!pos || pos.count < 3) {
+        if (g !== src && typeof g.dispose === 'function') g.dispose();
+        continue;
+      }
+      totalVerts += pos.count;
+      prepared.push({ g, owned: (g !== src), mat: it.mat, relMat: it.relMat, flip: getDet3(it.relMat) < 0 });
+    }
+    if (totalVerts < 3) return rootGrp;
+
+    const positions = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const colors = new Float32Array(totalVerts * 3);
+    const tmpCol = new THREE.Color();
+    const p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3();
+    const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nrm = new THREE.Vector3();
+    let vOff = 0, uOff = 0;
+
+    for (let p = 0; p < prepared.length; p++) {
+      const item = prepared[p];
+      const posAttr = item.g.attributes.position;
+      const colAttr = item.g.attributes.color;
+      if (item.mat && item.mat.color) tmpCol.copy(item.mat.color);
+      else tmpCol.setRGB(1, 1, 1);
+      const mr = tmpCol.r, mg = tmpCol.g, mb = tmpCol.b;
+      const cnt = posAttr.count;
+      const m = item.relMat;
+
+      for (let v = 0; v + 2 < cnt; v += 3) {
+        const i0 = v;
+        const i1 = item.flip ? v + 2 : v + 1;
+        const i2 = item.flip ? v + 1 : v + 2;
+        p0.set(posAttr.getX(i0), posAttr.getY(i0), posAttr.getZ(i0)).applyMatrix4(m);
+        p1.set(posAttr.getX(i1), posAttr.getY(i1), posAttr.getZ(i1)).applyMatrix4(m);
+        p2.set(posAttr.getX(i2), posAttr.getY(i2), posAttr.getZ(i2)).applyMatrix4(m);
+        e1.subVectors(p1, p0);
+        e2.subVectors(p2, p0);
+        nrm.crossVectors(e1, e2);
+        const ax = Math.abs(nrm.x), ay = Math.abs(nrm.y), az = Math.abs(nrm.z);
+
+        const triPts = [p0, p1, p2];
+        const triIdxs = [i0, i1, i2];
+        for (let k = 0; k < 3; k++) {
+          const vp = triPts[k];
+          const vi = triIdxs[k];
+          positions[vOff]     = vp.x;
+          positions[vOff + 1] = vp.y;
+          positions[vOff + 2] = vp.z;
+          // 정렬된 로컬 좌표 기반 트라이플래너 투영 → 성벽·모서리·망대 사이 벽돌 층고 일직선 유지
+          if (ay >= ax && ay >= az) {
+            uvs[uOff]     = vp.x / uvScaleU;
+            uvs[uOff + 1] = vp.z / uvScaleU;
+          } else if (ax >= ay && ax >= az) {
+            uvs[uOff]     = vp.z / uvScaleU;
+            uvs[uOff + 1] = (vp.y - baseY) / uvScaleV;
+          } else {
+            uvs[uOff]     = vp.x / uvScaleU;
+            uvs[uOff + 1] = (vp.y - baseY) / uvScaleV;
+          }
+          if (colAttr) {
+            colors[vOff]     = colAttr.getX(vi) * mr;
+            colors[vOff + 1] = colAttr.getY(vi) * mg;
+            colors[vOff + 2] = colAttr.getZ(vi) * mb;
+          } else {
+            colors[vOff]     = mr;
+            colors[vOff + 1] = mg;
+            colors[vOff + 2] = mb;
+          }
+          vOff += 3;
+          uOff += 2;
+        }
+      }
+      if (item.owned && typeof item.g.dispose === 'function') item.g.dispose();
+    }
+
+    const mergedGeo = new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions.subarray(0, vOff), 3));
+    mergedGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs.subarray(0, uOff), 2));
+    mergedGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors.subarray(0, vOff), 3));
+    if (typeof mergedGeo.computeVertexNormals === 'function') mergedGeo.computeVertexNormals();
+    if (typeof mergedGeo.computeBoundingSphere === 'function') mergedGeo.computeBoundingSphere();
+
+    const mergedMesh = new THREE.Mesh(mergedGeo, mat);
+    mergedMesh.castShadow = castShadow;
+    mergedMesh.receiveShadow = receiveShadow;
+    if (registerWall && typeof wallMeshes !== 'undefined' && Array.isArray(wallMeshes)) {
+      wallMeshes.push(mergedMesh);
+    }
+
+    while (rootGrp.children.length > 0) rootGrp.remove(rootGrp.children[0]);
+    disposableGeos.forEach(g => { try { if (typeof g.dispose === 'function') g.dispose(); } catch (e) {} });
+    rootGrp.add(mergedMesh);
+    return rootGrp;
+  };
+
+  window.addHerodAshlarWallRun = function (ashlarGrp, trimGrp, opts = {}) {
+    if (!ashlarGrp || typeof THREE === 'undefined') return;
+    const x0 = Number(opts.x0) || 0;
+    const x1 = Number(opts.x1) || 0;
+    const z0 = Number(opts.z0) || 0;
+    const z1 = Number(opts.z1) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const wallH = Math.max(0.4, Number(opts.wallH) || 2.8);
+    const color = opts.color || '#f4ead6';
+    const trimColor = opts.trimColor || '#dec69c';
+    const merlonColor = opts.merlonColor || '#f2e5cb';
+    const addPlinth = opts.addPlinth !== false;
+    const addCornice = opts.addCornice !== false;
+    const addMerlons = opts.addMerlons !== false;
+    const merlonStep = Math.max(0.65, Number(opts.merlonStep) || 1.15);
+    const merlonW = Number(opts.merlonW) || 0.50;
+    const merlonH = Number(opts.merlonH) || 0.44;
+    const merlonD = Number(opts.merlonD) || 0.46;
+    const pilasterStep = Number(opts.pilasterStep) || 0;
+    const pilasterDepth = Number(opts.pilasterDepth) || 0.24;
+    const pilasterW = Number(opts.pilasterW) || 0.62;
+    const pilasterBothSides = Boolean(opts.pilasterBothSides);
+    const pilasterOutSign = (typeof opts.pilasterOutSign === 'number') ? opts.pilasterOutSign : 1;
+    const castShadow = opts.castShadow !== false;
+
+    const bw = Math.abs(x1 - x0);
+    const bd = Math.abs(z1 - z0);
+    const cx = (x0 + x1) * 0.5;
+    const cz = (z0 + z1) * 0.5;
+    const runAlongX = (bw >= bd);
+
+    // 1) 정렬된 마름돌 주벽 본체
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(bw, wallH, bd), color, cx, baseY + wallH * 0.5, cz, castShadow));
+
+    // 2) 하단 기단 돌림띠
+    if (addPlinth) {
+      const pw = runAlongX ? bw + 0.04 : bw + 0.14;
+      const pd = runAlongX ? bd + 0.14 : bd + 0.04;
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(pw, 0.26, pd), trimColor, cx, baseY + 0.13, cz, castShadow));
+    }
+
+    // 3) 상단 돌출 수평 돌림띠(Cornice) + 흉벽 캡
+    if (addCornice) {
+      const cw = runAlongX ? bw + 0.06 : bw + 0.22;
+      const cd = runAlongX ? bd + 0.22 : bd + 0.06;
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(cw, 0.24, cd), trimColor, cx, baseY + wallH - 0.10, cz, castShadow));
+      const capW = runAlongX ? bw + 0.02 : bw + 0.08;
+      const capD = runAlongX ? bd + 0.08 : bd + 0.02;
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(capW, 0.12, capD), color, cx, baseY + wallH + 0.05, cz, castShadow));
+    }
+
+    // 4) 연속 균등 사각 성가퀴(Merlons) — 벽돌 텍스처 적용을 위해 ashlarGrp에 배치
+    if (addMerlons) {
+      const span = runAlongX ? bw : bd;
+      const count = Math.max(2, Math.round(span / merlonStep));
+      const margin = Math.min(span * 0.12, 0.42);
+      const usable = Math.max(0.2, span - margin * 2);
+      const md = Math.min(merlonD, (runAlongX ? bd : bw) * 0.88);
+      for (let k = 0; k < count; k++) {
+        const t = (count === 1) ? 0.5 : (k / (count - 1));
+        const posAlong = -usable * 0.5 + t * usable;
+        const mx = runAlongX ? (cx + posAlong) : cx;
+        const mz = runAlongX ? cz : (cz + posAlong);
+        const mw = runAlongX ? merlonW : md;
+        const mDepth = runAlongX ? md : merlonW;
+        ashlarGrp.add(createLowPolyMesh(
+          new THREE.BoxGeometry(mw, merlonH, mDepth),
+          merlonColor,
+          mx, baseY + wallH + 0.10 + merlonH * 0.5, mz,
+          false
+        ));
+      }
+    }
+
+    // 5) 리듬감 있는 수직 벽기둥(Pilasters)
+    if (pilasterStep > 0) {
+      const span = runAlongX ? bw : bd;
+      const thick = runAlongX ? bd : bw;
+      const pCount = Math.max(1, Math.floor((span - 1.2) / pilasterStep));
+      const pH = Math.max(0.4, wallH - (addCornice ? 0.26 : 0.05));
+      const sides = pilasterBothSides ? [-1, 1] : [pilasterOutSign >= 0 ? 1 : -1];
+      for (let p = 0; p <= pCount; p++) {
+        const frac = (pCount === 0) ? 0.5 : (p / pCount);
+        const posAlong = -(span - 1.1) * 0.5 + frac * (span - 1.1);
+        sides.forEach(sSign => {
+          const outDist = thick * 0.5 + pilasterDepth * 0.35;
+          const px = runAlongX ? (cx + posAlong) : (cx + sSign * outDist);
+          const pz = runAlongX ? (cz + sSign * outDist) : (cz + posAlong);
+          const pBoxW = runAlongX ? pilasterW : pilasterDepth;
+          const pBoxD = runAlongX ? pilasterDepth : pilasterW;
+          ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(pBoxW, pH, pBoxD), trimColor, px, baseY + pH * 0.5, pz, castShadow));
+        });
+      }
+    }
+  };
+
+  window.addHerodWatchtower = function (ashlarGrp, trimGrp, opts = {}) {
+    if (!ashlarGrp || typeof THREE === 'undefined') return;
+    const x = Number(opts.x) || 0;
+    const z = Number(opts.z) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const width = Number(opts.width) || 2.5;
+    const depth = Number(opts.depth) || 2.5;
+    const height = Number(opts.height) || 4.2;
+    const color = opts.color || '#f4ead6';
+    const trimColor = opts.trimColor || '#dec69c';
+    const quoinColor = opts.quoinColor || '#e8d7b7';
+    const voidColor = opts.voidColor || '#1e140d';
+    const addQuoins = opts.addQuoins !== false;
+    const addWindows = opts.addWindows !== false;
+    const windowFaces = Array.isArray(opts.windowFaces) ? opts.windowFaces : ['N', 'S', 'E', 'W'];
+    const merlonsPerSide = Math.max(2, Number(opts.merlonsPerSide) || 3);
+    const merlonH = Number(opts.merlonH) || 0.44;
+    const castShadow = opts.castShadow !== false;
+
+    // 1) 방형 마름돌 망대 주체 + 기단 받침
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width, height, depth), color, x, baseY + height * 0.5, z, castShadow));
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.18, 0.30, depth + 0.18), trimColor, x, baseY + 0.15, z, castShadow));
+
+    // 2) 4모서리 엇갈림 입체 코너 마름돌(Quoins)
+    if (addQuoins && height > 1.2) {
+      const qStep = 0.56;
+      const qCount = Math.floor((height - 0.55) / qStep);
+      const qH = 0.38;
+      for (let q = 0; q < qCount; q++) {
+        const qy = baseY + 0.42 + q * qStep;
+        const alt = (q % 2 === 0);
+        const qwX = alt ? 0.52 : 0.36;
+        const qwZ = alt ? 0.36 : 0.52;
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+          const qx = x + sx * (width * 0.5 - qwX * 0.5 + 0.055);
+          const qz = z + sz * (depth * 0.5 - qwZ * 0.5 + 0.055);
+          ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(qwX, qH, qwZ), quoinColor, qx, qy, qz, false));
+        });
+      }
+    }
+
+    // 3) 이중 돌출 상단 코니스 & 옥상 바닥판
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.24, 0.22, depth + 0.24), trimColor, x, baseY + height - 0.04, z, castShadow));
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.32, 0.16, depth + 0.32), color, x, baseY + height + 0.13, z, castShadow));
+
+    // 4) 둘레 8개 사각 성가퀴 왕관 (변당 3개, 모서리 중복 제거)
+    const mW = Math.min(0.46, width * 0.20);
+    const topDeckY = baseY + height + 0.21;
+    const edgeX = width * 0.5 + 0.12 - mW * 0.5;
+    const edgeZ = depth * 0.5 + 0.12 - mW * 0.5;
+    const placed = new Set();
+    for (let i = 0; i < merlonsPerSide; i++) {
+      const fx = -edgeX + (i / (merlonsPerSide - 1)) * (edgeX * 2);
+      const fz = -edgeZ + (i / (merlonsPerSide - 1)) * (edgeZ * 2);
+      [[fx, -edgeZ], [fx, edgeZ], [-edgeX, fz], [edgeX, fz]].forEach(([mx, mz]) => {
+        const key = `${Math.round(mx * 20)},${Math.round(mz * 20)}`;
+        if (placed.has(key)) return;
+        placed.add(key);
+        ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(mW, merlonH, mW), color, x + mx, topDeckY + merlonH * 0.5, z + mz, false));
+      });
+    }
+
+    // 5) 상단 쌍창 어두운 개구부(Twin Slit Windows) + 얇은 석재 창틀
+    if (addWindows && height >= 2.2) {
+      const winTarget = trimGrp || ashlarGrp;
+      const winY = baseY + height - 0.78;
+      const winH = Math.min(0.48, height * 0.16);
+      const winW = Math.min(0.24, width * 0.11);
+      const pairSepX = width * 0.19;
+      const pairSepZ = depth * 0.19;
+
+      const addTwinOnFace = (face) => {
+        const isNS = (face === 'N' || face === 'S');
+        const dir = (face === 'N' || face === 'W') ? -1 : 1;
+        const sep = isNS ? pairSepX : pairSepZ;
+        [-sep, sep].forEach(off => {
+          const wx = isNS ? (x + off) : (x + dir * (width * 0.5 + 0.02));
+          const wz = isNS ? (z + dir * (depth * 0.5 + 0.02)) : (z + off);
+          const bx = isNS ? winW : 0.08;
+          const bz = isNS ? 0.08 : winW;
+          winTarget.add(createLowPolyMesh(new THREE.BoxGeometry(bx, winH, bz), voidColor, wx, winY, wz, false));
+          ashlarGrp.add(createLowPolyMesh(
+            new THREE.BoxGeometry(isNS ? winW + 0.10 : 0.10, 0.08, isNS ? 0.10 : winW + 0.10),
+            trimColor, wx, winY + winH * 0.5 + 0.04, wz, false
+          ));
+        });
+      };
+      windowFaces.forEach(addTwinOnFace);
+    }
+  };
+
+  window.addHerodPortalGate = function (ashlarGrp, trimGrp, opts = {}) {
+    if (!ashlarGrp || typeof THREE === 'undefined') return;
+    const x = Number(opts.x) || 0;
+    const z = Number(opts.z) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const openW = Math.max(1.2, Number(opts.openW) || 3.0);
+    const openH = Math.max(1.6, Number(opts.openH) || 2.8);
+    const thick = Math.max(0.5, Number(opts.thick) || 1.0);
+    const axis = opts.axis === 'x' ? 'x' : 'z';
+    const color = opts.color || '#f2e6ce';
+    const trimColor = opts.trimColor || '#d6bc90';
+    const goldAccent = Boolean(opts.goldAccent);
+    const goldColor = opts.goldColor || '#eab308';
+    const castShadow = opts.castShadow !== false;
+
+    const pierW = Math.max(0.55, Number(opts.pierW) || 0.78);
+    const lintelH = 0.62;
+    const spanTotal = openW + pierW * 2;
+    const pHalf = openW * 0.5 + pierW * 0.5;
+
+    [-1, 1].forEach(s => {
+      const px = (axis === 'z') ? (x + s * pHalf) : x;
+      const pz = (axis === 'z') ? z : (z + s * pHalf);
+      const pw = (axis === 'z') ? pierW : (thick + 0.22);
+      const pd = (axis === 'z') ? (thick + 0.22) : pierW;
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(pw, openH, pd), color, px, baseY + openH * 0.5, pz, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(pw + 0.14, 0.24, pd + 0.14), trimColor, px, baseY + 0.12, pz, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(pw + 0.14, 0.20, pd + 0.14), trimColor, px, baseY + openH - 0.10, pz, castShadow));
+    });
+
+    const lw = (axis === 'z') ? spanTotal + 0.16 : (thick + 0.28);
+    const ld = (axis === 'z') ? (thick + 0.28) : spanTotal + 0.16;
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(lw, lintelH, ld), color, x, baseY + openH + lintelH * 0.5, z, castShadow));
+
+    const hoodW = (axis === 'z') ? spanTotal + 0.42 : (thick + 0.48);
+    const hoodD = (axis === 'z') ? (thick + 0.48) : spanTotal + 0.42;
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(hoodW, 0.24, hoodD), trimColor, x, baseY + openH + lintelH + 0.12, z, castShadow));
+
+    if (goldAccent && trimGrp) {
+      const gw = (axis === 'z') ? openW + 0.55 : (thick + 0.36);
+      const gd = (axis === 'z') ? (thick + 0.36) : openW + 0.55;
+      trimGrp.add(createLowPolyMesh(new THREE.BoxGeometry(gw, 0.24, gd), goldColor, x, baseY + openH + lintelH * 0.5, z, false));
+    }
+  };
+
+  window.addHerodSteppedSanctuaryPortal = function (sanctuaryGrp, trimGrp, opts = {}) {
+    if (!sanctuaryGrp || typeof THREE === 'undefined') return;
+    const x = Number(opts.x) || 0;
+    const z = Number(opts.z) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const outerW = Math.max(2.6, Number(opts.outerW) || 4.6);
+    const outerH = Math.max(3.6, Number(opts.outerH) || 6.2);
+    const faceDir = (typeof opts.faceDir === 'number' && opts.faceDir >= 0) ? 1 : -1;
+    const marbleColor = opts.marbleColor || '#faf7f0';
+    const shadeColor = opts.shadeColor || '#e8e0d2';
+    const voidColor = opts.voidColor || '#17100b';
+    const castShadow = opts.castShadow !== false;
+
+    const frameTarget = sanctuaryGrp;
+    const voidTarget = trimGrp || sanctuaryGrp;
+
+    // 1) 문짝 없이 깊게 뚫린 어두운 성소 현관 내부 (성소 본관 벽면 바로 앞에 Z-파이팅 없이 안착)
+    const innerW = Math.max(1.4, outerW - 1.32);
+    const innerH = Math.max(2.2, outerH - 1.02);
+    const voidZ = z + faceDir * 0.07;
+    voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(innerW + 0.10, innerH + 0.08, 0.14), voidColor, x, baseY + (innerH + 0.08) * 0.5, voidZ, false));
+    // 어두운 현관 내부 바닥 문지방 & 깊은 내실 기둥 음영 (닫힌 문짝·휘장 없음)
+    voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(innerW + 0.16, 0.16, 0.32), '#4e4336', x, baseY + 0.08, z + faceDir * 0.18, false));
+    [-innerW * 0.30, innerW * 0.30].forEach(px => {
+      voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.24, innerH * 0.90, 0.08), '#261c14', x + px, baseY + innerH * 0.45, z + faceDir * 0.13, false));
+    });
+
+    // 2) 사진과 동일한 3단 계단식 음각 사각 대리석 포털(Stepped Architrave)
+    const steps = 3;
+    for (let s = 0; s < steps; s++) {
+      const w = outerW - s * 0.42;
+      const h = outerH - s * 0.32;
+      const jambW = 0.28;
+      const lintelH = 0.36;
+      const stepD = 0.24 + (steps - 1 - s) * 0.04;
+      const cz = z + faceDir * (0.44 - s * 0.14);
+      const col = (s % 2 === 0) ? marbleColor : shadeColor;
+      const sideH = Math.max(0.5, h - lintelH);
+
+      // 좌·우 수직 대리석 문설주
+      [-1, 1].forEach(side => {
+        frameTarget.add(createLowPolyMesh(
+          new THREE.BoxGeometry(jambW, sideH, stepD),
+          col,
+          x + side * (w * 0.5 - jambW * 0.5),
+          baseY + sideH * 0.5,
+          cz,
+          castShadow
+        ));
+      });
+      // 상단 수평 인방보
+      frameTarget.add(createLowPolyMesh(
+        new THREE.BoxGeometry(w, lintelH, stepD),
+        col,
+        x,
+        baseY + sideH + lintelH * 0.5,
+        cz,
+        castShadow
+      ));
+    }
+
+    // 3) 최상단 돌출 대리석 코니스 후드
+    frameTarget.add(createLowPolyMesh(
+      new THREE.BoxGeometry(outerW + 0.38, 0.24, 0.40),
+      shadeColor,
+      x,
+      baseY + outerH + 0.12,
+      z + faceDir * 0.48,
+      castShadow
+    ));
+  };
+
+  window.addHerodOpenStoneGateway = function (ashlarGrp, trimGrp, opts = {}) {
+    if (!ashlarGrp || typeof THREE === 'undefined') return;
+    const x = Number(opts.x) || 0;
+    const z = Number(opts.z) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const width = Math.max(0.8, Number(opts.width) || 1.25);
+    const height = Math.max(1.2, Number(opts.height) || 1.95);
+    const depth = Math.max(0.3, Number(opts.depth) || 0.90);
+    const axis = opts.axis === 'z' ? 'z' : 'x';
+    const outSign = (typeof opts.outSign === 'number' && opts.outSign < 0) ? -1 : 1;
+    const arched = opts.arched !== false;
+    const frameColor = opts.frameColor || '#f2e6ce';
+    const trimColor = opts.trimColor || '#dec69c';
+    const voidColor = opts.voidColor || '#1c140e';
+    const castShadow = opts.castShadow !== false;
+    const voidTarget = trimGrp || ashlarGrp;
+
+    const jambW = 0.24;
+    const lintelH = 0.28;
+    const archH = arched ? 0.32 : 0;
+    const jambH = Math.max(0.8, height - lintelH);
+
+    if (axis === 'x') {
+      // X방향 외벽 측면 개방 석조 출입구 (튀어나온 문짝 없음 · 깊은 음영 개구부 + 석재 아치 상인방)
+      const faceX = x + outSign * (depth * 0.5 + 0.04);
+      const voidW = Math.max(0.5, width - 0.12);
+      const voidRectH = Math.max(0.7, height - lintelH - archH);
+      voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.14, voidRectH, voidW), voidColor, faceX, baseY + voidRectH * 0.5, z, false));
+      if (arched) {
+        voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.14, archH * 0.60, voidW * 0.78), voidColor, faceX, baseY + voidRectH + archH * 0.28, z, false));
+        voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.14, archH * 0.45, voidW * 0.48), voidColor, faceX, baseY + voidRectH + archH * 0.66, z, false));
+      }
+      [-1, 1].forEach(sz => {
+        ashlarGrp.add(createLowPolyMesh(
+          new THREE.BoxGeometry(0.28, jambH, jambW),
+          frameColor,
+          faceX + outSign * 0.04,
+          baseY + jambH * 0.5,
+          z + sz * (width * 0.5 + jambW * 0.42),
+          castShadow
+        ));
+      });
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(0.32, lintelH, width + jambW * 2.1), frameColor, faceX + outSign * 0.05, baseY + jambH + lintelH * 0.5, z, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(0.40, 0.16, width + jambW * 2.5), trimColor, faceX + outSign * 0.07, baseY + jambH + lintelH + 0.08, z, castShadow));
+    } else {
+      const faceZ = z + outSign * (depth * 0.5 + 0.04);
+      const voidW = Math.max(0.5, width - 0.12);
+      const voidRectH = Math.max(0.7, height - lintelH - archH);
+      voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(voidW, voidRectH, 0.14), voidColor, x, baseY + voidRectH * 0.5, faceZ, false));
+      if (arched) {
+        voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(voidW * 0.78, archH * 0.60, 0.14), voidColor, x, baseY + voidRectH + archH * 0.28, faceZ, false));
+        voidTarget.add(createLowPolyMesh(new THREE.BoxGeometry(voidW * 0.48, archH * 0.45, 0.14), voidColor, x, baseY + voidRectH + archH * 0.66, faceZ, false));
+      }
+      [-1, 1].forEach(sx => {
+        ashlarGrp.add(createLowPolyMesh(
+          new THREE.BoxGeometry(jambW, jambH, 0.28),
+          frameColor,
+          x + sx * (width * 0.5 + jambW * 0.42),
+          baseY + jambH * 0.5,
+          faceZ + outSign * 0.04,
+          castShadow
+        ));
+      });
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + jambW * 2.1, lintelH, 0.32), frameColor, x, baseY + jambH + lintelH * 0.5, faceZ + outSign * 0.05, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + jambW * 2.5, 0.16, 0.40), trimColor, x, baseY + jambH + lintelH + 0.08, faceZ + outSign * 0.07, castShadow));
+    }
+  };
+
+  window.addHerodNicanorGatehouse = function (ashlarGrp, trimGrp, opts = {}) {
+    if (!ashlarGrp || typeof THREE === 'undefined') return;
+    const x = Number(opts.x) || 0;
+    const z = Number(opts.z) || 0;
+    const baseY = Number(opts.baseY) || 0;
+    const width = Math.max(4.6, Number(opts.width) || 6.6);
+    const height = Math.max(2.6, Number(opts.height) || 3.55);
+    const depth = Math.max(1.0, Number(opts.depth) || 1.55);
+    const openW = Math.min(width - 1.4, Math.max(2.0, Number(opts.openW) || 3.4));
+    const color = opts.color || '#f4ead6';
+    const trimColor = opts.trimColor || '#dec69c';
+    const bronzeColor = opts.bronzeColor || '#6b5328';
+    const goldColor = opts.goldColor || '#eab308';
+    const voidColor = opts.voidColor || '#1b130d';
+    const walkableOpen = opts.walkableOpen !== false;
+    const castShadow = opts.castShadow !== false;
+    const accentTarget = trimGrp || ashlarGrp;
+
+    const entabH = 0.78;
+    const openH = Math.max(1.8, height - entabH);
+    const flankW = Math.max(0.70, (width - openW) * 0.5);
+    const flankCenter = openW * 0.5 + flankW * 0.5;
+    const frontZ = z - depth * 0.5;
+
+    // 1) 좌·우 석조 기둥 교각 (중앙 openW 통로는 완전 개방!)
+    [-1, 1].forEach(s => {
+      const fx = x + s * flankCenter;
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(flankW, openH, depth), color, fx, baseY + openH * 0.5, z, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(flankW + 0.14, 0.22, depth + 0.14), trimColor, fx, baseY + 0.11, z, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(flankW + 0.14, 0.18, depth + 0.14), trimColor, fx, baseY + openH - 0.09, z, castShadow));
+    });
+
+    // 2) 전면 4개 고전 석조 부조 원기둥/필라스터 (첨부 사진 중앙 니카노르 문루 형태)
+    const colPositions = [
+      -(openW * 0.5 + 0.22),
+       (openW * 0.5 + 0.22),
+      -(width * 0.5 - 0.24),
+       (width * 0.5 - 0.24)
+    ];
+    colPositions.forEach(cx => {
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(0.42, 0.24, 0.42), trimColor, x + cx, baseY + 0.12, frontZ - 0.10, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.CylinderGeometry(0.16, 0.19, openH - 0.38, 8), color, x + cx, baseY + 0.24 + (openH - 0.38) * 0.5, frontZ - 0.10, castShadow));
+      ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(0.44, 0.20, 0.44), trimColor, x + cx, baseY + openH - 0.06, frontZ - 0.10, castShadow));
+    });
+
+    // 3) 중앙 개구부 양옆 내벽에 활짝 접혀 열린 코린트 청동 문짝 포인트 (통행 방해 없음)
+    [-1, 1].forEach(s => {
+      const leafX = x + s * (openW * 0.5 - 0.08);
+      accentTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.11, openH - 0.22, depth * 0.72), bronzeColor, leafX, baseY + (openH - 0.22) * 0.5, z, false));
+      accentTarget.add(createLowPolyMesh(new THREE.BoxGeometry(0.13, 0.12, depth * 0.68), goldColor, leafX, baseY + openH * 0.52, z, false));
+    });
+
+    // 4) 비보행(싱글) 모드 시 개구부 안쪽 깊은 그림자 배경 추가
+    if (!walkableOpen) {
+      accentTarget.add(createLowPolyMesh(new THREE.BoxGeometry(openW - 0.22, openH - 0.10, 0.22), voidColor, x, baseY + (openH - 0.10) * 0.5, z + depth * 0.32, false));
+    }
+
+    // 5) 상단 고전 평지붕 엔타블러처 + 돌출 코니스
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.12, entabH, depth + 0.12), color, x, baseY + openH + entabH * 0.5, z, castShadow));
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.46, 0.24, depth + 0.40), trimColor, x, baseY + height + 0.10, z, castShadow));
+    ashlarGrp.add(createLowPolyMesh(new THREE.BoxGeometry(width + 0.24, 0.14, depth + 0.22), color, x, baseY + height + 0.28, z, castShadow));
   };
 })();

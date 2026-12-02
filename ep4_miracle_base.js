@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.21.0';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.26.0';
 window.EP4_VOICE_VOLUME = 0.75;
 window.EP4_VOICE_CONFIG = window.EP4_VOICE_CONFIG || {
   mode: 'auto', // 'auto' | 'manifest'
@@ -4422,8 +4422,8 @@ function addCapernaumParalyticHouse(cx, cz) {
     holeD,
     holeWorldPos: new THREE.Vector3(cx + holeLocalX, by + h + 0.05, cz + holeLocalZ),
     hammerSpots: [
-      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot1Z, label: '1번 지붕' },
-      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot2Z, label: '2번 지붕' }
+      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot1Z, label: '지붕' },
+      { x: cx + holeLocalX, y: by + h + 0.05, z: cz + spot2Z, label: '지붕' }
     ],
     roofHatches,
     brokenRimGrp,
@@ -6260,12 +6260,12 @@ function ensureMiracleCustomUI() {
       </div>
 
       <!-- [중풍병자 옥상 지붕 뜯기 전용] 점프 버튼 바로 위 수동 망치질 버튼 & 실내 컷신 대사 자막 -->
-      <div id="miracle-paralytic-hammer-wrap" class="hidden fixed bottom-[6.4rem] sm:bottom-[6.75rem] right-2 sm:right-4 z-30 pointer-events-auto">
+      <div id="miracle-paralytic-hammer-wrap" class="hidden fixed bottom-[6.4rem] sm:bottom-[6.75rem] right-2 sm:right-4 z-30 pointer-events-none">
         <button id="miracle-paralytic-hammer-btn" type="button"
                 onpointerdown="event.preventDefault(); event.stopPropagation(); window.__paralyticHammerPtrAt=Date.now(); if (typeof window.triggerMiracleParalyticHammer === 'function') window.triggerMiracleParalyticHammer();"
                 onclick="if(Date.now()-(window.__paralyticHammerPtrAt||0)<350)return; if (typeof window.triggerMiracleParalyticHammer === 'function') window.triggerMiracleParalyticHammer();"
-                class="mc-btn px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 border-4 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl select-none whitespace-nowrap">
-          🔨 1번 지붕 망치질! (0/3)
+                class="mc-btn pointer-events-auto px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 border-4 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl select-none whitespace-nowrap">
+          🔨 지붕 망치질! (0/3)
         </button>
       </div>
       <div id="miracle-paralytic-speech-box" style="z-index: 30;" class="hidden fixed bottom-6 sm:bottom-8 left-1/2 -translate-x-1/2 w-[92%] max-w-[480px] pointer-events-auto bg-slate-900/92 border-2 border-amber-300 rounded-2xl px-4 py-3 text-white shadow-2xl backdrop-blur-sm">

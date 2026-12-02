@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.21.0';
+window.__GAME_BUILD_VERSIONS__.core = '3.26.0';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -9270,6 +9270,7 @@ function setupControls() {
   const actionZone = document.getElementById('action-zone');
   if (actionZone) {
     actionZone.addEventListener('pointerdown', e => {
+      if (e.target === actionZone) return;
       e.stopPropagation();
     });
   }
@@ -9359,7 +9360,6 @@ function setupControls() {
 function isEp4OnlineOpenWorldWithLadders() {
   return Boolean(
     currentEpisode === 'miracle' &&
-    window.isMiracleMultiplayerMode &&
     typeof miracleSubMode !== 'undefined' &&
     miracleSubMode === 'openworld' &&
     Array.isArray(window.miracleClimbableLadders) &&

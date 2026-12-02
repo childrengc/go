@@ -4,7 +4,7 @@
 // - 계단으로 건물 2층 등반 후 인접한 옆 건물 옥상·2층으로 점프 이동할 수 있는 근접 마을 배치
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_world = '3.21.0';
+window.__GAME_BUILD_VERSIONS__.ep4_world = '3.26.0';
 
 window.miracleOpenWorldIntroFlyover = {
   active: false,
@@ -945,7 +945,9 @@ function isNearMpVillageZone(x, z, pad = 7.5) {
   if (Math.abs(x) < 16.5 && z > -38.5 && z < 26.5) return true; // 좁은 1세기 연접 상점 거리·2층 계단 전 구간 보호
   if (Math.hypot(x - 0.0, z + 31.8) < Math.max(6.0, pad)) return true; // 북쪽 아치 앞 중앙 게시판 광장
   if (Math.hypot(x + 32.0, z - 4.0) < Math.max(8.5, pad + 1.5)) return true; // 5단계 우물 연동 농사 밭
-  if (Math.hypot(x - 32.0, z + 30.0) < Math.max(9.0, pad + 2.0)) return true; // 양떼 목장
+  if (Math.hypot(x + 50.0, z - 38.0) < Math.max(10.5, pad + 3.0)) return true; // 온라인 원형 돌담 양 우리(밤 평지) 보호
+  if (Math.hypot(x + 68.0, z - 12.0) < Math.max(11.5, pad + 3.5)) return true; // 온라인 낮 방목 언덕(십자가 언덕 옆) 보호
+  if (x > -58.0 && x < -43.0 && z > 11.0 && z < 32.0) return true; // 일출/일몰 목자·양 떼 이동 통로 보호
   if (Math.hypot(x - 0.0, z - 26.8) < Math.max(6.0, pad - 1.0)) return true; // 남쪽 성전 앞 진입로 보호
   if (Math.hypot(x + 50.0, z + 28.0) < Math.max(13.5, pad + 5.0)) return true; // 서북쪽 초대형 은혜의 거목 랜드마크 광장 보호
   if (Math.hypot(x - 0.0, z - 34.5) < Math.max(5.5, pad - 1.5)) return true; // 남쪽 성전 앞 진입 광장 비움
@@ -1006,9 +1008,36 @@ function createSinglePlayerChestPlacement(wx, wz, rotY = 0, stackLevels = 1, ope
 }
 
 function buildMiracleRoadsideVillagesAndForests() {
+  if (Array.isArray(miracleWanderingActors)) {
+    miracleWanderingActors.forEach(a => {
+      if (a && a.label) try { a.label.remove(); } catch (e) {}
+    });
+  }
   miracleWanderingActors = [];
   window.miracleSingleWoodenChests = [];
   const isMpMode = Boolean(window.isMiracleMultiplayerMode);
+  if (!isMpMode && typeof window !== 'undefined') {
+    window.miracleClimbableLadders = [];
+  }
+
+  // 싱글 오픈월드 전용 1세기 석조 상점 건물 4곳 (온라인 상점 건물 이식 · 기존 가옥/도로/미션과 겹침 없이 정렬 배치)
+  const singleShopSpecs = [
+    { shopId: 'shop_milk',  x: -15.8, z: -68.5, yaw:  Math.PI * 0.5 },
+    { shopId: 'shop_fish',  x:  14.2, z: -44.2, yaw: -Math.PI * 0.5 },
+    { shopId: 'shop_grain', x: -15.0, z:  -0.5, yaw:  Math.PI * 0.5 },
+    { shopId: 'shop_cloth', x:  16.0, z:  11.2, yaw: -Math.PI * 0.5 }
+  ];
+  const isNearSingleShopZone = (x, z, pad = 6.2) => {
+    if (isMpMode) return false;
+    for (let i = 0; i < singleShopSpecs.length; i++) {
+      const s = singleShopSpecs[i];
+      if (Math.hypot(x - s.x, z - s.z) < pad) return true;
+      const frontX = s.x + Math.sin(s.yaw) * 2.5;
+      const frontZ = s.z + Math.cos(s.yaw) * 2.5;
+      if (Math.hypot(x - frontX, z - frontZ) < Math.max(4.0, pad - 1.8)) return true;
+    }
+    return false;
+  };
 
   // 건물 간 최소 보행 통로(2.4m 이상)를 확보하여 건물 사이에 끼는 현상을 방지하고,
   // 예루살렘 성전 주변 건물은 충분히 뒤로 물러나 현실적인 광장 공간을 형성하도록 배치
@@ -1023,8 +1052,8 @@ function buildMiracleRoadsideVillagesAndForests() {
     // [클러스터 3: 갈릴리 서쪽 길가 가옥]
     { x: -15.5, z: -57.5, v: 3, yaw:  Math.PI / 2, sc: 0.96, m: 'stonebrick' },
     { x: -15.5, z: -47.6, v: 0, yaw:  Math.PI / 2, sc: 0.96 },
-    // [클러스터 4: 가버나움 중풍병자 집(22, -52) 주변 (넓은 골목 간격 확보)]
-    { x:  11.6, z: -52.0, v: 2, yaw:  0.0,         sc: 0.94 },
+    // [클러스터 4: 가버나움 중풍병자 집(22, -52) 주변 (넓은 골목 간격 확보 및 생선 가게와 여유 이격)]
+    { x:  11.0, z: -56.5, v: 2, yaw:  0.0,         sc: 0.94 },
     { x:  35.5, z: -46.0, v: 1, yaw: -0.25,        sc: 0.98, m: 'stonebrick' },
     // [클러스터 5: 중북부 순례길 양옆 가옥 — 온라인 멀티플레이 모드에서는 통일된 1세기 상점 거리 구성을 위해 비움]
     ...(isMpMode ? [] : [
@@ -1084,21 +1113,21 @@ function buildMiracleRoadsideVillagesAndForests() {
     createLowPolyWoodenCart( 9.8,  -8, -0.35);
     createOrganicStreetPropCluster(-10.4, -26.5,  0.2, 33);
     createOrganicStreetPropCluster( 10.6, -24.5, -0.3, 44);
-    // 개인 오픈월드 전용 장식 시장 가판대 4종 (온라인 마을에서는 플레이어가 직접 상점 4곳을 건축!)
-    createStandaloneMarketStall(-9.6, -63.0,  Math.PI * 0.5,  0, true,  301);
-    createStandaloneMarketStall( 9.8, -40.5, -Math.PI * 0.5,  1, false, 317);
-    createStandaloneMarketStall(-9.6,   2.5,  Math.PI * 0.5,  2, true,  333);
-    createStandaloneMarketStall(10.0,  19.0, -Math.PI * 0.5,  3, true,  349);
+    // 싱글 오픈월드에 1세기 석조 상점 건물 4종(온라인 완공 상점 이식) 배치 · 가용 불가 시 가판대 폴백
+    singleShopSpecs.forEach((s, idx) => {
+      if (window.MiracleMpVillage && typeof window.MiracleMpVillage.buildStandaloneCompletedShop === 'function') {
+        window.MiracleMpVillage.buildStandaloneCompletedShop(s.shopId, {
+          x: s.x,
+          z: s.z,
+          yaw: s.yaw,
+          skipSideWalls: false
+        });
+      } else {
+        createStandaloneMarketStall(s.x, s.z, s.yaw, idx, idx !== 1, 301 + idx * 16);
+      }
+    });
 
-    // 싱글 오픈월드 시장 가판대 옆 보관함 세트 + 일부 가옥(계단 없는 v:4 가옥) 옆 밟고 올라가는 3단 보관함 배치
-    [
-      [-9.6, -65.5, 0.0, 1, true,  811],
-      [ 9.8, -43.0, 0.0, 1, false, 815],
-      [-9.6,  -0.1, 0.0, 1, true,  819],
-      [10.0,  16.4, 0.0, 1, false, 823]
-    ].forEach(([cx, cz, ry, lv, op, sd]) => createSinglePlayerChestPlacement(cx, cz, ry, lv, op, sd));
-
-    // 3단 계단식 나무 보관함 더미 (가옥 지붕 등반용)
+    // 일부 가옥(계단 없는 v:4 가옥) 옆 밟고 올라가는 3단 나무 보관함 더미 (가옥 지붕 등반용)
     [
       { baseX: -11.4, baseZ: -25.1, yaw: Math.PI * 0.5, seed: 840 },
       { baseX:  32.1, baseZ:  71.2, yaw: -Math.PI * 0.5, seed: 860 },
@@ -1218,9 +1247,9 @@ function buildMiracleRoadsideVillagesAndForests() {
     if (isNearSowerFarmPlot(rx, rz, 8.0)) return;
     if (isNearMustardPlot(rx, rz, 6.0)) return;
     if (isNearMpVillageZone(rx, rz, 7.5)) return;
+    if (isNearSingleShopZone(rx, rz, 6.2)) return;
     if (Math.hypot(rx - 63, rz - 18) < 13.0) return;
     if (Math.abs(rx - getMiracleMainRoadCenterX(rz)) < 7.2) return;
-    if (Math.hypot(rx - 10.0, rz - 19.0) < 6.0 || Math.hypot(rx + 9.6, rz - 2.5) < 5.5) return;
     const m = addLowPolyRock(rx, rz, rad, 0.78, idx % 2 === 0 ? '#94a3b8' : '#8c8275', true);
     registerMiracleHarvestNode('stone', rx, rz, m, rad);
   });
@@ -1250,6 +1279,7 @@ function buildMiracleRoadsideVillagesAndForests() {
       const fz = -96 + ((f * 59) % 192);
       if (Math.abs(fx - getMiracleMainRoadCenterX(fz)) < 5.5) continue;
       if (isNearMpVillageZone(fx, fz, 7.0)) continue;
+      if (isNearSingleShopZone(fx, fz, 6.2)) continue;
       addLowPolyWildflowerCluster(fx, fz, 0.95 + (f % 3) * 0.18);
     }
   }
@@ -1310,6 +1340,12 @@ function buildMiracleRoadsideVillagesAndForests() {
       : { kind: 'donkey', x:  -6.8, z: -40.0, rad: 10.0, spd: 1.70 }
   ];
 
+  const outerPersonNames = [
+    '안드레', '리브가', '바나바', '디모데', '빌립', '에스더', '아굴라',
+    '실라', '나오미', '오네시모', '가이오', '루디아', '두기고', '다니엘'
+  ];
+  let personSeq = 0;
+
   wanderingConfigs.forEach((wc, idx) => {
     let sx = wc.x, sz = wc.z;
     if (isMpMode && typeof isMiracleNpcPointClear === 'function' && !isMiracleNpcPointClear(sx, sz, 0.70)) {
@@ -1318,8 +1354,11 @@ function buildMiracleRoadsideVillagesAndForests() {
       sz = safe.z;
     }
     const by = getMiracleOpenWorldGroundHeight(sx, sz);
+    const isPerson = wc.kind === 'person';
+    const personIdx = isPerson ? personSeq++ : -1;
+    const personName = isPerson ? (outerPersonNames[personIdx] || `이웃${personIdx + 1}`) : null;
     let mesh;
-    if (wc.kind === 'person') {
+    if (isPerson) {
       mesh = createLowPolyPersonMesh(wc.preset, idx + 20);
     } else if (typeof createLowPolyAnimalMesh === 'function') {
       mesh = createLowPolyAnimalMesh(wc.kind, 1.0);
@@ -1330,7 +1369,7 @@ function buildMiracleRoadsideVillagesAndForests() {
     worldGroup.add(mesh);
 
     let oilLamp = null;
-    if (wc.kind === 'person' && wc.preset !== 'child' && (idx % 3 !== 0) && typeof window.createAncientOilLampProp === 'function') {
+    if (isPerson && wc.preset !== 'child' && (idx % 3 !== 0) && typeof window.createAncientOilLampProp === 'function') {
       const rArm = mesh.userData ? mesh.userData.rArm : null;
       if (rArm) {
         oilLamp = window.createAncientOilLampProp(0.95);
@@ -1352,10 +1391,20 @@ function buildMiracleRoadsideVillagesAndForests() {
       }
     }
 
+    let lbl = null;
+    if (isPerson && personName && typeof createWorldLabel === 'function') {
+      lbl = createWorldLabel(`🙂 ${personName}`);
+      if (lbl) lbl.style.opacity = '0';
+    }
+
     miracleWanderingActors.push({
       kind: wc.kind,
-      isAnimal: wc.kind !== 'person',
+      isAnimal: !isPerson,
       isPackDonkey: wc.kind === 'donkey',
+      isOuterVillager: isPerson,
+      manageWalkLabel: isPerson,
+      name: personName,
+      label: lbl,
       mesh,
       oilLamp,
       homeX: sx,
@@ -1366,7 +1415,19 @@ function buildMiracleRoadsideVillagesAndForests() {
       speed: wc.spd,
       heading: Math.random() * Math.PI * 2,
       waitTimer: wc.kind === 'donkey' ? 0 : (idx % 3) * 0.8,
-      phase: idx * 0.9
+      phase: idx * 0.9,
+      marketState: 'home',
+      marketWaypoints: [],
+      marketStayTimer: 0,
+      marketBrowseTimer: 0,
+      marketRevisitCooldown: isPerson ? (4.0 + (personIdx % 5) * 2.5) : 0,
+      marketTargetShopId: null,
+      marketHopTimer: 0,
+      marketWaitTimer: 0,
+      marketWanderX: 0,
+      marketWanderZ: -5.0,
+      marketLaneX: isPerson ? (((personIdx % 2 === 0) ? -1 : 1) * (0.65 + (personIdx % 3) * 0.55)) : 0,
+      isActiveBuyer: false
     });
   });
   window.miracleWanderingActors = miracleWanderingActors;
@@ -1529,14 +1590,16 @@ function buildMiracleOuterMountainIsraelFlora() {
 function buildLowPolyJerusalemTempleComplex() {
   const cSandBase   = '#dfc79e'; // 하단 사암 기단
   const cSandDark   = '#cfa972'; // 단차 몰딩·계단·어두운 사암
-  const cCourtWall  = '#ebd6b0'; // 안뜰 성벽·망루
-  const cWhiteWarm  = '#f7f4ec'; // 성소 본관 순백색 외벽
+  const cCourtWall  = '#f4ead6'; // 안뜰 성벽·망루 마름돌
+  const cHerodTrim  = '#dec69c'; // 돌림띠·코니스·벽기둥
+  const cHerodBoss  = '#e8d9bd'; // 하단 옹벽 돋을새김 마름돌
+  const cWhiteWarm  = '#faf7f0'; // 성소 본관 순백색 대리석
   const cWhiteShade = '#e8e0d2'; // 본관 기둥·부조 음영
   const cGoldMain   = '#eab308'; // 황금 문·프리즈·기둥머리
   const cGoldBright = '#facc15'; // 지붕 황금 왕관 뿔·연꽃 주두
   const cBronze     = '#92400e'; // 야긴/보아스 청동 기둥·화로
   const cCrimson    = '#991b1b'; // 성소 붉은 휘장
-  const cDarkVoid   = '#23170f'; // 어두운 아치·총안 내부
+  const cDarkVoid   = '#23170f'; // 어두운 아치·총안 쌍창 내부
 
   const makeOrgBox = (target, w, h, d, col, x, y, z, seed, irr = 0.032, taper = 0.96, seg = 2) => {
     const geo = (typeof createOrganicBoxGeo === 'function')
@@ -1546,60 +1609,103 @@ function buildLowPolyJerusalemTempleComplex() {
     target.add(m);
     return m;
   };
+  const mkBrickBox = (target, w, h, d, col, x, y, z, cast = true) => {
+    const m = createLowPolyMesh(new THREE.BoxGeometry(w, h, d), col, x, y, z, cast);
+    target.add(m);
+    return m;
+  };
+  const mergeHerod = (typeof window.mergeTexturedHerodStoneGroup === 'function') ? window.mergeTexturedHerodStoneGroup : null;
 
   // =======================================================================
-  // [A] 남부 초입 외곽 성문 & 전면 양측 계단 성벽 (z = 46 라인)
-  //     - 중앙(x = -2.8 ~ +2.8)은 플레이어가 성전 바깥뜰로 걸어 들어가는 개방형 아치 성문 통로
+  // [A] 남부 초입 외곽 성문 & 헤롯식 마름돌 성벽·망대 (z = 46 라인)
+  //     - 중앙(x = -2.7 ~ +2.7)은 플레이어가 성전 바깥뜰로 걸어 들어가는 개방형 성문 통로
   // =======================================================================
   const gateY = getMiracleOpenWorldGroundHeight(0, 46);
   const outerGateGrp = new THREE.Group();
+  const outerRetainingGrp = new THREE.Group();
+  const outerAshlarGrp = new THREE.Group();
+  const outerTrimGrp = new THREE.Group();
 
-  // 좌·우 성문 안쪽 비정형 테이퍼드 망루 + 꼭대기 4모서리 성가퀴 + 총안 창
-  [-4.0, 4.0].forEach((tx, idx) => {
-    makeOrgBox(outerGateGrp, 2.55, 5.2, 2.55, cCourtWall, tx, 2.6, 0, 610 + idx, 0.038, 0.89, 2);
-    makeOrgBox(outerGateGrp, 2.75, 0.44, 2.75, cSandDark, tx, 5.34, 0, 614 + idx, 0.04, 0.96, 1);
-    [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]].forEach(([mx, mz], mi) => {
-      makeOrgBox(outerGateGrp, 0.46, 0.50, 0.46, cCourtWall, tx + mx, 5.76, mz, 620 + idx * 4 + mi, 0.08, 0.86, 1);
-    });
-    const slit = createLowPolyMesh(new THREE.BoxGeometry(0.42, 1.05, 2.62), cDarkVoid, tx, 3.25, 0, false);
-    outerGateGrp.add(slit);
+  // 좌·우 성문 안쪽 방형 망대(±4.0) + 바깥쪽 코너 망대(±10.2) — 코너 마름돌·이중 코니스·쌍창·8성가퀴
+  [-4.0, 4.0].forEach((tx) => {
+    if (typeof window.addHerodWatchtower === 'function') {
+      window.addHerodWatchtower(outerAshlarGrp, outerTrimGrp, {
+        x: tx, z: 0, baseY: 0, width: 2.6, depth: 2.6, height: 5.25,
+        color: cCourtWall, trimColor: cHerodTrim, quoinColor: cHerodBoss, voidColor: cDarkVoid,
+        addQuoins: true, addWindows: true, windowFaces: ['N', 'S', 'E', 'W'], merlonsPerSide: 3, merlonH: 0.48
+      });
+    } else {
+      makeOrgBox(outerAshlarGrp, 2.55, 5.2, 2.55, cCourtWall, tx, 2.6, 0, 610);
+    }
   });
-
-  // 중앙 개방 통로 상단 아치형 석조 인방보 & 황금 쐐기돌 장식 + 양측 청동 화로
-  makeOrgBox(outerGateGrp, 6.0, 0.96, 1.90, cSandDark, 0, 4.55, 0, 630, 0.036, 0.96, 2);
-  makeOrgBox(outerGateGrp, 3.3, 0.40, 2.02, cGoldMain, 0, 4.58, 0, 631, 0.04, 0.96, 1);
-  [-2.65, 2.65].forEach((bx, bi) => {
-    makeOrgBox(outerGateGrp, 0.68, 1.05, 0.68, cSandBase, bx, 0.52, -1.55, 634 + bi, 0.05, 0.92, 1);
-    const br = createLowPolyMesh(new THREE.CylinderGeometry(0.32, 0.20, 0.36, 7), cBronze, bx, 1.22, -1.55, false);
-    outerGateGrp.add(br);
-  });
-
-  // 좌·우 날개 성벽 & 바깥쪽 테이퍼드 망루
-  [-7.4, 7.4].forEach((wx, idx) => {
-    makeOrgBox(outerGateGrp, 4.5, 3.85, 1.65, cSandBase, wx, 1.92, 0, 640 + idx, 0.034, 0.94, 2);
-  });
-  [-10.2, 10.2].forEach((ox, idx) => {
-    makeOrgBox(outerGateGrp, 2.40, 4.85, 2.40, cCourtWall, ox, 2.42, 0, 645 + idx, 0.038, 0.89, 2);
-    makeOrgBox(outerGateGrp, 2.62, 0.42, 2.62, cSandDark, ox, 4.96, 0, 648 + idx, 0.04, 0.96, 1);
-    [[-0.88, -0.88], [0.88, -0.88], [-0.88, 0.88], [0.88, 0.88]].forEach(([mx, mz], mi) => {
-      makeOrgBox(outerGateGrp, 0.44, 0.48, 0.44, cCourtWall, ox + mx, 5.36, mz, 652 + idx * 4 + mi, 0.08, 0.86, 1);
-    });
-  });
-
-  // 성벽 위 비정형 성가퀴(Merlons) & 전면 양측 장식 돌계단
-  [-8.6, -7.4, -6.2, 6.2, 7.4, 8.6].forEach((bx, bi) => {
-    makeOrgBox(outerGateGrp, 0.56, 0.54, 0.64, cSandDark, bx, 4.08, -0.45, 665 + bi, 0.08, 0.88, 1);
-  });
-  [-7.4, 7.4].forEach((sx, si) => {
-    for (let s = 0; s < 4; s++) {
-      const sh = 0.45 * (s + 1);
-      const sd = 2.8 - s * 0.6;
-      makeOrgBox(outerGateGrp, 3.6, sh, sd, s % 2 === 0 ? cSandDark : cSandBase, sx, sh * 0.5, -1.8 + s * 0.3, 675 + si * 4 + s, 0.035, 0.97, 1);
+  [-10.2, 10.2].forEach((ox) => {
+    if (typeof window.addHerodWatchtower === 'function') {
+      window.addHerodWatchtower(outerAshlarGrp, outerTrimGrp, {
+        x: ox, z: 0, baseY: 0, width: 2.45, depth: 2.45, height: 4.90,
+        color: cCourtWall, trimColor: cHerodTrim, quoinColor: cHerodBoss, voidColor: cDarkVoid,
+        addQuoins: true, addWindows: true, windowFaces: ['N', 'S', 'E', 'W'], merlonsPerSide: 3, merlonH: 0.46
+      });
+    } else {
+      makeOrgBox(outerAshlarGrp, 2.40, 4.85, 2.40, cCourtWall, ox, 2.42, 0, 645);
     }
   });
 
-  if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
-    mergeStaticLowPolyGroupToVertexColor(outerGateGrp, { registerWall: true, castShadow: true });
+  // 중앙 개방 성문 포털 상단 석조 인방보·코니스 후드 & 황금 프리즈 + 양측 청동 화로
+  if (typeof window.addHerodPortalGate === 'function') {
+    window.addHerodPortalGate(outerAshlarGrp, outerTrimGrp, {
+      x: 0, z: 0, baseY: 0, openW: 5.4, openH: 3.90, thick: 1.80, axis: 'z',
+      color: cCourtWall, trimColor: cHerodTrim, pierW: 0.78, goldAccent: true, goldColor: cGoldMain
+    });
+  } else {
+    makeOrgBox(outerTrimGrp, 6.0, 0.96, 1.90, cSandDark, 0, 4.55, 0, 630);
+    makeOrgBox(outerTrimGrp, 3.3, 0.40, 2.02, cGoldMain, 0, 4.58, 0, 631);
+  }
+  [-2.65, 2.65].forEach((bx) => {
+    mkBrickBox(outerAshlarGrp, 0.68, 1.05, 0.68, cHerodBoss, bx, 0.52, -1.55);
+    const br = createLowPolyMesh(new THREE.CylinderGeometry(0.32, 0.20, 0.36, 7), cBronze, bx, 1.22, -1.55, false);
+    outerTrimGrp.add(br);
+  });
+
+  // 좌·우 날개 성벽 (하부 돋을새김 옹벽 + 상부 마름돌 성벽·벽기둥·수평 돌림띠·연속 성가퀴) + 전면 돌계단
+  [[-9.2, -5.2], [5.2, 9.2]].forEach(([x0, x1]) => {
+    const cxWing = (x0 + x1) * 0.5;
+    mkBrickBox(outerRetainingGrp, x1 - x0 + 0.16, 1.38, 1.78, cHerodBoss, cxWing, 0.69, 0);
+    if (typeof window.addHerodAshlarWallRun === 'function') {
+      window.addHerodAshlarWallRun(outerAshlarGrp, outerTrimGrp, {
+        x0, x1, z0: -0.82, z1: 0.82, baseY: 0, wallH: 3.95,
+        color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+        addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.05, merlonW: 0.48, merlonH: 0.46,
+        pilasterStep: 1.9, pilasterDepth: 0.22, pilasterW: 0.56, pilasterBothSides: true
+      });
+    } else {
+      makeOrgBox(outerAshlarGrp, x1 - x0, 3.95, 1.64, cCourtWall, cxWing, 1.97, 0, 640);
+    }
+  });
+  [-7.4, 7.4].forEach((sx) => {
+    for (let s = 0; s < 4; s++) {
+      const sh = 0.45 * (s + 1);
+      const sd = 2.8 - s * 0.6;
+      mkBrickBox(outerAshlarGrp, 3.6, sh, sd, s % 2 === 0 ? cHerodBoss : cCourtWall, sx, sh * 0.5, -1.8 + s * 0.3);
+    }
+  });
+
+  if (outerRetainingGrp.children.length > 0) {
+    const retMat = (typeof window.getHerodRetainingWallMaterial === 'function') ? window.getHerodRetainingWallMaterial() : null;
+    if (mergeHerod && retMat) mergeHerod(outerRetainingGrp, retMat, { registerWall: true, castShadow: true, receiveShadow: true, uvScaleU: 3.6, uvScaleV: 2.8, baseY: 0 });
+    else if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') mergeStaticLowPolyGroupToVertexColor(outerRetainingGrp, { registerWall: true, castShadow: true });
+    outerGateGrp.add(outerRetainingGrp);
+  }
+  if (outerAshlarGrp.children.length > 0) {
+    const ashMat = (typeof window.getHerodAshlarWallMaterial === 'function') ? window.getHerodAshlarWallMaterial() : null;
+    if (mergeHerod && ashMat) mergeHerod(outerAshlarGrp, ashMat, { registerWall: true, castShadow: true, receiveShadow: true, uvScaleU: 2.8, uvScaleV: 2.3, baseY: 0 });
+    else if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') mergeStaticLowPolyGroupToVertexColor(outerAshlarGrp, { registerWall: true, castShadow: true });
+    outerGateGrp.add(outerAshlarGrp);
+  }
+  if (outerTrimGrp.children.length > 0) {
+    if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+      mergeStaticLowPolyGroupToVertexColor(outerTrimGrp, { registerWall: true, castShadow: true });
+    }
+    outerGateGrp.add(outerTrimGrp);
   }
   outerGateGrp.position.set(0, gateY, 46);
   worldGroup.add(outerGateGrp);
@@ -1616,132 +1722,168 @@ function buildLowPolyJerusalemTempleComplex() {
   const cx = 0, cz = 72;
   const by = getMiracleOpenWorldGroundHeight(cx, cz);
   const templeGrp = new THREE.Group();
+  const retainingGrp = new THREE.Group();
+  const ashlarGrp = new THREE.Group();
+  const sanctuaryGrp = new THREE.Group();
+  const trimGrp = new THREE.Group();
 
-  // 1) 비정형 다단 사암 기단 + 3단 손다듬 광장 계단 + 양측 석조 난간 & 청동 화로
-  makeOrgBox(templeGrp, 18.2, 1.25, 16.2, cSandBase, 0, 0.62, 0, 701, 0.028, 0.95, 2);
-  makeOrgBox(templeGrp, 15.6, 0.56, 13.6, cSandDark, 0, 1.48, 0.1, 702, 0.025, 0.97, 2);
+  // 1) 헤롯식 돋을새김 다단 사암 기단 + 사방 수직 벽기둥 + 3단 돌계단 & 양측 청동 화로
+  mkBrickBox(retainingGrp, 18.2, 1.25, 16.2, cHerodBoss, 0, 0.62, 0);
+  mkBrickBox(retainingGrp, 18.5, 0.20, 16.5, cSandDark,  0, 1.22, 0);
+  mkBrickBox(retainingGrp, 15.6, 0.56, 13.6, cHerodBoss, 0, 1.48, 0.1);
+  // 기단 옹벽 사방 수직 필라스터
+  [-9.16, 9.16].forEach((px) => {
+    [-5.4, -1.8, 1.8, 5.4].forEach((pz) => {
+      mkBrickBox(retainingGrp, 0.42, 1.18, 0.72, cSandDark, px, 0.59, pz);
+    });
+  });
+  [-6.4, 6.4].forEach((px) => {
+    mkBrickBox(retainingGrp, 0.72, 1.18, 0.42, cSandDark, px, 0.59, -8.16);
+  });
+  [-6.4, -3.2, 0, 3.2, 6.4].forEach((px) => {
+    mkBrickBox(retainingGrp, 0.72, 1.18, 0.42, cSandDark, px, 0.59, 8.16);
+  });
   for (let s = 0; s < 3; s++) {
     const sh = 0.40 * (s + 1);
     const sd = 2.6 - s * 0.68;
-    makeOrgBox(templeGrp, 8.0 - s * 0.35, sh, sd, s % 2 === 0 ? cSandDark : cSandBase, 0, sh * 0.5, -8.5 + s * 0.34, 710 + s, 0.035, 0.97, 1);
+    mkBrickBox(ashlarGrp, 8.0 - s * 0.35, sh, sd, s % 2 === 0 ? cHerodBoss : cCourtWall, 0, sh * 0.5, -8.5 + s * 0.34);
   }
-  [-4.1, 4.1].forEach((sx, idx) => {
-    makeOrgBox(templeGrp, 0.75, 1.35, 2.75, cCourtWall, sx, 0.68, -8.4, 715 + idx, 0.04, 0.92, 1);
+  [-4.1, 4.1].forEach((sx) => {
+    mkBrickBox(ashlarGrp, 0.75, 1.35, 2.75, cCourtWall, sx, 0.68, -8.4);
     const brazier = createLowPolyMesh(new THREE.CylinderGeometry(0.36, 0.22, 0.42, 7), cBronze, sx, 1.56, -9.2, false);
-    templeGrp.add(brazier);
+    trimGrp.add(brazier);
   });
 
-  // 2) 비정형 경사(Battered) 안뜰 성벽 + 아치형 외곽 성문 + 성가퀴 돌장식
-  const wH = 2.75, wT = 0.85;
-  makeOrgBox(templeGrp, 5.5, wH, wT, cCourtWall, -4.7, 1.2 + wH * 0.5, -6.5, 720, 0.032, 0.94, 2);
-  makeOrgBox(templeGrp, 5.5, wH, wT, cCourtWall,  4.7, 1.2 + wH * 0.5, -6.5, 721, 0.032, 0.94, 2);
-  makeOrgBox(templeGrp, 4.4, 0.92, wT + 0.14, cSandDark, 0, 1.2 + wH - 0.35, -6.5, 722, 0.035, 0.95, 2);
-  makeOrgBox(templeGrp, 15.2, wH, wT, cCourtWall, 0, 1.2 + wH * 0.5, 6.5, 723, 0.030, 0.94, 2);
-  makeOrgBox(templeGrp, wT, wH, 13.0, cCourtWall, -7.3, 1.2 + wH * 0.5, 0, 724, 0.030, 0.94, 2);
-  makeOrgBox(templeGrp, wT, wH, 13.0, cCourtWall,  7.3, 1.2 + wH * 0.5, 0, 725, 0.030, 0.94, 2);
-
-  if (typeof createOrganicArchedEntranceGroup === 'function') {
-    const outerArch = createOrganicArchedEntranceGroup(2.15, 2.35, cSandDark, cDarkVoid, cGoldMain, 728);
-    outerArch.position.set(0, 1.22, -6.55);
-    outerArch.rotation.y = Math.PI;
-    templeGrp.add(outerArch);
+  // 2) 헤롯식 마름돌 4면 안뜰 성벽 + 수평 돌림띠 + 연속 성가퀴 + 아치 성문 & 측면 소문
+  const wH = 2.85;
+  if (typeof window.addHerodAshlarWallRun === 'function') {
+    window.addHerodAshlarWallRun(ashlarGrp, trimGrp, {
+      x0: -7.3, x1: -2.0, z0: -6.92, z1: -6.08, baseY: 1.2, wallH: wH,
+      color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+      addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.12, merlonW: 0.46, merlonH: 0.44
+    });
+    window.addHerodAshlarWallRun(ashlarGrp, trimGrp, {
+      x0: 2.0, x1: 7.3, z0: -6.92, z1: -6.08, baseY: 1.2, wallH: wH,
+      color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+      addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.12, merlonW: 0.46, merlonH: 0.44
+    });
+    window.addHerodAshlarWallRun(ashlarGrp, trimGrp, {
+      x0: -7.3, x1: 7.3, z0: 6.08, z1: 6.92, baseY: 1.2, wallH: wH,
+      color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+      addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.12, merlonW: 0.46, merlonH: 0.44
+    });
+    window.addHerodAshlarWallRun(ashlarGrp, trimGrp, {
+      x0: -7.72, x1: -6.88, z0: -6.5, z1: 6.5, baseY: 1.2, wallH: wH,
+      color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+      addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.12, merlonW: 0.46, merlonH: 0.44
+    });
+    window.addHerodAshlarWallRun(ashlarGrp, trimGrp, {
+      x0: 6.88, x1: 7.72, z0: -6.5, z1: 6.5, baseY: 1.2, wallH: wH,
+      color: cCourtWall, trimColor: cHerodTrim, merlonColor: cCourtWall,
+      addPlinth: true, addCornice: true, addMerlons: true, merlonStep: 1.12, merlonW: 0.46, merlonH: 0.44
+    });
   }
-  [-5.8, -4.4, -3.0, 3.0, 4.4, 5.8].forEach((mx, i) => {
-    makeOrgBox(templeGrp, 0.58, 0.48, 0.58, cSandDark, mx, 1.2 + wH + 0.22, -6.5, 730 + i, 0.08, 0.88, 1);
-  });
+  if (typeof window.addHerodPortalGate === 'function') {
+    window.addHerodPortalGate(ashlarGrp, trimGrp, {
+      x: 0, z: -6.5, baseY: 1.2, openW: 3.8, openH: wH, thick: 0.96, axis: 'z',
+      color: cCourtWall, trimColor: cHerodTrim, pierW: 0.68, goldAccent: false
+    });
+  }
   [-1, 1].forEach(side => {
-    [-2.4, 2.4].forEach((dz, i) => {
-      makeOrgBox(templeGrp, 0.92, 1.48, 0.95, cGoldMain, side * 7.3, 1.2 + 0.74, dz, 740 + i, 0.03, 0.95, 1);
-      makeOrgBox(templeGrp, 1.10, 0.56, 1.35, cSandDark, side * 8.0, 1.2 + 0.28, dz, 745 + i, 0.05, 0.94, 1);
+    [-2.4, 2.4].forEach((dz) => {
+      if (typeof window.addHerodOpenStoneGateway === 'function') {
+        window.addHerodOpenStoneGateway(ashlarGrp, trimGrp, {
+          x: side * 7.30, z: dz, baseY: 1.2, width: 1.18, height: 1.92, depth: 0.88,
+          axis: 'x', outSign: side, arched: true,
+          frameColor: cCourtWall, trimColor: cHerodTrim, voidColor: cDarkVoid
+        });
+      }
+      mkBrickBox(ashlarGrp, 1.05, 0.42, 1.32, cHerodBoss, side * 7.98, 1.2 + 0.21, dz);
     });
   });
 
-  // 3) 4모서리 비정형 테이퍼드 석조 망루 + 성가퀴 뿔 + 총안 창
-  [[-7.3, -6.5], [7.3, -6.5], [-7.3, 6.5], [7.3, 6.5]].forEach(([tx, tz], idx) => {
-    makeOrgBox(templeGrp, 2.35, 4.1, 2.35, cCourtWall, tx, 1.2 + 2.05, tz, 750 + idx, 0.038, 0.88, 2);
-    makeOrgBox(templeGrp, 2.55, 0.44, 2.55, cSandDark, tx, 1.2 + 4.18, tz, 755 + idx, 0.04, 0.96, 1);
-    [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].forEach(([mx, mz], ci) => {
-      makeOrgBox(templeGrp, 0.46, 0.52, 0.46, cCourtWall, tx + mx, 1.2 + 4.62, tz + mz, 760 + idx * 4 + ci, 0.08, 0.85, 1);
-    });
-    const sl = createLowPolyMesh(new THREE.BoxGeometry(0.42, 0.92, 2.48), cDarkVoid, tx, 1.2 + 2.75, tz, false);
-    templeGrp.add(sl);
+  // 3) 4모서리 방형 마름돌 망루 + 입체 코너 마름돌·이중 코니스·쌍창·8성가퀴
+  [[-7.3, -6.5], [7.3, -6.5], [-7.3, 6.5], [7.3, 6.5]].forEach(([tx, tz]) => {
+    if (typeof window.addHerodWatchtower === 'function') {
+      window.addHerodWatchtower(ashlarGrp, trimGrp, {
+        x: tx, z: tz, baseY: 1.2, width: 2.4, depth: 2.4, height: 4.15,
+        color: cCourtWall, trimColor: cHerodTrim, quoinColor: cHerodBoss, voidColor: cDarkVoid,
+        addQuoins: true, addWindows: true, windowFaces: ['N', 'S', 'E', 'W'], merlonsPerSide: 3, merlonH: 0.46
+      });
+    } else {
+      makeOrgBox(ashlarGrp, 2.35, 4.1, 2.35, cCourtWall, tx, 1.2 + 2.05, tz, 750);
+    }
   });
 
-  // 4) 내부 성문 현관(Nicanor Porch) — 황금 쐐기돌 아치 문 & 반원형 다면체 계단
-  makeOrgBox(templeGrp, 5.6, 3.6, 1.75, cCourtWall, 0, 1.65 + 1.80, -2.55, 780, 0.032, 0.94, 2);
-  makeOrgBox(templeGrp, 6.1, 0.44, 2.05, cSandDark,  0, 1.65 + 3.72, -2.55, 781, 0.04, 0.96, 1);
-  if (typeof createOrganicArchedEntranceGroup === 'function') {
-    const innerArch = createOrganicArchedEntranceGroup(2.1, 2.55, cGoldMain, cDarkVoid, cBronze, 782);
-    innerArch.position.set(0, 1.65, -3.40);
-    innerArch.rotation.y = Math.PI;
-    templeGrp.add(innerArch);
+  // 4) 내부 니카노르 문루(Nicanor Gatehouse) — 고전 석조 열주·평지붕 코니스·활짝 열린 청동 문짝·반원형 계단
+  if (typeof window.addHerodNicanorGatehouse === 'function') {
+    window.addHerodNicanorGatehouse(ashlarGrp, trimGrp, {
+      x: 0, z: -2.55, baseY: 1.65, width: 5.8, height: 3.55, depth: 1.65, openW: 2.8,
+      color: cCourtWall, trimColor: cHerodTrim, bronzeColor: '#6b5328', goldColor: cGoldMain,
+      voidColor: cDarkVoid, walkableOpen: false
+    });
+  } else {
+    mkBrickBox(ashlarGrp, 5.6, 3.6, 1.75, cCourtWall, 0, 1.65 + 1.80, -2.55);
   }
   const semi1 = createLowPolyMesh(new THREE.CylinderGeometry(2.05, 2.38, 0.36, 9), cWhiteShade, 0, 1.65 + 0.18, -3.75, true);
   const semi2 = createLowPolyMesh(new THREE.CylinderGeometry(1.42, 1.72, 0.36, 9), cWhiteWarm,  0, 1.65 + 0.52, -3.55, true);
-  templeGrp.add(semi1, semi2);
+  trimGrp.add(semi1, semi2);
 
-  // 5) 중앙 순백색 성소 본관 (비정형 테이퍼드 석조 매스 + 황금 성소문 + 붉은 성소 휘장 + 야긴·보아스 청동 기둥)
+  // 5) 중앙 순백색 대리석 마름돌 성소 본관 (사진 고증: 문짝 없는 3단 음각 사각 개방 포털 + 4대 코린트 기둥)
   const sBaseY = 1.68, sH = 8.6;
-  makeOrgBox(templeGrp, 11.0, sH, 3.0, cWhiteWarm, 0, sBaseY + sH * 0.5, 0.15, 800, 0.022, 0.96, 2);
-  makeOrgBox(templeGrp,  9.6, sH, 6.0, cWhiteWarm, 0, sBaseY + sH * 0.5, 2.85, 801, 0.022, 0.96, 2);
+  mkBrickBox(sanctuaryGrp, 11.0, sH, 3.0, cWhiteWarm, 0, sBaseY + sH * 0.5, 0.15);
+  mkBrickBox(sanctuaryGrp,  9.6, sH, 6.0, cWhiteWarm, 0, sBaseY + sH * 0.5, 2.85);
 
-  if (typeof addScatteredIrregularBricksToWall === 'function') {
-    addScatteredIrregularBricksToWall(templeGrp, 10.6, sH * 0.85, 2.8, sBaseY + 0.4, '#ebe4d8', '#dfd6c5', 805, 0, 0.15);
+  // 정면 문 없는 3단 계단식 음각 사각 대리석 포털 & 깊은 어두운 현관 내실
+  if (typeof window.addHerodSteppedSanctuaryPortal === 'function') {
+    window.addHerodSteppedSanctuaryPortal(sanctuaryGrp, trimGrp, {
+      x: 0, z: -1.36, baseY: sBaseY, outerW: 4.6, outerH: 6.1, faceDir: -1,
+      marbleColor: cWhiteWarm, shadeColor: cWhiteShade, voidColor: cDarkVoid
+    });
+  } else {
+    trimGrp.add(createLowPolyMesh(new THREE.BoxGeometry(3.2, 5.3, 0.18), cDarkVoid, 0, sBaseY + 2.65, -1.42, false));
   }
 
-  // 정면 대형 성소 포털 + 황금 문 + 붉은 성소 휘장
-  makeOrgBox(templeGrp, 4.5, 6.2, 0.50, cWhiteShade, 0, sBaseY + 3.1, -1.28, 810, 0.03, 0.97, 2);
-  makeOrgBox(templeGrp, 4.8, 0.42, 0.62, cGoldMain,  0, sBaseY + 6.32, -1.32, 814, 0.04, 0.96, 1);
-  const voidBox    = createLowPolyMesh(new THREE.BoxGeometry(3.2, 5.3, 0.18), cDarkVoid, 0, sBaseY + 2.65, -1.42, false);
-  const goldDoor   = createLowPolyMesh(createOrganicBoxGeo(1.75, 4.95, 0.18, 813, 0.03, 0.98, 2), cGoldMain, 0, sBaseY + 2.52, -1.52, true);
-  const curtainL   = createLowPolyMesh(createOrganicBoxGeo(0.76, 5.15, 0.24, 811, 0.08, 0.92, 2), cCrimson, -1.16, sBaseY + 2.62, -1.60, true);
-  const curtainR   = createLowPolyMesh(createOrganicBoxGeo(0.76, 5.15, 0.24, 812, 0.08, 0.92, 2), cCrimson,  1.16, sBaseY + 2.62, -1.60, true);
-  const curtainTop = createLowPolyMesh(createOrganicBoxGeo(3.25, 0.56, 0.26, 815, 0.06, 0.96, 2), cCrimson, 0, sBaseY + 5.12, -1.62, true);
-  templeGrp.add(voidBox, goldDoor, curtainL, curtainR, curtainTop);
-
-  // 야긴과 보아스 (성소 문 양옆 독립 8각 청동 원기둥 & 황금 연꽃 기둥머리)
-  [-2.45, 2.45].forEach(px => {
-    const colBase  = createLowPolyMesh(new THREE.CylinderGeometry(0.46, 0.54, 0.55, 8), cSandDark, px, sBaseY + 0.28, -1.68, true);
-    const colShaft = createLowPolyMesh(new THREE.CylinderGeometry(0.32, 0.38, 5.4, 8), cBronze, px, sBaseY + 3.2, -1.68, true);
-    const colCap   = createLowPolyMesh(new THREE.CylinderGeometry(0.56, 0.34, 0.72, 8), cGoldBright, px, sBaseY + 6.15, -1.68, true);
-    templeGrp.add(colBase, colShaft, colCap);
+  // 정면 4대 코린트 석조·청동금 기둥 (포털 좌우 내측 2기 + 외곽 모서리 2기)
+  const frontColH = sH - 1.35;
+  [-4.85, -2.75, 2.75, 4.85].forEach((px, ci) => {
+    const isInner = (ci === 1 || ci === 2);
+    const colBase  = createLowPolyMesh(new THREE.BoxGeometry(0.82, 0.48, 0.82), cWhiteShade, px, sBaseY + 0.24, -1.78, true);
+    const colShaft = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.34, frontColH, 8), isInner ? '#9a7438' : '#b89b6a', px, sBaseY + 0.48 + frontColH * 0.5, -1.78, true);
+    const colCap   = createLowPolyMesh(new THREE.CylinderGeometry(0.50, 0.30, 0.62, 8), cGoldBright, px, sBaseY + 0.48 + frontColH + 0.22, -1.78, true);
+    trimGrp.add(colBase, colShaft, colCap);
   });
 
-  // 정면·측면·후면 6각 다면체 조각 기둥(Pilasters) & 황금 기둥머리
+  // 측면·후면 6각 다면체 조각 기둥(Pilasters) & 황금 기둥머리
   const pilH = sH - 1.4;
-  [-4.5, -3.2, 3.2, 4.5].forEach((px, i) => {
-    const pil = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.34, pilH, 6), cWhiteShade, px, sBaseY + pilH * 0.5, -1.34, true);
-    makeOrgBox(templeGrp, 0.78, 0.44, 0.52, cGoldMain, px, sBaseY + pilH + 0.16, -1.34, 820 + i, 0.06, 1.08, 1);
-    templeGrp.add(pil);
-  });
   [-1, 1].forEach(side => {
     [0.6, 2.1, 3.6, 5.1].forEach((pz, i) => {
       const px = side * 4.80;
       const pil = createLowPolyMesh(new THREE.CylinderGeometry(0.26, 0.32, pilH, 6), cWhiteShade, px, sBaseY + pilH * 0.5, pz, true);
-      makeOrgBox(templeGrp, 0.52, 0.44, 0.72, cGoldMain, px, sBaseY + pilH + 0.16, pz, 830 + i, 0.06, 1.08, 1);
-      templeGrp.add(pil);
+      makeOrgBox(trimGrp, 0.52, 0.44, 0.72, cGoldMain, px, sBaseY + pilH + 0.16, pz, 830 + i, 0.06, 1.08, 1);
+      trimGrp.add(pil);
     });
   });
   [-3.4, -1.1, 1.1, 3.4].forEach((px, i) => {
     const pil = createLowPolyMesh(new THREE.CylinderGeometry(0.26, 0.32, pilH, 6), cWhiteShade, px, sBaseY + pilH * 0.5, 5.82, true);
-    makeOrgBox(templeGrp, 0.72, 0.44, 0.50, cGoldMain, px, sBaseY + pilH + 0.16, 5.82, 840 + i, 0.06, 1.08, 1);
-    templeGrp.add(pil);
+    makeOrgBox(trimGrp, 0.72, 0.44, 0.50, cGoldMain, px, sBaseY + pilH + 0.16, 5.82, 840 + i, 0.06, 1.08, 1);
+    trimGrp.add(pil);
   });
 
   // 6) 상단 비정형 이중 황금 프리즈 & 다면체 황금 왕관 뿔
   const topY = sBaseY + sH;
-  makeOrgBox(templeGrp, 11.4, 0.58, 3.35, cGoldMain,   0, topY - 0.55, 0.15, 850, 0.03, 1.02, 2);
-  makeOrgBox(templeGrp, 10.0, 0.58, 6.25, cGoldMain,   0, topY - 0.55, 2.85, 851, 0.03, 1.02, 2);
-  makeOrgBox(templeGrp, 11.6, 0.48, 3.55, cWhiteShade, 0, topY + 0.06, 0.15, 852, 0.03, 1.01, 2);
-  makeOrgBox(templeGrp, 10.2, 0.48, 6.45, cWhiteShade, 0, topY + 0.06, 2.85, 853, 0.03, 1.01, 2);
-  makeOrgBox(templeGrp, 11.7, 0.34, 3.65, cGoldBright, 0, topY + 0.45, 0.15, 854, 0.03, 1.00, 1);
-  makeOrgBox(templeGrp, 10.3, 0.34, 6.55, cGoldBright, 0, topY + 0.45, 2.85, 855, 0.03, 1.00, 1);
+  makeOrgBox(trimGrp, 11.4, 0.58, 3.35, cGoldMain,   0, topY - 0.55, 0.15, 850, 0.03, 1.02, 2);
+  makeOrgBox(trimGrp, 10.0, 0.58, 6.25, cGoldMain,   0, topY - 0.55, 2.85, 851, 0.03, 1.02, 2);
+  makeOrgBox(trimGrp, 11.6, 0.48, 3.55, cWhiteShade, 0, topY + 0.06, 0.15, 852, 0.03, 1.01, 2);
+  makeOrgBox(trimGrp, 10.2, 0.48, 6.45, cWhiteShade, 0, topY + 0.06, 2.85, 853, 0.03, 1.01, 2);
+  makeOrgBox(trimGrp, 11.7, 0.34, 3.65, cGoldBright, 0, topY + 0.45, 0.15, 854, 0.03, 1.00, 1);
+  makeOrgBox(trimGrp, 10.3, 0.34, 6.55, cGoldBright, 0, topY + 0.45, 2.85, 855, 0.03, 1.00, 1);
 
   const spikeGeo = new THREE.ConeGeometry(0.28, 0.80, 4);
   const addSpike = (sx, sz) => {
     const sp = createLowPolyMesh(spikeGeo, cGoldBright, sx, topY + 0.98, sz, false);
     sp.rotation.y = Math.PI / 4;
-    templeGrp.add(sp);
+    trimGrp.add(sp);
   };
   for (let i = -5; i <= 5; i++) addSpike(i * 1.02, -1.48);
   for (let i = -4; i <= 4; i++) addSpike(i * 1.08,  5.82);
@@ -1752,9 +1894,30 @@ function buildLowPolyJerusalemTempleComplex() {
     addSpike( sx, sz);
   }
 
-  // 성전 본관 전체를 2개 드로우콜(불투명 석조/황금 1 + 화로 발광 1)로 정점 색상 병합!
-  if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
-    mergeStaticLowPolyGroupToVertexColor(templeGrp, { registerWall: true, castShadow: true });
+  // 마름돌 3종 + 장식 부속 그룹 병합 (드로우콜 4개 유지 & wallMeshes 투과 등록)
+  if (retainingGrp.children.length > 0) {
+    const retMat = (typeof window.getHerodRetainingWallMaterial === 'function') ? window.getHerodRetainingWallMaterial() : null;
+    if (mergeHerod && retMat) mergeHerod(retainingGrp, retMat, { registerWall: true, castShadow: true, receiveShadow: true, uvScaleU: 3.6, uvScaleV: 2.8, baseY: 0 });
+    else if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') mergeStaticLowPolyGroupToVertexColor(retainingGrp, { registerWall: true, castShadow: true });
+    templeGrp.add(retainingGrp);
+  }
+  if (ashlarGrp.children.length > 0) {
+    const ashMat = (typeof window.getHerodAshlarWallMaterial === 'function') ? window.getHerodAshlarWallMaterial() : null;
+    if (mergeHerod && ashMat) mergeHerod(ashlarGrp, ashMat, { registerWall: true, castShadow: true, receiveShadow: true, uvScaleU: 2.8, uvScaleV: 2.3, baseY: 0 });
+    else if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') mergeStaticLowPolyGroupToVertexColor(ashlarGrp, { registerWall: true, castShadow: true });
+    templeGrp.add(ashlarGrp);
+  }
+  if (sanctuaryGrp.children.length > 0) {
+    const marMat = (typeof window.getHerodSanctuaryMarbleMaterial === 'function') ? window.getHerodSanctuaryMarbleMaterial() : null;
+    if (mergeHerod && marMat) mergeHerod(sanctuaryGrp, marMat, { registerWall: true, castShadow: true, receiveShadow: true, uvScaleU: 3.2, uvScaleV: 2.8, baseY: sBaseY });
+    else if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') mergeStaticLowPolyGroupToVertexColor(sanctuaryGrp, { registerWall: true, castShadow: true });
+    templeGrp.add(sanctuaryGrp);
+  }
+  if (trimGrp.children.length > 0) {
+    if (typeof mergeStaticLowPolyGroupToVertexColor === 'function') {
+      mergeStaticLowPolyGroupToVertexColor(trimGrp, { registerWall: true, castShadow: true });
+    }
+    templeGrp.add(trimGrp);
   }
 
   templeGrp.position.set(cx, by, cz);
@@ -2016,9 +2179,9 @@ function buildMiracleRegionalLandmarks() {
         { minX: -22.0, maxX: -17.0, minZ:   8.3, maxZ:  14.7, cx: -19.5, cz:  11.5 },
         { minX:  17.0, maxX:  22.0, minZ:   7.3, maxZ:  13.7, cx:  19.5, cz:  10.5 },
         // 대형 반석 위의 집(동측 계단 + 잔치집 앞마당·문 밖 물항아리 포함) · 농사 밭 · 양떼 목장 · 은혜의 거목 랜드마크 · 야곱의 우물 · 동산 무덤
-        { minX:  47.4, maxX:  71.3, minZ:  13.5, maxZ:  35.8, cx:  60.0, cz:  24.5 },
+        { minX:  47.4, maxX:  71.9, minZ:  13.5, maxZ:  35.8, cx:  60.0, cz:  24.5 },
         { minX: -37.0, maxX: -27.0, minZ:   0.2, maxZ:   7.8, cx: -32.0, cz:   4.0 },
-        { minX:  24.5, maxX:  39.5, minZ: -36.0, maxZ: -24.0, cx:  32.0, cz: -30.0 },
+        { minX: -58.2, maxX: -41.8, minZ:  29.8, maxZ:  46.2, cx: -50.0, cz:  38.0 },
         { minX: -59.5, maxX: -40.5, minZ: -37.5, maxZ: -18.5, cx: -50.0, cz: -28.0 },
         { minX: -34.6, maxX: -29.4, minZ: -14.6, maxZ:  -9.4, cx: -32.0, cz: -12.0 },
         { minX: -29.2, maxX: -11.9, minZ:  91.3, maxZ: 102.3, cx: -20.7, cz:  96.3 }
@@ -2521,7 +2684,7 @@ function spawnMiracleRumorNpcs() {
 
   const rumorConfigs = [
     { x: -12, z: -64, cat: 'rumor',      nbId: 'rumor_cana',      speaker: '가나 마을 이웃',   text: '"가나 혼인잔치에 포도주가 떨어졌대! 북쪽 잔치집 하인들에게 물항아리 6개를 날라주면 놀라운 일을 볼 수 있을 거야!"' },
-    { x:  14, z: -46, cat: 'rumor',      nbId: 'rumor_paralytic', speaker: '가버나움 청년',    text: '"가버나움 집에 사람이 가득해서 들어갈 수가 없대! 네 친구가 중풍병자 들것을 메고 지붕 계단으로 올라가려나 봐!"' },
+    { x:  7.5, z: -44.0, cat: 'rumor',    nbId: 'rumor_paralytic', speaker: '가버나움 청년',    text: '"가버나움 집에 사람이 가득해서 들어갈 수가 없대! 네 친구가 중풍병자 들것을 메고 지붕 계단으로 올라가려나 봐!"' },
     { x: -48, z: -66, cat: 'eyewitness', nbId: 'rumor_storm',     speaker: '갈릴리 늙은 어부', text: '"내가 서쪽 바닷가에서 똑똑히 봤소! 그분이 바람과 바다를 꾸짖으시니 거센 풍랑이 즉시 잠잠해졌다오!"' },
     { x:  48, z: -62, cat: 'rumor',      nbId: 'rumor_loaves',    speaker: '벳새다 목동',      text: '"동북쪽 저 높은 오병이어 언덕 위로 올라가 봐! 마을 전체가 내려다보이는 곳에서 보리떡 다섯 개와 물고기 두 마리로 오천 명을 먹이셨대!"' },
     { x:   4, z: -34, cat: 'word',       nbId: 'wd_john316',      speaker: '갈릴리 서기관',    text: '"예수님께서 밤에 찾아온 니고데모에게 \'하나님이 세상을 이처럼 사랑하사 독생자를 주셨으니...\'라고 말씀하셨다네."' },
@@ -2598,7 +2761,7 @@ function getMiracleOptionalEventsCatalog() {
       title: '🏺 ① 가나 혼인잔치: 물 채운 항아리 6개 찾기',
       x: -4, z: -69,
       color: 0xe11d48,
-      npcPreset: 'woman',
+      npcPreset: 'disciple',
       speaker: '혼인잔치 하인',
       introText: '"잔치 포도주가 다 떨어졌어요! 마을 곳곳에 흩어져 있는 [물이 채워진 돌항아리] 6개를 찾아 잔치집으로 가져다주세요!"',
       greetingText: '"샬롬! 아까 물이 채워진 돌항아리 6개를 모아 주신 덕분에 잔치에 가장 향기로운 포도주가 넘쳐났답니다. 정말 고마워요!"',
@@ -4201,8 +4364,10 @@ function dockParalyticHammerWrapNearJump(wrap) {
   const jumpBtn = document.getElementById('jump-action-btn');
   if (az && jumpBtn && wrap.parentElement !== az) {
     az.insertBefore(wrap, jumpBtn);
-    wrap.classList.remove('fixed', 'bottom-24', 'sm:bottom-28', 'left-1/2', '-translate-x-1/2', 'bottom-[6.4rem]', 'sm:bottom-[6.75rem]', 'right-2', 'sm:right-4');
-    wrap.classList.add('ingame-touch', 'pointer-events-auto');
+    wrap.classList.remove('fixed', 'bottom-24', 'sm:bottom-28', 'left-1/2', '-translate-x-1/2', 'bottom-[6.4rem]', 'sm:bottom-[6.75rem]', 'right-2', 'sm:right-4', 'pointer-events-auto');
+    wrap.classList.add('ingame-touch', 'pointer-events-none');
+    const btn = wrap.querySelector('#miracle-paralytic-hammer-btn');
+    if (btn) btn.classList.add('pointer-events-auto');
   }
 }
 window.dockParalyticHammerWrapNearJump = dockParalyticHammerWrapNearJump;
@@ -4223,7 +4388,7 @@ function syncParalyticHammerOverlayUI(fe) {
     return;
   }
   wrap.classList.remove('hidden');
-  btn.textContent = `🔨 ${sp.idx + 1}번 지붕 망치질! (${sp.hits}/${sp.maxHits})`;
+  btn.textContent = `🔨 지붕 망치질! (${sp.hits}/${sp.maxHits})`;
 }
 
 function syncParalyticSpeechOverlayUI(visible, speaker, text) {
@@ -4425,7 +4590,7 @@ window.triggerMiracleParalyticHammer = function () {
   }
 
   if (sp.label) {
-    sp.label.innerHTML = `🔨 ${sp.idx + 1}번 지붕 뜯기 (${sp.hits}/${sp.maxHits})`;
+    sp.label.innerHTML = `🔨 지붕 뜯기 (${sp.hits}/${sp.maxHits})`;
   }
 
   if (sp.hits >= sp.maxHits) {
@@ -4705,12 +4870,17 @@ function launchZacchaeusGoldCoinToss(fe, aimWorldPt) {
   const origin = zd.pouchPos ? zd.pouchPos.clone() : center.clone();
   origin.y += 0.82;
 
+  const flyingCoinMat = new THREE.MeshPhongMaterial({
+    color: '#fde047',
+    emissive: '#ca8a04',
+    emissiveIntensity: 0.45,
+    flatShading: true,
+    shininess: 0,
+    specular: 0x000000
+  });
   for (let i = 0; i < 7; i++) {
-    const cMesh = createLowPolyMesh(new THREE.CylinderGeometry(0.115, 0.115, 0.034, 8), '#fde047', origin.x, origin.y, origin.z, false);
-    if (cMesh.material && cMesh.material.emissive) {
-      cMesh.material.emissive.set('#ca8a04');
-      cMesh.material.emissiveIntensity = 0.45;
-    }
+    const cMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.034, 8), flyingCoinMat);
+    cMesh.position.set(origin.x, origin.y, origin.z);
     worldGroup.add(cMesh);
 
     let destPt;
@@ -7257,17 +7427,30 @@ function startMiracleFieldEvent(evSpot) {
       miracleWorldMissionObjects.push(targetObj);
       miracleActiveFieldEvent.targetZone = targetObj;
     } else if (evSpot.widowCutscene) {
-      // [두 렙돈 과부] 성전 청동 헌금함 + 가난한 과부 배치 (접근 시 동전 2개 넣는 컷신 실행!)
+      // [두 렙돈 과부] 1세기 성전 나팔형 청동 헌금함 + 가난한 과부 배치 (접근 시 동전 2개 넣는 컷신 실행!)
       const fGrp = new THREE.Group();
       const widowMesh = createLowPolyPersonMesh('woman', 44);
       widowMesh.position.set(-0.95, 0, 0);
       widowMesh.rotation.y = Math.PI * 0.5;
 
-      // 성전 나팔형 청동 헌금함(Treasury Box)
-      const boxPed = createLowPolyMesh(createOrganicBoxGeo(0.95, 0.95, 0.95, 610, 0.04, 0.96, 1), '#b8a27c', 0.45, 0.48, 0, true);
-      const chest  = createLowPolyMesh(createOrganicBoxGeo(0.76, 0.62, 0.76, 611, 0.04, 0.96, 1), '#92400e', 0.45, 1.24, 0, true);
-      const funnel = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.12, 0.42, 8), '#eab308', 0.45, 1.74, 0, true);
-      const slot   = createLowPolyMesh(new THREE.CylinderGeometry(0.16, 0.14, 0.06, 8), '#1c1917', 0.45, 1.94, 0, false);
+      // 1세기 성전 나팔형 청동 헌금함(Shofar Treasury Box)
+      let offeringBox = null;
+      let slotLocalY = 1.86;
+      if (typeof window.createTempleOfferingBoxMesh === 'function') {
+        offeringBox = window.createTempleOfferingBoxMesh({ scale: 1.0, seed: 610, variant: 'bronze' });
+        offeringBox.position.set(0.45, 0, 0);
+        fGrp.add(offeringBox);
+        if (offeringBox.userData && typeof offeringBox.userData.slotLocalY === 'number') {
+          slotLocalY = offeringBox.userData.slotLocalY;
+        }
+      } else {
+        const boxPed = createLowPolyMesh(createOrganicBoxGeo(0.95, 0.95, 0.95, 610, 0.04, 0.96, 1), '#b8a27c', 0.45, 0.48, 0, true);
+        const chest  = createLowPolyMesh(createOrganicBoxGeo(0.76, 0.62, 0.76, 611, 0.04, 0.96, 1), '#92400e', 0.45, 1.24, 0, true);
+        const funnel = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.12, 0.42, 8), '#eab308', 0.45, 1.74, 0, true);
+        const slot   = createLowPolyMesh(new THREE.CylinderGeometry(0.16, 0.14, 0.06, 8), '#1c1917', 0.45, 1.94, 0, false);
+        slotLocalY = 1.94;
+        fGrp.add(boxPed, chest, funnel, slot);
+      }
 
       const fRing = new THREE.Mesh(
         new THREE.RingGeometry(1.4, 1.95, 24),
@@ -7275,7 +7458,7 @@ function startMiracleFieldEvent(evSpot) {
       );
       fRing.rotation.x = -Math.PI / 2;
       fRing.position.y = 0.08;
-      fGrp.add(widowMesh, boxPed, chest, funnel, slot, fRing);
+      fGrp.add(widowMesh, fRing);
       fGrp.position.set(fx, fy, fz);
       worldGroup.add(fGrp);
 
@@ -7286,7 +7469,8 @@ function startMiracleFieldEvent(evSpot) {
         pos: new THREE.Vector3(fx, fy + 0.5, fz),
         label: fLbl,
         widowMesh,
-        boxSlotWorldPos: new THREE.Vector3(fx + 0.45, fy + 1.95, fz)
+        offeringBox,
+        boxSlotWorldPos: new THREE.Vector3(fx + 0.45, fy + slotLocalY, fz)
       };
       miracleWorldMissionObjects.push(targetObj);
       miracleActiveFieldEvent.targetZone = targetObj;
@@ -8262,7 +8446,9 @@ function updateMiracleFieldEventFrame(dt, now) {
     camera.lookAt(fx + 0.05, fy + 1.45, fz);
 
     const wMesh = tz.widowMesh;
-    const slotX = fx + 0.45, slotY = fy + 1.94, slotZ = fz;
+    const slotX = tz.boxSlotWorldPos ? tz.boxSlotWorldPos.x : (fx + 0.45);
+    const slotY = tz.boxSlotWorldPos ? tz.boxSlotWorldPos.y : (fy + 1.86);
+    const slotZ = tz.boxSlotWorldPos ? tz.boxSlotWorldPos.z : fz;
     const handX = fx - 0.55, handY = fy + 1.52, handZ = fz;
 
     const animCoin = (coinObj, localT) => {
@@ -9744,8 +9930,8 @@ function updateMiracleFieldEventFrame(dt, now) {
           const rawSpots = (hInfo && Array.isArray(hInfo.hammerSpots))
             ? hInfo.hammerSpots
             : [
-                { x: holeX, y: roofY, z: holeZ - 0.58, label: '1번 지붕' },
-                { x: holeX, y: roofY, z: holeZ + 0.58, label: '2번 지붕' }
+                { x: holeX, y: roofY, z: holeZ - 0.58, label: '지붕' },
+                { x: holeX, y: roofY, z: holeZ + 0.58, label: '지붕' }
               ];
 
           const spots = rawSpots.map((rs, idx) => {
@@ -9759,7 +9945,7 @@ function updateMiracleFieldEventFrame(dt, now) {
             worldGroup.add(ringMesh, beaconMesh);
             miracleWorldMissionObjects.push({ mesh: ringMesh }, { mesh: beaconMesh });
 
-            const sLbl = createWorldLabel(`🔨 ${idx + 1}번 지붕 뜯기 (0/3)`);
+            const sLbl = createWorldLabel('🔨 지붕 뜯기 (0/3)');
             miracleWorldMissionObjects.push({ label: sLbl });
             return {
               idx,
@@ -10445,12 +10631,36 @@ function updateMiracleFieldEventFrame(dt, now) {
 // 8. 사람·동물 자연스러운 2D 보행 AI 헬퍼
 // -------------------------------------------------------------------------
 function updateMiracleActorWalkAI(actor, dt, now, stopNearPlayerDist = 3.2) {
-  const m = actor.mesh;
+  const m = actor && actor.mesh;
   if (!m) return;
+
+  if (
+    window.isMiracleMultiplayerMode &&
+    actor.kind === 'person' &&
+    actor.marketState &&
+    actor.marketState !== 'home' &&
+    window.MiracleMpVillage &&
+    typeof window.MiracleMpVillage.updateOuterHumanMarketAI === 'function'
+  ) {
+    window.MiracleMpVillage.updateOuterHumanMarketAI(actor, dt, now, stopNearPlayerDist);
+    return;
+  }
+
   const u = m.userData || {};
   const curX = m.position.x;
   const curZ = m.position.z;
-  const dToPlayer = Math.hypot(playerPos.x - curX, playerPos.z - curZ);
+  const hasPlayer = (typeof playerPos !== 'undefined' && playerPos);
+  const dToPlayer = hasPlayer ? Math.hypot(playerPos.x - curX, playerPos.z - curZ) : 999;
+  const shouldAnimateLimbs = dToPlayer <= 38.0;
+
+  if (actor.manageWalkLabel && actor.label && typeof updateWorldLabelPos === 'function' && hasPlayer) {
+    const dy = Math.abs(playerPos.y - m.position.y);
+    if (dToPlayer < 5.0 && dy < 2.8) {
+      updateWorldLabelPos(actor.label, new THREE.Vector3(curX, m.position.y + 2.25, curZ), true);
+    } else if (actor.label.style.opacity !== '0') {
+      actor.label.style.opacity = '0';
+    }
+  }
 
   const nf = (window.MiracleDayNight) ? window.MiracleDayNight.nightFactor : 0;
   const lampLit = Boolean(actor.oilLamp && nf > 0.15);
@@ -10463,7 +10673,7 @@ function updateMiracleActorWalkAI(actor, dt, now, stopNearPlayerDist = 3.2) {
     const facePlayerAng = Math.atan2(playerPos.x - curX, playerPos.z - curZ);
     actor.heading = lerpAngle(actor.heading || 0, facePlayerAng, dt * 8.0);
     m.rotation.y = actor.heading;
-    if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
+    if (shouldAnimateLimbs && typeof window.applyMiracleNpcLimbAnimation === 'function') {
       window.applyMiracleNpcLimbAnimation(m, {
         speed: 0, isMoving: false, rArmX: lampLit ? -0.76 : undefined
       }, dt);
@@ -10473,12 +10683,14 @@ function updateMiracleActorWalkAI(actor, dt, now, stopNearPlayerDist = 3.2) {
 
   if (actor.waitTimer > 0) {
     actor.waitTimer -= dt;
-    if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
-      window.applyMiracleNpcLimbAnimation(m, {
-        speed: 0, isMoving: false, rArmX: lampLit ? -0.76 : undefined
-      }, dt);
+    if (shouldAnimateLimbs) {
+      if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
+        window.applyMiracleNpcLimbAnimation(m, {
+          speed: 0, isMoving: false, rArmX: lampLit ? -0.76 : undefined
+        }, dt);
+      }
+      if (u.headGroup) u.headGroup.rotation.y = Math.sin(now * 0.003 + actor.phase) * 0.25;
     }
-    if (u.headGroup) u.headGroup.rotation.y = Math.sin(now * 0.003 + actor.phase) * 0.25;
     return;
   }
 
@@ -10515,7 +10727,7 @@ function updateMiracleActorWalkAI(actor, dt, now, stopNearPlayerDist = 3.2) {
   m.rotation.y = actor.heading;
 
   const actualSpd = Math.hypot(nx - curX, nz - curZ) / Math.max(0.001, dt);
-  if (typeof window.applyMiracleNpcLimbAnimation === 'function') {
+  if (shouldAnimateLimbs && typeof window.applyMiracleNpcLimbAnimation === 'function') {
     window.applyMiracleNpcLimbAnimation(m, {
       speed: actualSpd,
       isMoving: actualSpd > 0.12,
@@ -10524,6 +10736,7 @@ function updateMiracleActorWalkAI(actor, dt, now, stopNearPlayerDist = 3.2) {
     }, dt);
   }
 }
+window.updateMiracleActorWalkAI = updateMiracleActorWalkAI;
 
 // -------------------------------------------------------------------------
 // 8-5. [낮/밤 환경 소품·로마 군인 야간 순찰·스텔스 발각 리셋 시스템]
