@@ -4,7 +4,7 @@
 // - 계단으로 건물 2층 등반 후 인접한 옆 건물 옥상·2층으로 점프 이동할 수 있는 근접 마을 배치
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_world = '3.27.0';
+window.__GAME_BUILD_VERSIONS__.ep4_world = '3.28.3';
 
 window.miracleOpenWorldIntroFlyover = {
   active: false,
@@ -2216,6 +2216,9 @@ function buildMiracleRegionalLandmarks() {
       const hBeam = createLowPolyMesh(new THREE.CylinderGeometry(0.16 * sc, 0.16 * sc, 3.2 * sc, 6), '#5c2d0c', cx, cy + 3.85 * sc, cz);
       hBeam.rotation.z = Math.PI / 2;
       miracleGolgothaCrossesGroup.add(mound, vBeam, hBeam);
+    }
+    if (window.isMiracleMultiplayerMode && typeof colliders !== 'undefined' && Array.isArray(colliders)) {
+      colliders.push({ minX: cx - 0.85 * sc, maxX: cx + 0.85 * sc, minZ: cz - 0.85 * sc, maxZ: cz + 0.85 * sc });
     }
   });
   miracleGolgothaCrossesGroup.visible = showCrossesAndTomb;
@@ -10840,8 +10843,7 @@ function buildMiracleNightEnvironmentProps() {
   const standaloneBraziers = window.isMiracleMultiplayerMode
     ? [
         [-5.5, 39.5], [5.5, 39.5],
-        [-13.8, 45.5], [13.8, 45.5],
-        [-17.5, 48.0], [17.5, 48.0]
+        [-16.2, 46.8], [16.2, 46.8]
       ]
     : [
         [-6.0, 39.5], [6.0, 39.5],
@@ -10859,11 +10861,16 @@ function buildMiracleNightEnvironmentProps() {
     registerFire(br, sp.x, py, sp.z, 0xff8c2b, 2.75, 17.5, (idx + 4) * 1.15, 1.58);
   });
 
-  // 2) 마을 집 앞마당 모닥불 8기 (낮에는 장작, 밤에만 활활 타오름)
-  const villageCampCoords = [
-    [-28, 12], [-44, 24], [-18, 22], [28, 18],
-    [42, 8], [-36, -12], [24, -22], [-20, 44]
-  ];
+  // 2) 마을 집 앞마당 모닥불 (낮에는 장작, 밤에만 활활 타오름 · 온라인 모드는 성전 우측 모퉁이 [-20, 44] 과광원 중복 제거)
+  const villageCampCoords = window.isMiracleMultiplayerMode
+    ? [
+        [-28, 12], [-44, 24], [-18, 22], [28, 18],
+        [42, 8], [-36, -12], [24, -22]
+      ]
+    : [
+        [-28, 12], [-44, 24], [-18, 22], [28, 18],
+        [42, 8], [-36, -12], [24, -22], [-20, 44]
+      ];
   villageCampCoords.forEach(([cx, cz], idx) => {
     if (typeof window.createVillageCampfireProp !== 'function') return;
     const sp = findSafeOpenWorldOutdoorPoint(cx, cz, 1.55);

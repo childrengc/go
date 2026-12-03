@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.27.0';
+window.__GAME_BUILD_VERSIONS__.core = '3.28.3';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -1156,7 +1156,9 @@ function syncOverlayModalBodyClass() {
     'ending-map-choice-modal',
     'graphics-perf-modal',
     'game-exit-confirm-modal',
-    'game-closed-screen'
+    'game-closed-screen',
+    'mp-craft-shop-modal',
+    'mp-grain-shop-modal'
   ];
   let anyOpen = fullModalIds.some(id => {
     const el = document.getElementById(id);
@@ -1239,6 +1241,7 @@ window.toggleHudMenu = toggleHudMenu;
 if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', (e) => {
     if (!isHudMenuOpen) return;
+    if (window.isUiTutorialActive) return;
     const wrap = document.getElementById('hud-menu-wrap');
     if (wrap && !wrap.contains(e.target)) {
       setHudMenuOpen(false);
@@ -1940,12 +1943,13 @@ function _getStageProgressTutorialDesc() {
 
 function buildUiTutorialSteps(isManual = false) {
   const steps = [];
+  const isMpVillage = Boolean(window.isMiracleMultiplayerMode && window.MiracleMpVillage);
 
   if (_isTutorialTargetVisible('hud-menu-btn')) {
     steps.push({
       id: 'hud-menu-btn',
       title: '☰ 메뉴 버튼',
-      desc: '내 이름이 적힌 메뉴 버튼을 누르면 현재 맵·레벨 확인, 월드맵 이동, 모험의 증표, 화면안내, 음악 끄기·전체화면, 게임 종료를 열 수 있어요!',
+      desc: '내 이름이 적힌 메뉴 버튼을 누르면 현재 맵·레벨 확인, 월드맵 이동, 모험의 증표, 화면안내, 음악 끄기·전체화면, 그래픽·절전, 게임 종료를 열 수 있어요!',
       shape: 'pill'
     });
     if (document.getElementById('hud-badges-btn')) {
@@ -1954,6 +1958,15 @@ function buildUiTutorialSteps(isManual = false) {
         openMenu: true,
         title: '🏅 모험의 증표',
         desc: '에피소드마다 완주해 모은 입체 인증 카드를 횡스크롤로 모아볼 수 있어요! 카드를 터치하면 앞면 그림과 뒷면 인증서·누적 클리어 레벨이 뒤집혀 보입니다.',
+        shape: 'pill'
+      });
+    }
+    if (document.getElementById('hud-perf-btn')) {
+      steps.push({
+        id: 'hud-perf-btn',
+        openMenu: true,
+        title: '⚡ 그래픽 · 절전 설정',
+        desc: '기기 사양에 맞춰 [자동 · 절전 · 균형 · 고화질] 프리셋과 최대 프레임(FPS), 해상도, 그림자 품질을 조절할 수 있어요! 휴대폰 발열이나 배터리 소모가 신경 쓰일 때 절전·자동 모드를 사용해 보세요.',
         shape: 'pill'
       });
     }
@@ -1978,20 +1991,34 @@ function buildUiTutorialSteps(isManual = false) {
   }
 
   if (_isTutorialTargetVisible('miracle-notebook-btn')) {
-    const nbTotal = (typeof getMiracleNotebookTotalCount === 'function') ? getMiracleNotebookTotalCount() : 37;
-    steps.push({
-      id: 'miracle-notebook-btn',
-      title: '📖 탐험 수첩',
-      desc: `오픈월드를 걸으며 들은 소문, 직접 목격한 기적과 비유, 예수님의 말씀을 모아 읽어보고 수집 개수(0/${nbTotal})도 바로 확인할 수 있어요!`,
-      shape: 'box'
-    });
+    if (isMpVillage) {
+      const mpTotal = (typeof window.MiracleMpVillage.getTotalActiveFootprints === 'function')
+        ? window.MiracleMpVillage.getTotalActiveFootprints()
+        : 12;
+      steps.push({
+        id: 'miracle-notebook-btn',
+        title: '📖 마을 일지',
+        desc: `오늘의 협동 과업, 마을 발자취(0/${mpTotal}), 나의 섬김 기록, 실시간 마을 소식을 한눈에 확인하고, [이동] 버튼으로 원하는 장소 위치도 빛기둥으로 찾아볼 수 있어요!`,
+        shape: 'box'
+      });
+    } else {
+      const nbTotal = (typeof getMiracleNotebookTotalCount === 'function') ? getMiracleNotebookTotalCount() : 37;
+      steps.push({
+        id: 'miracle-notebook-btn',
+        title: '📖 탐험 수첩',
+        desc: `오픈월드를 걸으며 들은 소문, 직접 목격한 기적과 비유, 예수님의 말씀을 모아 읽어보고 수집 개수(0/${nbTotal})도 바로 확인할 수 있어요!`,
+        shape: 'box'
+      });
+    }
   }
 
-  if (isManual && _isTutorialTargetVisible('miracle-mini-nav')) {
+  if ((isManual || isMpVillage) && _isTutorialTargetVisible('miracle-mini-nav')) {
     steps.push({
       id: 'miracle-mini-nav',
       title: '🧭 방향 내비게이터',
-      desc: '다음 목표 지점이 어느 방향에, 얼마나 떨어져 있는지 화살표와 거리로 알려줘요!',
+      desc: isMpVillage
+        ? '다음 목표 지점이 어느 방향에, 얼마나 떨어져 있는지 화살표와 거리로 알려줘요! 내비게이터를 누르면 해당 목표 위치에 하늘 빛기둥이 솟아 위치를 바로 표시해 줘요!'
+        : '다음 목표 지점이 어느 방향에, 얼마나 떨어져 있는지 화살표와 거리로 알려줘요!',
       shape: 'pill'
     });
   }
@@ -2061,6 +2088,9 @@ function positionUiTutorialStep() {
   const pad = step.shape === 'circle' ? 5 : 6;
 
   let rect = { left: vw * 0.5 - 40, top: vh * 0.5 - 20, right: vw * 0.5 + 40, bottom: vh * 0.5 + 20, width: 80, height: 40 };
+  if (step.openMenu && target && typeof target.scrollIntoView === 'function') {
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   if (target && typeof target.getBoundingClientRect === 'function') {
     const r = target.getBoundingClientRect();
     if (r && r.width > 0 && r.height > 0) rect = r;
@@ -2088,8 +2118,9 @@ function positionUiTutorialStep() {
   const cardH = (cardRect && cardRect.height > 60) ? cardRect.height : 148;
 
   let dir = (cy < vh * 0.48) ? 'up' : 'down';
-  // 가로형 저높이 화면에서 좌측 탐험수첩/퀘스트 배지 강조 시 우측 배치로 가림 방지
-  if (isShortLandscape && cx < vw * 0.28 && cy > 45 && cy < vh * 0.65) {
+  if (step.openMenu && vw >= 520 && (sLeft + sW + arrowSize + cardW + 24 <= vw)) {
+    dir = 'left';
+  } else if (isShortLandscape && cx < vw * 0.28 && cy > 45 && cy < vh * 0.65) {
     dir = 'left';
   }
 
@@ -7753,7 +7784,10 @@ function _renderDioramaSceneToCanvas(ctx, W, H, buildSceneFn) {
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat
     });
-    if (renderer.shadowMap) renderer.shadowMap.enabled = false;
+    if (renderer.shadowMap) {
+      renderer.shadowMap.enabled = Boolean(built.enableShadow);
+      if (built.enableShadow) renderer.shadowMap.needsUpdate = true;
+    }
     renderer.setRenderTarget(rt);
     renderer.clear(true, true, true);
     renderer.render(built.cardScene, built.cardCam);
@@ -9628,7 +9662,9 @@ function canMoveTo(nx, nz, curY, isPlayer = false) {
   const isSinaiStage = (isPlayer && currentEpisode === 'exodus' && currentStage === 3);
   const stepAllowance = isSinaiStage
     ? ((!isGrounded || playerVelY > 0) ? 0.35 : 0.22)
-    : ((isPlayer && (!isGrounded || playerVelY > 0)) ? 1.25 : 0.65);
+    : (isPlayer
+        ? ((playerVelY > 1.5) ? 0.30 : ((!isGrounded || playerVelY > 0) ? 0.72 : 0.65))
+        : 0.65);
   const wallPad = isSinaiStage ? 0.26 : 0.05;
 
   for (const p of platforms) {
@@ -9686,7 +9722,7 @@ function updateWorldLabelPos(lbl, worldVec, visible = true) {
 function resolvePlayerAntiStuckPushOut() {
   if (!playerPos) return;
   const curY = playerPos.y;
-  const stepAllow = (!isGrounded || playerVelY > 0) ? 1.25 : 0.65;
+  const stepAllow = (playerVelY > 1.5) ? 0.30 : ((!isGrounded || playerVelY > 0) ? 0.72 : 0.65);
   const isSinaiStage = (currentEpisode === 'exodus' && currentStage === 3);
   if (isSinaiStage) return;
 
@@ -9712,7 +9748,11 @@ function resolvePlayerAntiStuckPushOut() {
       const p = platforms[i];
       if (p.topY < -100) continue;
       if (p.passUnderY !== undefined && curY < p.passUnderY) continue;
-      if (curY + stepAllow >= p.topY) continue;
+      if (p.wallOnly) {
+        if (curY >= p.topY) continue;
+      } else if (curY + stepAllow >= p.topY) {
+        continue;
+      }
       if (playerPos.x > p.minX && playerPos.x < p.maxX && playerPos.z > p.minZ && playerPos.z < p.maxZ) {
         const dL = playerPos.x - p.minX;
         const dR = p.maxX - playerPos.x;
@@ -10073,6 +10113,8 @@ function initEngine(skipInitialPreview = false) {
           playerVelY = 0;
           isGrounded = true;
           lastGroundedY = floorY;
+        } else if (playerPos.y > floorY + 0.12) {
+          isGrounded = false;
         }
 
         if (inputMag > 0.08) {
@@ -10090,7 +10132,9 @@ function initEngine(skipInitialPreview = false) {
             resolvePlayerAntiStuckPushOut();
           }
           const postMoveFloorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
-          if (isGrounded && postMoveFloorY >= playerPos.y - 0.15) {
+          const isSinaiNow = (currentEpisode === 'exodus' && currentStage === 3);
+          const downSnap = (!isSinaiNow && playerVelY <= 0) ? 0.52 : 0.15;
+          if (isGrounded && postMoveFloorY >= playerPos.y - downSnap) {
             playerPos.y = postMoveFloorY;
             lastGroundedY = postMoveFloorY;
           }
@@ -10226,7 +10270,7 @@ function parseAdminDirectJumpParams() {
     const mpFlag = (p.get('mp') || '').trim();
     if (mpFlag === '1' || mpFlag.toLowerCase() === 'true') {
       const name = (p.get('name') || '관리자').trim() || '관리자';
-      const room = (p.get('room') || '광릉내1방').trim() || '광릉내1방';
+      const room = (p.get('room') || '광릉내 어린이').trim() || '광릉내 어린이';
       const charId = (p.get('char') || 'hero').trim() || 'hero';
       const autoEnter = (p.get('auto') || '1') !== '0';
       return { isMp: true, ep: 'miracle', mode: 'junior', stage: 1, name, room, charId, autoEnter };
@@ -10259,7 +10303,7 @@ function parseAdminDirectJumpParams() {
             mode: 'junior',
             stage: 1,
             name: String(saved.name || '관리자').trim() || '관리자',
-            room: String(saved.room || '광릉내1방').trim() || '광릉내1방',
+            room: String(saved.room || '광릉내 어린이').trim() || '광릉내 어린이',
             charId: String(saved.charId || 'hero').trim() || 'hero',
             autoEnter: saved.autoEnter !== false
           };

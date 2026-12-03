@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.27.0';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.28.3';
 window.EP4_VOICE_VOLUME = 0.75;
 window.EP4_VOICE_CONFIG = window.EP4_VOICE_CONFIG || {
   mode: 'auto', // 'auto' | 'manifest'
@@ -1172,10 +1172,10 @@ function addLowPolyRock(x, z, radius = 1.6, heightScale = 0.75, colorHex = '#94a
   if (registerPlatform) {
     const topY = by + radius * heightScale * 1.02;
     platforms.push({
-      minX: x - radius * 0.85,
-      maxX: x + radius * 0.95,
-      minZ: z - radius * 0.85,
-      maxZ: z + radius * 0.85,
+      minX: x - radius * 0.95,
+      maxX: x + radius * 1.08,
+      minZ: z - radius * 0.92,
+      maxZ: z + radius * 0.92,
       topY
     });
   }
@@ -3726,6 +3726,12 @@ function addWalkableJerichoInn(cx, cz) {
     topY: by + h + 0.25,
     passUnderY: by + h - 0.65
   });
+  // 실내 병상(환자 포함)·간호 탁자·북벽 화덕 충돌 보강 (지붕 passUnderY 아래로 통행 및 상호작용 공간 유지)
+  platforms.push(
+    { minX: cx + 0.48, maxX: cx + 3.04, minZ: cz - 1.96, maxZ: cz - 0.54, topY: by + 1.05 },
+    { minX: cx - 3.20, maxX: cx - 1.50, minZ: cz - 2.28, maxZ: cz - 1.22, topY: by + 1.05 },
+    { minX: cx - 1.15, maxX: cx + 0.45, minZ: cz - d * 0.5 + t - 0.05, maxZ: cz - d * 0.5 + t + 0.80, topY: by + 2.00 }
+  );
 
   if (Array.isArray(window.miracleBuildingBounds)) {
     window.miracleBuildingBounds.push({
@@ -5157,14 +5163,30 @@ function createWideBedrockFormation(cx, cz) {
     if (isMpWalkable && Math.sin(ang) > 0.55) continue; // 온라인 잔치집 앞마당(z > 22.5) 침범 바위 생략
     const radX = 9.4 + (i % 3) * 1.05;
     const radZ = 8.2 + ((i + 1) % 3) * 0.95;
+    const bRad = 0.85 + (i % 3) * 0.28;
+    const bxLocal = Math.cos(ang) * radX;
+    const byLocal = 0.32 + (i % 2) * 0.16;
+    const bzLocal = Math.sin(ang) * radZ;
     const boulder = createLowPolyMesh(
-      new THREE.DodecahedronGeometry(0.85 + (i % 3) * 0.28, 0),
+      new THREE.DodecahedronGeometry(bRad, 0),
       rockCols[i % rockCols.length],
-      Math.cos(ang) * radX, 0.32 + (i % 2) * 0.16, Math.sin(ang) * radZ, true
+      bxLocal, byLocal, bzLocal, true
     );
     boulder.scale.set(1.38, 0.62, 1.18);
     boulder.rotation.set((i % 3) * 0.12, ang, 0);
     grp.add(boulder);
+
+    if (isMpWalkable && typeof platforms !== 'undefined' && Array.isArray(platforms)) {
+      const bxW = cx + bxLocal;
+      const bzW = cz + bzLocal;
+      platforms.push({
+        minX: bxW - bRad * 1.18,
+        maxX: bxW + bRad * 1.18,
+        minZ: bzW - bRad * 1.02,
+        maxZ: bzW + bRad * 1.02,
+        topY: by + byLocal + bRad * 0.54
+      });
+    }
 
     if (i % 2 === 0) {
       const tuft = createLowPolyMesh(new THREE.DodecahedronGeometry(0.32, 0), '#65a30d', Math.cos(ang) * (radX - 1.1), 0.34, Math.sin(ang) * (radZ - 1.0), false);

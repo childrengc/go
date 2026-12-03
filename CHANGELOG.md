@@ -18,7 +18,13 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.27.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.28.0)
+
+### [v3.28.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 마을 접속 UX 개편 & 모바일 가로모드 최적화 ([ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js), [index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html))**:
+  - **기본 마을명(`광릉내 어린이`) · 최근 접속 마을 자동 입력**: 최초 접속 시 기본값 `'광릉내 어린이'`(`MP_DEFAULT_ROOM_ID`)를 사용하고, 접속 이력이 있을 경우 가장 최근 방문한 마을 이름이 `✨ 새 마을 만들기` 입력 칸에 자동 표시됩니다.
+  - **`🏘️ 기존 마을 들어가기` & 실시간 접속 플레이어 수 표시**: 플레이어별 방문 마을 기록을 `localStorage` + Firebase 클라우드(`mp_user_rooms/{playerKey}`)에 동기화하며, 기존 마을 목록 오버레이(`#mp-visited-rooms-overlay`)에서 각 마을의 현재 접속자 수(`🟢 N명 접속 중` / `⚪ 0명 접속 중`)를 병렬 조회해 표시합니다. 카드 클릭 시 마을 선택, `입장 ▶` 클릭 시 즉시 입장합니다.
+  - **모바일 가로모드(`max-height: 480px`) 3행 통합 레이아웃**: 가로 화면에서도 `✨ 새 마을 만들기` · `🏘️ 기존 마을 들어가기` · `🌐 입장` 버튼이 1줄 통합 하단 바에 정돈되고, 기존 마을 목록은 2열 컴팩트 카드 그리드로 표시됩니다.
 
 ### [v3.27.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
 - **EP4 온라인 「패스파인더 (NEW)」 · 「어드벤처러 (NEW)」 소프트 로우폴리 업그레이드 캐릭터 2종 추가 ([ep4_miracle_assets.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_miracle_assets.js), [ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js))**:

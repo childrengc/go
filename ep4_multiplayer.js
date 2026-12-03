@@ -5,7 +5,7 @@
 // - 멀티플레이 미션 1: 반석 위의 집 확장형 (돌 20 + 나무 20, 도끼질 5회 / 돌 캐기 5회, 완료 시 말씀 출력)
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.27.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.28.3';
 
 // [선택적 온라인 릴레이 설정] 무료 Firebase Realtime Database URL을 넣으면 서로 다른 기기 간 실시간 온라인 접속!
 // 예: window.MP_FIREBASE_DB_URL = 'https://your-church-game-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -13,6 +13,7 @@ window.MP_FIREBASE_DB_URL = window.MP_FIREBASE_DB_URL || 'https://gwangneung-bib
 
 // 멀티플레이 선택 가능 캐릭터 15종 (기존 패스파인더/어드벤처러 보존 + 업그레이드 V2 2종 · 베드로·야고보·요한 포함 · 예수님/천사 제외)
 const MP_FORBIDDEN_PRESETS = ['jesus', 'angel'];
+const MP_DEFAULT_ROOM_ID = '광릉내 어린이';
 const MP_SELECTABLE_CHARACTERS = [
   { id: 'hero',          preset: 'hero',          idx: 0, icon: '🧭', name: '갈릴리 탐험가',    desc: '청록 망토 · 아이보리 튜닉',      palette: { skyTop: '#3e648c', skyBot: '#5782ab', body: '#efe9d8', accent: '#1e6f7d', hair: '#4a3222' } },
   { id: 'pathfinder',    preset: 'pathfinder',    idx: 0, icon: '🏕️', name: '패스파인더 대원',  desc: '파란 반팔 · 노란 스카프',        palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#facc15', hair: '#261910' } },
@@ -52,8 +53,13 @@ function _getKoreanParticleRo(word) {
 const MiracleMultiplayer = {
   active: false,
   peerId: 'mp_' + Math.random().toString(36).slice(2, 10),
-  roomId: '광릉내1방',
+  roomId: MP_DEFAULT_ROOM_ID,
   selectedCharId: 'hero',
+  _entryRoomUserEdited: false,
+  _roomLiveCounts: {},
+  _visitedRoomsLoading: false,
+  _visitedRoomsSeq: 0,
+  _lastVisitedRenderList: [],
   charViewAngles: {},
   channel: null,
   syncTimer: 0,
@@ -112,7 +118,7 @@ const MiracleMultiplayer = {
 
   launchFromAdmin(opts = {}) {
     window.__mpAdminBypassUnlock = true;
-    const room = String(opts.room || '광릉내1방').trim().slice(0, 16) || '광릉내1방';
+    const room = String(opts.room || MP_DEFAULT_ROOM_ID).trim().slice(0, 16) || MP_DEFAULT_ROOM_ID;
     const charId = String(opts.charId || 'hero').trim() || 'hero';
     this.selectCharacter(charId, { silent: true });
     const modal = this.ensureEntryModal();
@@ -144,13 +150,25 @@ const MiracleMultiplayer = {
     cardScene.background = new THREE.Color(0x4b77a3);
     const cardCam = new THREE.PerspectiveCamera(34, 320 / 400, 0.1, 60);
 
-    // 수집 카드 대비 과도하게 밝지 않도록 차분한 자연광 균형(총합 ~1.48)으로 3점 조명 구성
-    const amb = new THREE.AmbientLight(0xfffaf0, 0.40);
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x64748b, 0.26);
-    const keySun = new THREE.DirectionalLight(0xfff5e4, 0.66);
-    keySun.position.set(4.5, 8.5, 6.5);
-    const rim = new THREE.DirectionalLight(0xfde68a, 0.16);
-    rim.position.set(-5.0, 4.5, -5.0);
+    // 소프트 클레이 패싯 입체감과 부드러운 바닥 그림자가 살아나는 3점 스튜디오 조명 구성
+    const amb = new THREE.AmbientLight(0xfffaf0, 0.18);
+    const hemi = new THREE.HemisphereLight(0xf8fbff, 0x85786b, 0.30);
+    const keySun = new THREE.DirectionalLight(0xfff6e6, 0.68);
+    keySun.position.set(3.2, 6.2, 5.2);
+    keySun.castShadow = true;
+    if (keySun.shadow) {
+      keySun.shadow.mapSize.set(512, 512);
+      keySun.shadow.camera.left = -1.4;
+      keySun.shadow.camera.right = 1.4;
+      keySun.shadow.camera.top = 2.4;
+      keySun.shadow.camera.bottom = -0.6;
+      keySun.shadow.camera.near = 1.0;
+      keySun.shadow.camera.far = 16.0;
+      keySun.shadow.bias = -0.0008;
+      keySun.shadow.normalBias = 0.02;
+    }
+    const rim = new THREE.DirectionalLight(0xdbeafe, 0.20);
+    rim.position.set(-4.5, 4.0, -4.0);
     cardScene.add(amb, hemi, keySun, rim);
 
     const tempGeos = [];
@@ -160,6 +178,7 @@ const MiracleMultiplayer = {
     const stoneMat = new THREE.MeshLambertMaterial({ color: 0x7c6d58 });
     const pedestal = new THREE.Mesh(stoneGeo, stoneMat);
     pedestal.position.set(0, -0.11, 0);
+    pedestal.receiveShadow = true;
     tempGeos.push(stoneGeo);
     tempMats.push(stoneMat);
 
@@ -167,6 +186,7 @@ const MiracleMultiplayer = {
     const grassMat = new THREE.MeshLambertMaterial({ color: 0x557a46 });
     const grassRim = new THREE.Mesh(grassGeo, grassMat);
     grassRim.position.set(0, -0.015, 0);
+    grassRim.receiveShadow = true;
     tempGeos.push(grassGeo);
     tempMats.push(grassMat);
 
@@ -237,6 +257,7 @@ const MiracleMultiplayer = {
     return {
       cardScene,
       cardCam,
+      enableShadow: true,
       lightSum: amb.intensity + hemi.intensity + keySun.intensity + rim.intensity,
       charScale: sc,
       viewSide,
@@ -450,7 +471,7 @@ const MiracleMultiplayer = {
 
     const enterBtn = document.getElementById('mp-enter-world-btn');
     if (enterBtn) {
-      enterBtn.textContent = `🌐 ${cfg.name}${_getKoreanParticleRo(cfg.name)} 입장하기!`;
+      this.updateEnterButtonLabel();
     }
 
     if (opts.scroll !== false) {
@@ -620,6 +641,14 @@ const MiracleMultiplayer = {
       modal._mpArrowBound = true;
       document.addEventListener('keydown', (e) => {
         if (modal.classList.contains('hidden')) return;
+        const visitedOv = document.getElementById('mp-visited-rooms-overlay');
+        if (visitedOv && !visitedOv.classList.contains('hidden')) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            this.closeVisitedRoomsOverlay();
+          }
+          return;
+        }
         const activeTag = document.activeElement && document.activeElement.tagName;
         if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
         if (e.key === 'ArrowRight') {
@@ -630,6 +659,401 @@ const MiracleMultiplayer = {
           this.stepCharacter(-1);
         }
       });
+    }
+  },
+
+  _escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  getVisitedRoomsPlayerKey() {
+    if (window.MiracleMpVillage && typeof window.MiracleMpVillage.getMyPlayerKey === 'function') {
+      return window.MiracleMpVillage.getMyPlayerKey();
+    }
+    const rawId = (window.explorerName && String(window.explorerName).trim()) || this.peerId || 'player';
+    const cleaned = String(rawId)
+      .replace(/[^a-zA-Z0-9가-힣_-]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '');
+    return cleaned.slice(0, 48) || 'anon_player';
+  },
+
+  getVisitedRoomsStorageKey() {
+    return 'ep4_mp_visited_rooms_v1_' + this.getVisitedRoomsPlayerKey();
+  },
+
+  _normalizeVisitedRoomsPayload(raw) {
+    const out = { lastRoomId: '', rooms: [] };
+    if (!raw || typeof raw !== 'object') return out;
+    const byName = new Map();
+    const list = Array.isArray(raw.rooms) ? raw.rooms : [];
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      const name = String((it && it.name) || it || '').trim().slice(0, 16);
+      if (!name) continue;
+      const ts = Math.max(0, Number(it && it.lastVisitedAt) || 0);
+      const cnt = Math.max(1, Number(it && it.visitCount) || 1);
+      const prev = byName.get(name);
+      if (!prev) {
+        byName.set(name, { name, lastVisitedAt: ts, visitCount: cnt });
+      } else {
+        prev.lastVisitedAt = Math.max(prev.lastVisitedAt, ts);
+        prev.visitCount = Math.max(prev.visitCount, cnt);
+      }
+    }
+    out.rooms = Array.from(byName.values())
+      .sort((a, b) => (b.lastVisitedAt || 0) - (a.lastVisitedAt || 0))
+      .slice(0, 20);
+    const rawLast = String(raw.lastRoomId || '').trim().slice(0, 16);
+    if (rawLast && byName.has(rawLast)) {
+      out.lastRoomId = rawLast;
+    } else if (out.rooms.length > 0) {
+      out.lastRoomId = out.rooms[0].name;
+    }
+    return out;
+  },
+
+  loadVisitedRoomsLocal() {
+    try {
+      const raw = localStorage.getItem(this.getVisitedRoomsStorageKey());
+      if (!raw) return { lastRoomId: '', rooms: [] };
+      return this._normalizeVisitedRoomsPayload(JSON.parse(raw));
+    } catch (e) {
+      return { lastRoomId: '', rooms: [] };
+    }
+  },
+
+  saveVisitedRoomsLocal(data) {
+    const clean = this._normalizeVisitedRoomsPayload(data);
+    try {
+      localStorage.setItem(this.getVisitedRoomsStorageKey(), JSON.stringify(clean));
+    } catch (e) {}
+    return clean;
+  },
+
+  getDefaultOrRecentRoomId() {
+    const data = this.loadVisitedRoomsLocal();
+    const last = String(data.lastRoomId || '').trim().slice(0, 16);
+    return last || MP_DEFAULT_ROOM_ID;
+  },
+
+  getVisitedRoomListWithDefault() {
+    const data = this.loadVisitedRoomsLocal();
+    const items = data.rooms.slice();
+    const hasDef = items.some(r => r && r.name === MP_DEFAULT_ROOM_ID);
+    if (!hasDef) {
+      items.push({ name: MP_DEFAULT_ROOM_ID, lastVisitedAt: 0, visitCount: 0, isDefaultPlaceholder: true });
+    }
+    return { lastRoomId: data.lastRoomId, items };
+  },
+
+  recordVisitedRoom(roomName) {
+    const name = String(roomName || '').trim().slice(0, 16) || MP_DEFAULT_ROOM_ID;
+    const now = Date.now();
+    const data = this.loadVisitedRoomsLocal();
+    const existing = data.rooms.find(r => r.name === name);
+    if (existing) {
+      existing.lastVisitedAt = now;
+      existing.visitCount = Math.max(1, (Number(existing.visitCount) || 0) + 1);
+    } else {
+      data.rooms.unshift({ name, lastVisitedAt: now, visitCount: 1 });
+    }
+    data.lastRoomId = name;
+    this.saveVisitedRoomsLocal(data);
+    this.updateVisitedRoomsCountBadge();
+
+    const base = String(window.MP_FIREBASE_DB_URL || '').replace(/\/+$/, '');
+    if (base && typeof fetch === 'function') {
+      const pKey = encodeURIComponent(this.getVisitedRoomsPlayerKey());
+      const rKey = encodeURIComponent(name);
+      const vc = existing ? existing.visitCount : 1;
+      fetch(`${base}/mp_user_rooms/${pKey}/${rKey}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, lastVisitedAt: now, visitCount: vc })
+      }).catch(() => {});
+    }
+  },
+
+  removeVisitedRoom(roomName) {
+    const name = String(roomName || '').trim().slice(0, 16);
+    if (!name || name === MP_DEFAULT_ROOM_ID) return;
+    const data = this.loadVisitedRoomsLocal();
+    data.rooms = data.rooms.filter(r => r.name !== name);
+    if (data.lastRoomId === name) {
+      data.lastRoomId = data.rooms.length > 0 ? data.rooms[0].name : '';
+    }
+    this.saveVisitedRoomsLocal(data);
+    this.updateVisitedRoomsCountBadge();
+
+    const base = String(window.MP_FIREBASE_DB_URL || '').replace(/\/+$/, '');
+    if (base && typeof fetch === 'function') {
+      const pKey = encodeURIComponent(this.getVisitedRoomsPlayerKey());
+      const rKey = encodeURIComponent(name);
+      fetch(`${base}/mp_user_rooms/${pKey}/${rKey}.json`, { method: 'DELETE' }).catch(() => {});
+    }
+    const ov = document.getElementById('mp-visited-rooms-overlay');
+    if (ov && !ov.classList.contains('hidden')) {
+      this.renderVisitedRoomsList();
+    }
+    if (typeof playSfx === 'function') playSfx('switch');
+  },
+
+  async syncVisitedRoomsFromCloud() {
+    const base = String(window.MP_FIREBASE_DB_URL || '').replace(/\/+$/, '');
+    if (!base || typeof fetch !== 'function') return null;
+    try {
+      const pKey = encodeURIComponent(this.getVisitedRoomsPlayerKey());
+      const res = await this._fetchWithTimeout(`${base}/mp_user_rooms/${pKey}.json`, {}, 4500);
+      if (!res || !res.ok) return null;
+      this._updateServerTimeOffsetFromHeader(res);
+      const obj = await res.json();
+      const local = this.loadVisitedRoomsLocal();
+      const map = new Map();
+      local.rooms.forEach(r => map.set(r.name, { ...r }));
+      if (obj && typeof obj === 'object') {
+        Object.keys(obj).forEach(k => {
+          const item = obj[k];
+          if (!item || typeof item !== 'object') return;
+          const name = String(item.name || decodeURIComponent(k)).trim().slice(0, 16);
+          if (!name) return;
+          const ts = Math.max(0, Number(item.lastVisitedAt) || 0);
+          const vc = Math.max(1, Number(item.visitCount) || 1);
+          const cur = map.get(name);
+          if (!cur) {
+            map.set(name, { name, lastVisitedAt: ts, visitCount: vc });
+          } else {
+            cur.lastVisitedAt = Math.max(cur.lastVisitedAt || 0, ts);
+            cur.visitCount = Math.max(cur.visitCount || 1, vc);
+          }
+        });
+      }
+      const merged = this.saveVisitedRoomsLocal({
+        lastRoomId: local.lastRoomId,
+        rooms: Array.from(map.values())
+      });
+      if (merged.rooms.length > 0 && merged.rooms[0].name !== local.lastRoomId) {
+        merged.lastRoomId = merged.rooms[0].name;
+        this.saveVisitedRoomsLocal(merged);
+      }
+      const roomInput = document.getElementById('mp-room-input');
+      if (roomInput && !this._entryRoomUserEdited) {
+        roomInput.value = this.getDefaultOrRecentRoomId();
+        this.updateEnterButtonLabel();
+      }
+      this.updateVisitedRoomsCountBadge();
+      return merged;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  async fetchLivePlayerCountsForRooms(roomNames) {
+    const names = Array.from(new Set((roomNames || []).map(n => String(n || '').trim().slice(0, 16)).filter(Boolean)));
+    const base = String(window.MP_FIREBASE_DB_URL || '').replace(/\/+$/, '');
+    if (!base || typeof fetch !== 'function') {
+      names.forEach(n => { this._roomLiveCounts[n] = null; });
+      return this._roomLiveCounts;
+    }
+    await Promise.all(names.map(async (roomName) => {
+      try {
+        const rKey = encodeURIComponent(roomName);
+        const res = await this._fetchWithTimeout(`${base}/mp_rooms/${rKey}/players.json`, {}, 4500);
+        if (!res || !res.ok) {
+          this._roomLiveCounts[roomName] = null;
+          return;
+        }
+        this._updateServerTimeOffsetFromHeader(res);
+        const playersObj = await res.json();
+        const serverNow = this._hasServerTimeOffset ? (Date.now() + this._serverTimeOffsetMs) : null;
+        let cnt = 0;
+        if (playersObj && typeof playersObj === 'object') {
+          Object.keys(playersObj).forEach(pid => {
+            const p = playersObj[pid];
+            if (!p || typeof p !== 'object' || typeof p.ts !== 'number') return;
+            const fresh = (serverNow !== null)
+              ? (Math.abs(serverNow - p.ts) <= 24000)
+              : (Math.abs(Date.now() - p.ts) <= 22000);
+            if (fresh) cnt++;
+          });
+        }
+        this._roomLiveCounts[roomName] = cnt;
+      } catch (e) {
+        this._roomLiveCounts[roomName] = null;
+      }
+    }));
+    return this._roomLiveCounts;
+  },
+
+  updateVisitedRoomsCountBadge() {
+    const badge = document.getElementById('mp-visited-rooms-count');
+    if (!badge) return;
+    const { items } = this.getVisitedRoomListWithDefault();
+    badge.textContent = String(Math.max(1, items.length));
+  },
+
+  updateEnterButtonLabel() {
+    const enterBtn = document.getElementById('mp-enter-world-btn');
+    if (!enterBtn) return;
+    const cfg = this.getCharConfig(this.selectedCharId);
+    const roomInput = document.getElementById('mp-room-input');
+    const typed = roomInput ? roomInput.value.trim().slice(0, 16) : '';
+    const targetRoom = typed || this.getDefaultOrRecentRoomId();
+    const safeRoom = this._escapeHtml(targetRoom);
+    const safeChar = this._escapeHtml(cfg.name);
+    const part = _getKoreanParticleRo(cfg.name);
+    enterBtn.innerHTML = `<span class="mp-enter-room-tag">🌐 [${safeRoom}]</span> <span class="mp-enter-char-tag">${safeChar}${part} 입장!</span>`;
+  },
+
+  clearRoomInput() {
+    const roomInput = document.getElementById('mp-room-input');
+    if (!roomInput) return;
+    roomInput.value = '';
+    this._entryRoomUserEdited = true;
+    this.updateEnterButtonLabel();
+    try { roomInput.focus(); } catch (e) {}
+    if (typeof playSfx === 'function') playSfx('switch');
+  },
+
+  _formatRelativeVisitTime(ts, isDefaultPlaceholder) {
+    if (isDefaultPlaceholder || !ts) return '기본 마을';
+    const diff = Math.max(0, Date.now() - ts);
+    if (diff < 60000) return '방금 전';
+    if (diff < 3600000) return `${Math.floor(diff / 60000)}분 전`;
+    if (diff < 86400000) return `${Math.floor(diff / 3600000)}시간 전`;
+    return `${Math.floor(diff / 86400000)}일 전`;
+  },
+
+  renderVisitedRoomsList() {
+    const listEl = document.getElementById('mp-visited-rooms-list');
+    if (!listEl) return;
+    const { lastRoomId, items } = this.getVisitedRoomListWithDefault();
+    this._lastVisitedRenderList = items;
+    const loading = Boolean(this._visitedRoomsLoading);
+
+    listEl.innerHTML = items.map((item, idx) => {
+      const liveCnt = Object.prototype.hasOwnProperty.call(this._roomLiveCounts, item.name)
+        ? this._roomLiveCounts[item.name]
+        : undefined;
+      let onlineHtml = '';
+      if (loading && liveCnt === undefined) {
+        onlineHtml = `<span class="mp-visited-online-pill is-loading">⏳ 인원 확인 중</span>`;
+      } else if (typeof liveCnt === 'number') {
+        onlineHtml = (liveCnt > 0)
+          ? `<span class="mp-visited-online-pill is-live">🟢 ${liveCnt}명 접속 중</span>`
+          : `<span class="mp-visited-online-pill is-empty">⚪ 0명 접속 중</span>`;
+      } else if (loading) {
+        onlineHtml = `<span class="mp-visited-online-pill is-loading">⏳ 확인 중</span>`;
+      } else {
+        onlineHtml = `<span class="mp-visited-online-pill is-empty">⚠️ 오프라인</span>`;
+      }
+
+      const isDefault = item.name === MP_DEFAULT_ROOM_ID;
+      const isRecent = Boolean(lastRoomId && item.name === lastRoomId);
+      const defaultBadge = isDefault
+        ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-200 text-amber-950 font-jua text-[9px] shrink-0">기본</span>`
+        : '';
+      const recentBadge = isRecent
+        ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-200 text-emerald-950 font-jua text-[9px] shrink-0">최근</span>`
+        : '';
+      const deleteBtn = !isDefault
+        ? `<button type="button" aria-label="기록 삭제" onclick="event.stopPropagation(); window.MiracleMultiplayer.onVisitedRoomDeleteClick(${idx});"
+                   class="w-5 h-5 rounded-full bg-slate-200/80 hover:bg-rose-200 text-slate-600 hover:text-rose-800 font-jua text-[10px] leading-none flex items-center justify-center shrink-0">✕</button>`
+        : '';
+      const timeText = this._formatRelativeVisitTime(item.lastVisitedAt, item.isDefaultPlaceholder);
+
+      return `
+        <div role="button" tabindex="0" onclick="window.MiracleMultiplayer.onVisitedRoomCardClick(${idx}, false)"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); window.MiracleMultiplayer.onVisitedRoomCardClick(${idx}, false);}"
+             class="mp-visited-card ${isRecent ? 'is-recent' : ''}">
+          <div class="flex items-center justify-between gap-1.5 min-w-0">
+            <div class="flex items-center gap-1 min-w-0">
+              <span class="text-sm shrink-0">🏠</span>
+              <span class="font-jua text-xs sm:text-sm text-amber-950 truncate">${this._escapeHtml(item.name)}</span>
+              ${recentBadge}${defaultBadge}
+            </div>
+            ${deleteBtn}
+          </div>
+          <div class="flex items-center justify-between gap-1.5 mt-1.5">
+            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+              ${onlineHtml}
+              <span class="text-[10px] font-bold text-slate-500 whitespace-nowrap">${timeText}</span>
+            </div>
+            <button type="button" onclick="event.stopPropagation(); window.MiracleMultiplayer.onVisitedRoomCardClick(${idx}, true)"
+                    class="mc-btn px-2.5 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-jua text-[11px] shrink-0 shadow">
+              입장 ▶
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  },
+
+  onVisitedRoomCardClick(idx, enterNow = false) {
+    const item = this._lastVisitedRenderList && this._lastVisitedRenderList[idx];
+    if (!item || !item.name) return;
+    this.selectVisitedRoom(item.name, enterNow);
+  },
+
+  onVisitedRoomDeleteClick(idx) {
+    const item = this._lastVisitedRenderList && this._lastVisitedRenderList[idx];
+    if (!item || !item.name) return;
+    this.removeVisitedRoom(item.name);
+  },
+
+  selectVisitedRoom(roomName, enterNow = false) {
+    const cleanName = String(roomName || '').trim().slice(0, 16) || MP_DEFAULT_ROOM_ID;
+    const roomInput = document.getElementById('mp-room-input');
+    if (roomInput) roomInput.value = cleanName;
+    this._entryRoomUserEdited = true;
+    this.updateEnterButtonLabel();
+    this.closeVisitedRoomsOverlay();
+    if (enterNow) {
+      this.enterMultiplayerWorld(cleanName);
+    } else {
+      if (typeof playSfx === 'function') playSfx('switch');
+      if (typeof showToast === 'function') {
+        showToast(`🏠 [${cleanName}] 마을을 선택했어요! 캐릭터를 고른 뒤 입장해 보세요!`);
+      }
+    }
+  },
+
+  openVisitedRoomsOverlay() {
+    const ov = document.getElementById('mp-visited-rooms-overlay');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    ov.classList.add('flex');
+    if (typeof playSfx === 'function') playSfx('switch');
+    this.refreshVisitedRoomsOverlay();
+  },
+
+  closeVisitedRoomsOverlay() {
+    const ov = document.getElementById('mp-visited-rooms-overlay');
+    if (ov) {
+      ov.classList.add('hidden');
+      ov.classList.remove('flex');
+    }
+  },
+
+  async refreshVisitedRoomsOverlay() {
+    const seq = ++this._visitedRoomsSeq;
+    this._visitedRoomsLoading = true;
+    this.renderVisitedRoomsList();
+    try {
+      await this.syncVisitedRoomsFromCloud();
+      if (seq !== this._visitedRoomsSeq) return;
+      const { items } = this.getVisitedRoomListWithDefault();
+      await this.fetchLivePlayerCountsForRooms(items.map(it => it.name));
+    } finally {
+      if (seq === this._visitedRoomsSeq) {
+        this._visitedRoomsLoading = false;
+        this.renderVisitedRoomsList();
+      }
     }
   },
 
@@ -668,21 +1092,34 @@ const MiracleMultiplayer = {
     `).join('');
 
     modal.innerHTML = `
-      <div class="mp-entry-card mc-card modal-scroll w-full max-w-2xl rounded-3xl p-3 sm:p-5 text-center flex flex-col max-h-[94dvh] overflow-hidden">
+      <div class="mp-entry-card mc-card modal-scroll relative w-full max-w-2xl rounded-3xl p-3 sm:p-5 text-center flex flex-col max-h-[94dvh] overflow-hidden">
         <div class="mp-entry-header flex items-center justify-between border-b-2 border-amber-300 pb-2 mb-2 shrink-0">
           <div class="text-left min-w-0">
             <span class="inline-block px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950 font-jua text-[10px]">🌐 에피소드 4 오픈월드 협동</span>
-            <h2 class="font-jua text-base sm:text-xl text-amber-950 mt-0.5 truncate">멀티플레이 캐릭터 &amp; 방 입장</h2>
+            <h2 class="font-jua text-base sm:text-xl text-amber-950 mt-0.5 truncate">멀티플레이 캐릭터 &amp; 마을 입장</h2>
           </div>
           <button type="button" onclick="window.MiracleMultiplayer.closeEntryModal()"
                   class="mc-btn px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs shrink-0">닫기 ✕</button>
         </div>
 
         <div class="mp-room-row bg-amber-50/90 border-2 border-amber-300 rounded-2xl p-2 mb-2 text-left shrink-0">
-          <label for="mp-room-input" class="mp-room-label block font-jua text-xs text-amber-900 mb-1">🏠 방 이름<span class="mp-room-label-extra"> (같은 방 이름 입력 시 친구와 연결)</span></label>
-          <input id="mp-room-input" type="text" maxlength="16" value="광릉내1방"
-                 style="user-select: text; -webkit-user-select: text; touch-action: auto;"
-                 class="w-full px-3 py-1.5 rounded-xl border-2 border-amber-400 bg-white font-bold text-slate-900 text-sm" />
+          <div class="mp-room-input-col min-w-0">
+            <label for="mp-room-input" class="mp-room-label block font-jua text-xs text-amber-900 mb-1">✨ 새 마을 만들기<span class="mp-room-label-extra"> (최근 마을 자동 표시 · 새 이름 입력 시 생성)</span></label>
+            <div class="mp-room-input-wrap relative flex items-center">
+              <input id="mp-room-input" type="text" maxlength="16" value="${MP_DEFAULT_ROOM_ID}" placeholder="${MP_DEFAULT_ROOM_ID}"
+                     onkeydown="if(event.key==='Enter'){event.preventDefault(); window.MiracleMultiplayer.enterMultiplayerWorld();}"
+                     style="user-select: text; -webkit-user-select: text; touch-action: auto;"
+                     class="w-full pl-3 pr-7 py-1.5 rounded-xl border-2 border-amber-400 bg-white font-bold text-slate-900 text-sm" />
+              <button type="button" aria-label="마을 이름 지우기"
+                      onclick="window.MiracleMultiplayer.clearRoomInput()"
+                      class="mp-room-clear-btn">✕</button>
+            </div>
+          </div>
+          <button id="mp-open-visited-btn" type="button" onclick="window.MiracleMultiplayer.openVisitedRoomsOverlay()"
+                  class="mp-visited-btn mc-btn px-3 py-1.5 rounded-xl bg-amber-200 hover:bg-amber-300 border-2 border-amber-500/80 text-amber-950 font-jua text-xs sm:text-sm shrink-0">
+            <span class="mp-visited-btn-label">🏘️ 기존 마을 들어가기</span>
+            <span id="mp-visited-rooms-count" class="mp-visited-count-pill">1</span>
+          </button>
         </div>
 
         <div class="mp-char-section text-left mb-2 flex flex-col min-h-0 flex-1">
@@ -714,11 +1151,38 @@ const MiracleMultiplayer = {
 
         <button id="mp-enter-world-btn" type="button" onclick="window.MiracleMultiplayer.enterMultiplayerWorld()"
                 class="mp-enter-btn mc-btn w-full py-2 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-jua text-sm sm:text-lg shadow-lg shrink-0">
-          🌐 갈릴리 탐험가로 입장하기!
+          🌐 [${MP_DEFAULT_ROOM_ID}] 갈릴리 탐험가로 입장!
         </button>
+
+        <div id="mp-visited-rooms-overlay" class="mp-visited-overlay hidden absolute inset-0 z-30 flex-col bg-amber-50/98 backdrop-blur-md p-3 sm:p-4 text-left">
+          <div class="mp-visited-ov-hdr flex items-center justify-between gap-2 pb-2 mb-2 border-b-2 border-amber-300 shrink-0">
+            <div class="min-w-0">
+              <h3 class="font-jua text-sm sm:text-lg text-amber-950 truncate">🏘️ 기존 마을 들어가기</h3>
+              <p class="mp-visited-ov-sub text-[10px] sm:text-xs font-bold text-amber-900/75 truncate">내가 들어갔던 마을과 현재 접속 중인 친구 수를 확인하세요!</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="window.MiracleMultiplayer.refreshVisitedRoomsOverlay()"
+                      class="mc-btn px-2.5 py-1 rounded-xl bg-sky-200 hover:bg-sky-300 text-sky-950 font-jua text-xs">🔄 새로고침</button>
+              <button type="button" onclick="window.MiracleMultiplayer.closeVisitedRoomsOverlay()"
+                      class="mc-btn px-2.5 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs">◀ 돌아가기</button>
+            </div>
+          </div>
+          <div id="mp-visited-rooms-list" class="mp-visited-grid flex-1 min-h-0 overflow-y-auto pr-0.5"></div>
+          <p class="mp-visited-ov-foot text-[10px] sm:text-[11px] font-bold text-amber-900/80 text-center pt-1.5 mt-1 border-t border-amber-200 shrink-0">
+            💡 마을 카드를 누르면 이름이 선택되고, [입장 ▶]을 누르면 선택한 캐릭터로 바로 들어가요!
+          </p>
+        </div>
       </div>
     `;
     document.body.appendChild(modal);
+    const roomInputEl = document.getElementById('mp-room-input');
+    if (roomInputEl && !roomInputEl._mpInputBound) {
+      roomInputEl._mpInputBound = true;
+      roomInputEl.addEventListener('input', () => {
+        this._entryRoomUserEdited = true;
+        this.updateEnterButtonLabel();
+      });
+    }
     const track = document.getElementById('mp-char-track');
     this.bindCharTrackSwipeInteraction(track);
     if (!this._entryLayoutResizeBound) {
@@ -872,7 +1336,7 @@ const MiracleMultiplayer = {
       badge.innerHTML = `
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
         <span id="mp-online-count-text" class="font-jua text-[10px] sm:text-[11px] text-emerald-200 whitespace-nowrap">접속 중 1명</span>
-        <span id="mp-online-room-text" class="text-[10px] text-slate-300 truncate max-w-[68px] sm:max-w-[84px]">· 광릉내1방</span>
+        <span id="mp-online-room-text" class="text-[10px] text-slate-300 truncate max-w-[68px] sm:max-w-[84px]">· ${MP_DEFAULT_ROOM_ID}</span>
         <button type="button" onclick="window.MiracleMultiplayer.exitToOpening()"
                 class="ml-0.5 px-1.5 py-0.5 rounded-full bg-slate-700 hover:bg-slate-600 text-[9px] font-jua text-slate-200 shrink-0">나가기</button>
       `;
@@ -921,7 +1385,7 @@ const MiracleMultiplayer = {
         <button id="mp-harvest-btn" type="button"
                 onpointerdown="event.preventDefault(); event.stopPropagation(); if(window.MiracleMultiplayer){window.MiracleMultiplayer._lastHarvestPtrAt=Date.now(); window.MiracleMultiplayer.performContextAction();}"
                 onclick="if(window.MiracleMultiplayer){if(Date.now()-(window.MiracleMultiplayer._lastHarvestPtrAt||0)<350)return; window.MiracleMultiplayer.performContextAction();}"
-                class="mc-btn pointer-events-auto px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap">
+                class="mc-btn mp-action-btn pointer-events-auto bg-amber-400 hover:bg-amber-300 border-2 border-white text-slate-950 font-jua shadow-2xl">
           🪓 나무 베기 (0/5)
         </button>
       `;
@@ -948,11 +1412,20 @@ const MiracleMultiplayer = {
 
   openEntryModal() {
     const modal = this.ensureEntryModal();
+    this._entryRoomUserEdited = false;
+    this.closeVisitedRoomsOverlay();
+    const roomInput = document.getElementById('mp-room-input');
+    if (roomInput) {
+      roomInput.value = this.getDefaultOrRecentRoomId();
+    }
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    this.updateVisitedRoomsCountBadge();
     this.refreshAllCharacterPortraits();
     this.updateEntryModalLayout();
     this.selectCharacter(this.selectedCharId, { scroll: true, instant: true, silent: true });
+    this.updateEnterButtonLabel();
+    this.syncVisitedRoomsFromCloud();
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => {
         this.updateEntryModalLayout();
@@ -962,6 +1435,7 @@ const MiracleMultiplayer = {
   },
 
   closeEntryModal() {
+    this.closeVisitedRoomsOverlay();
     const modal = document.getElementById('mp-entry-modal');
     if (modal) {
       modal.classList.add('hidden');
@@ -975,7 +1449,8 @@ const MiracleMultiplayer = {
     if (typeof hideMissionGuideBubbleImmediately === 'function') hideMissionGuideBubbleImmediately();
     if (forcedCharId) this.selectCharacter(forcedCharId);
     const roomInput = document.getElementById('mp-room-input');
-    this.roomId = (forcedRoomId || (roomInput ? roomInput.value.trim() : '') || '광릉내1방').slice(0, 16);
+    this.roomId = (forcedRoomId || (roomInput ? roomInput.value.trim() : '') || MP_DEFAULT_ROOM_ID).slice(0, 16) || MP_DEFAULT_ROOM_ID;
+    this.recordVisitedRoom(this.roomId);
     this.closeEntryModal();
 
     const cfg = this.getCharConfig(this.selectedCharId);
@@ -1119,6 +1594,7 @@ const MiracleMultiplayer = {
       window.MiracleMpVillage.closeJournalModal();
       window.MiracleMpVillage.closeBulletinModal();
       if (typeof window.MiracleMpVillage.closeCraftShopModal === 'function') window.MiracleMpVillage.closeCraftShopModal();
+      if (typeof window.MiracleMpVillage.closeGrainShopModal === 'function') window.MiracleMpVillage.closeGrainShopModal();
       if (typeof window.MiracleMpVillage.closeTempleOfferModal === 'function') window.MiracleMpVillage.closeTempleOfferModal();
     }
 
@@ -1619,7 +2095,7 @@ const MiracleMultiplayer = {
             const shopProj = v.PROJECTS[meta.shopId];
             if (shopProj && v.getBuildProgress(meta.shopId).completed) {
               const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(shopProj.pos.x, shopProj.pos.z) : 0.25;
-              return { pos: new THREE.Vector3(shopProj.pos.x, sy, shopProj.pos.z), label: `${shopProj.icon} ${shopProj.name} 납품` };
+              return { pos: new THREE.Vector3(shopProj.pos.x, sy, shopProj.pos.z), label: `${shopProj.icon} ${shopProj.name} 납품`, targetId: meta.shopId };
             }
           }
         }
@@ -1631,31 +2107,31 @@ const MiracleMultiplayer = {
         if (!econ.templeCompleted && econ.availableTalents > 0) {
           const oPos = v.ACTIVITY_SPOTS.temple.offerPos;
           const oy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(oPos.x, oPos.z) : 0.25;
-          return { pos: new THREE.Vector3(oPos.x, oy, oPos.z), label: '⛪ 성전 헌금함' };
+          return { pos: new THREE.Vector3(oPos.x, oy, oPos.z), label: '⛪ 성전 헌금함', targetId: 'temple', useDirectPos: true, colorHex: 0xfacc15 };
         }
         if (v.isActivityUnlocked('farm')) {
           const st = v.farm ? (v.farm.step || 0) : 0;
           if (st === 3 && (v.bag.waterBucket || 0) <= 0) {
             const wPos = v.ACTIVITY_SPOTS.well.pos;
             const wy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(wPos.x, wPos.z) : 0.25;
-            return { pos: new THREE.Vector3(wPos.x, wy, wPos.z), label: '💧 야곱의 우물' };
+            return { pos: new THREE.Vector3(wPos.x, wy, wPos.z), label: '💧 야곱의 우물', targetId: 'well' };
           }
           if (st === 2 && (v.bag.seed || 0) <= 0) {
-            const cs = v.ACTIVITY_SPOTS.craft_shop.interactPos;
-            const cy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(cs.x, cs.z) : 0.25;
-            return { pos: new THREE.Vector3(cs.x, cy, cs.z), label: '🪑 공방 (씨앗 구입)' };
+            const gs = (v.PROJECTS && v.PROJECTS.shop_grain && v.PROJECTS.shop_grain.pos) || { x: -8.3, z: 8.0 };
+            const gy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(gs.x, gs.z) : 0.25;
+            return { pos: new THREE.Vector3(gs.x, gy, gs.z), label: '🌾 곡물 가게 (씨앗 구입)', targetId: 'shop_grain' };
           }
           const fm = v.ACTIVITY_SPOTS.farm.pos;
           const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fm.x, fm.z) : 0.25;
           if (st === 4 && typeof v.getFarmGrowthInfo === 'function') {
             const gi = v.getFarmGrowthInfo();
-            return { pos: new THREE.Vector3(fm.x, fy, fm.z), label: gi.isRipe ? '🌾 황금 밀 수확!' : `🌱 곡식 자람 (${gi.pct}%)` };
+            return { pos: new THREE.Vector3(fm.x, fy, fm.z), label: gi.isRipe ? '🌾 황금 밀 수확!' : `🌱 곡식 자람 (${gi.pct}%)`, targetId: 'farm' };
           }
-          return { pos: new THREE.Vector3(fm.x, fy, fm.z), label: '🌱 5단계 농사 밭' };
+          return { pos: new THREE.Vector3(fm.x, fy, fm.z), label: '🌱 5단계 농사 밭', targetId: 'farm' };
         }
         const bPos = v.BULLETIN_POS;
         const by = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(bPos.x, bPos.z) : 0.25;
-        return { pos: new THREE.Vector3(bPos.x, by, bPos.z), label: '📋 아치문 벽면 게시판' };
+        return { pos: new THREE.Vector3(bPos.x, by, bPos.z), label: '📋 아치문 벽면 게시판', targetId: 'bulletin' };
       }
 
       let fid = v.getNextIncompleteBuildId();
@@ -1663,7 +2139,7 @@ const MiracleMultiplayer = {
       let pr = v.getBuildProgress(fid);
       if ((v.bag.wood > 0 && pr.wood < pr.woodReq) || (v.bag.stone > 0 && pr.stone < pr.stoneReq)) {
         const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(proj.pos.x, proj.pos.z) : 0.25;
-        return { pos: new THREE.Vector3(proj.pos.x, sy, proj.pos.z), label: `${proj.icon} ${proj.name}` };
+        return { pos: new THREE.Vector3(proj.pos.x, sy, proj.pos.z), label: `${proj.icon} ${proj.name}`, targetId: fid };
       }
       // 포커스된 현장 외 다른 미완공 현장에 현재 들고 있는 재료가 필요하면 가장 가까운 현장으로 안내
       if (v.bag.wood > 0 || v.bag.stone > 0) {
@@ -1673,7 +2149,7 @@ const MiracleMultiplayer = {
           if (!cp.completed && ((v.bag.wood > 0 && cp.wood < cp.woodReq) || (v.bag.stone > 0 && cp.stone < cp.stoneReq))) {
             const cProj = v.PROJECTS[cid];
             const cy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(cProj.pos.x, cProj.pos.z) : 0.25;
-            return { pos: new THREE.Vector3(cProj.pos.x, cy, cProj.pos.z), label: `${cProj.icon} ${cProj.name}` };
+            return { pos: new THREE.Vector3(cProj.pos.x, cy, cProj.pos.z), label: `${cProj.icon} ${cProj.name}`, targetId: cid };
           }
         }
       }
@@ -1694,32 +2170,45 @@ const MiracleMultiplayer = {
       if (best) {
         return {
           pos: new THREE.Vector3(best.x, best.y || 0.25, best.z),
-          label: best.kind === 'wood' ? '🪵 가까운 나무' : '🪨 가까운 바위'
+          label: best.kind === 'wood' ? '🪵 가까운 나무' : '🪨 가까운 바위',
+          targetId: best.kind === 'wood' ? 'harvest_wood' : 'harvest_stone',
+          useDirectPos: true,
+          colorHex: best.kind === 'wood' ? 0xd97706 : 0x38bdf8
         };
       }
       const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(proj.pos.x, proj.pos.z) : 0.25;
-      return { pos: new THREE.Vector3(proj.pos.x, sy, proj.pos.z), label: `${proj.icon} ${proj.name}` };
+      return { pos: new THREE.Vector3(proj.pos.x, sy, proj.pos.z), label: `${proj.icon} ${proj.name}`, targetId: fid };
     }
     const site = window.MIRACLE_GRAND_BEDROCK_POS || { x: 63, z: 18 };
     const sy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(site.x, site.z) : 0.25;
-    return { pos: new THREE.Vector3(site.x, sy, site.z), label: '⛰️ 반석 집터' };
+    return { pos: new THREE.Vector3(site.x, sy, site.z), label: '⛰️ 반석 집터', targetId: 'rock_house' };
   },
 
   locateFocusedSite() {
     if (!this.active) return;
     const v = window.MiracleMpVillage;
+    const nav = this.getNavigatorTarget();
+    if (v && nav) {
+      if (nav.useDirectPos && nav.pos && typeof v.locateDirectPosition === 'function') {
+        v.locateDirectPosition(nav.pos, { label: nav.label, colorHex: nav.colorHex || 0xfacc15 });
+        return;
+      }
+      if (nav.targetId && typeof v.locateBuilding === 'function') {
+        const located = v.locateBuilding(nav.targetId);
+        if (located) return;
+      }
+      if (nav.pos && typeof v.locateDirectPosition === 'function') {
+        v.locateDirectPosition(nav.pos, { label: nav.label, colorHex: nav.colorHex || 0xfacc15 });
+        return;
+      }
+    }
     if (v && typeof v.locateBuilding === 'function') {
       if (v.areAllBuildsCompleted()) {
         const econ = v.getEconomySummary();
-        if (!econ.templeCompleted) {
-          v.locateBuilding('temple');
-          return;
-        }
-        v.locateBuilding('bulletin');
+        v.locateBuilding(!econ.templeCompleted ? 'temple' : 'bulletin');
         return;
       }
-      const fid = v.getNextIncompleteBuildId();
-      v.locateBuilding(fid);
+      v.locateBuilding(v.getNextIncompleteBuildId());
       return;
     }
     this.teleportNearRockSite();
@@ -1823,6 +2312,12 @@ const MiracleMultiplayer = {
 
     if (tgt.kind === 'craft_shop' && v) {
       if (typeof v.openCraftShopModal === 'function') v.openCraftShopModal();
+      this.harvestCooldown = 0.25;
+      return;
+    }
+
+    if (tgt.kind === 'grain_shop' && v) {
+      if (typeof v.openGrainShopModal === 'function') v.openGrainShopModal();
       this.harvestCooldown = 0.25;
       return;
     }
@@ -2122,33 +2617,41 @@ const MiracleMultiplayer = {
     }
     wrap.classList.remove('hidden');
     const tgt = this.nearestTarget;
+    const baseCls = 'mc-btn mp-action-btn border-2 font-jua shadow-2xl pointer-events-auto';
     if (tgt.kind === 'bulletin') {
       btn.textContent = (tgt.boardKind === 'tasks') ? '📋 마을 공동 과업 게시판 보기' : '💬 현재 마을 소식 게시판 보기';
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+      btn.className = `${baseCls} bg-amber-300 hover:bg-amber-200 border-white text-slate-950`;
     } else if (tgt.kind === 'craft_shop') {
       btn.textContent = '🪑 [마을살림 공방] 꾸미기·가구·잔치집 구입';
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+      btn.className = `${baseCls} bg-amber-300 hover:bg-amber-200 border-white text-slate-950 animate-pulse`;
+    } else if (tgt.kind === 'grain_shop') {
+      btn.textContent = (tgt.qty > 0)
+        ? `🌾 곡물 가게 (밀단 ${tgt.qty}개 납품 · 씨앗 구입)`
+        : '🌾 곡물 가게 열기 (🌱 밀 씨앗 구입)';
+      btn.className = (tgt.qty > 0)
+        ? `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`
+        : `${baseCls} bg-amber-300 hover:bg-amber-200 border-white text-slate-950`;
     } else if (tgt.kind === 'deliver_build' || tgt.kind === 'deliver') {
       const proj = tgt.project || (v && v.PROJECTS.rock_house);
       const cw = v ? v.bag.wood : this.mission.carryWood;
       const cs = v ? v.bag.stone : this.mission.carryStone;
       btn.textContent = `${proj ? proj.icon : '🏗️'} ${proj ? proj.name : '반석 위'}에 쌓기! (🪵+${cw} 🪨+${cs})`;
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+      btn.className = `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`;
     } else if (tgt.kind === 'deliver_goods') {
       const unitPrice = (v && typeof v.getGoodUnitPrice === 'function') ? v.getGoodUnitPrice(tgt.goodId) : tgt.good.price;
       const isNightShop = Boolean(v && typeof v.isNightTimeNow === 'function' && v.isNightTimeNow());
       const priceTag = (isNightShop && unitPrice !== tgt.good.price) ? `밤 🪙${unitPrice}` : `개당 🪙${unitPrice}`;
       btn.textContent = `${tgt.good.icon} ${tgt.project.name}에 납품하기! (${tgt.qty}개 · ${priceTag})`;
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+      btn.className = `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`;
     } else if (tgt.kind === 'offer_temple') {
       if (tgt.templeCompleted) {
         btn.textContent = '⛪ 예루살렘 대성전 완공 완료!';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-amber-200 border-white text-slate-950`;
       } else {
         btn.textContent = `🪙 성전 헌금하기 (금액 선택 · 보유 🪙${tgt.availableTalents})`;
         btn.className = tgt.canOffer
-          ? 'mc-btn px-5 py-2.5 rounded-2xl bg-yellow-300 hover:bg-yellow-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse'
-          : 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-200 hover:bg-amber-100 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+          ? `${baseCls} bg-yellow-300 hover:bg-yellow-200 border-white text-slate-950 animate-pulse`
+          : `${baseCls} bg-amber-200 hover:bg-amber-100 border-white text-slate-950`;
       }
     } else if (tgt.kind === 'offer_dorcas') {
       const dStatus = tgt.status || tgt.dorcasStatus || 'active';
@@ -2158,43 +2661,43 @@ const MiracleMultiplayer = {
       const dTalents = Number(tgt.availableTalents) || 0;
       if (dStatus === 'healed') {
         btn.textContent = `💝 완치 완료! 다음 도움까지 ${dDays}일 남음`;
-        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-emerald-200 border-2 border-white text-emerald-950 font-jua text-xs sm:text-sm shadow-2xl';
+        btn.className = `${baseCls} bg-emerald-200 border-white text-emerald-950`;
       } else {
         btn.textContent = `💝 도르가 헌금하기 (🪙${dOffered}/${dTarget} · 보유 🪙${dTalents})`;
         btn.className = tgt.canOffer
-          ? 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-400 hover:bg-rose-300 border-2 border-white text-white font-jua text-xs sm:text-sm shadow-2xl animate-pulse'
-          : 'mc-btn px-4 py-2.5 rounded-2xl bg-rose-200 hover:bg-rose-100 border-2 border-white text-rose-950 font-jua text-xs sm:text-sm shadow-2xl';
+          ? `${baseCls} bg-rose-400 hover:bg-rose-300 border-white text-white animate-pulse`
+          : `${baseCls} bg-rose-200 hover:bg-rose-100 border-white text-rose-950`;
       }
     } else if (tgt.kind === 'fish_spot') {
       if (!tgt.unlocked) {
         btn.textContent = '🔒 생선 가게 완공 시 낚시터 해금';
-        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap';
+        btn.className = `${baseCls} bg-slate-300 border-white text-slate-800`;
       } else if (tgt.isNight) {
         btn.textContent = '🌙🎣 갈릴리 밤바다 대어 낚시! (더 빨리 · 2~3마리!)';
-        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 border-2 border-amber-200 text-white font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap animate-pulse';
+        btn.className = `${baseCls} bg-indigo-500 hover:bg-indigo-400 border-amber-200 text-white animate-pulse`;
       } else {
         btn.textContent = '🎣 갈릴리 바다 낚시 시작!';
-        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl max-w-[68vw] whitespace-nowrap';
+        btn.className = `${baseCls} bg-sky-400 hover:bg-sky-300 border-white text-slate-950`;
       }
     } else if (tgt.kind === 'draw_water') {
       btn.textContent = tgt.unlocked
         ? `💧 야곱의 우물 물 긷기 (보유 ${v ? v.bag.waterBucket : 0}/${v ? v.maxCarryWater : 3})`
         : '🔒 곡물 가게 완공 시 농사용 우물 해금';
-      btn.className = `mc-btn px-5 py-2.5 rounded-2xl ${tgt.unlocked ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950' : 'bg-slate-300 text-slate-800'} border-2 border-white font-jua text-sm sm:text-base shadow-2xl`;
+      btn.className = `${baseCls} ${tgt.unlocked ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950' : 'bg-slate-300 text-slate-800'} border-white`;
     } else if (tgt.kind === 'feast_invite') {
       if (tgt.isNight) {
         btn.textContent = '🌙 밤에는 잔치 손님들이 집에서 쉬고 있어요 (낮에 초청!)';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-slate-300 border-white text-slate-800`;
       } else {
         btn.textContent = tgt.activeNow
           ? `🎊 더 많은 이웃 추가 초청하기 (🪙${tgt.cost || 20})`
           : `🎊 잔치집에 이웃 사람들 초청하기! (🪙${tgt.cost || 20})`;
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-rose-400 hover:bg-rose-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+        btn.className = `${baseCls} bg-rose-400 hover:bg-rose-300 border-white text-slate-950 animate-pulse`;
       }
     } else if (tgt.kind === 'farm_plot') {
       if (!tgt.unlocked) {
         btn.textContent = '🔒 곡물 가게 완공 시 5단계 농사 해금';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-slate-300 border-white text-slate-800`;
       } else {
         const sub = tgt.subProgress || 0;
         const gi = (v && typeof v.getFarmGrowthInfo === 'function') ? v.getFarmGrowthInfo() : { isRipe: true, pct: 100, remainSec: 0 };
@@ -2204,55 +2707,55 @@ const MiracleMultiplayer = {
         const labels = [
           `🪨 밭 돌 골라내기 (${sub}/3)`,
           `🌿 가시 넝쿨 치우기 (${sub}/3)`,
-          (v && v.bag.seed > 0) ? `🌱 씨앗 심기 (${sub}/3 · 씨앗 ${v.bag.seed})` : '🪑 마을살림 공방에서 밀 씨앗을 구입해 오세요!',
+          (v && v.bag.seed > 0) ? `🌱 씨앗 심기 (${sub}/3 · 씨앗 ${v.bag.seed})` : '🌾 곡물 가게에서 밀 씨앗을 구입해 오세요!',
           (v && v.bag.waterBucket > 0) ? `💧 우물 물주기 (${sub}/3 · 물 ${v.bag.waterBucket})` : '💧 야곱의 우물에서 물을 길어 오세요!',
           step4Label
         ];
         btn.textContent = labels[tgt.step] || labels[0];
         btn.className = (tgt.step === 4 && !gi.isRipe)
-          ? 'mc-btn px-5 py-2.5 rounded-2xl bg-lime-200 border-2 border-white text-slate-900 font-jua text-sm sm:text-base shadow-2xl'
-          : 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+          ? `${baseCls} bg-lime-200 border-white text-slate-900`
+          : `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950`;
       }
     } else if (tgt.kind === 'sheep_scatter_dropoff') {
       btn.textContent = `🐑 언덕 위 목자에게 데려다 주기! (${tgt.count || 1}마리)`;
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-emerald-400 hover:bg-emerald-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-pulse';
+      btn.className = `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`;
     } else if (tgt.kind === 'sheep_scatter_catch') {
       const leadCnt = tgt.leadingCount || 0;
       const maxLead = tgt.maxLead || 4;
       if (leadCnt >= maxLead) {
         btn.textContent = `🐑 최대 ${maxLead}마리 인솔 중! 언덕 위 목자에게 데려가세요`;
-        btn.className = 'mc-btn px-4 py-2.5 rounded-2xl bg-amber-200 border-2 border-white text-slate-900 font-jua text-xs sm:text-sm shadow-2xl';
+        btn.className = `${baseCls} bg-amber-200 border-white text-slate-900`;
       } else {
         btn.textContent = `🐑 길 잃은 양 부르기! (인솔 ${leadCnt}/${maxLead})`;
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl animate-bounce';
+        btn.className = `${baseCls} bg-amber-300 hover:bg-amber-200 border-white text-slate-950 animate-bounce`;
       }
     } else if (tgt.kind === 'sheep_care') {
       if (!tgt.unlocked) {
         btn.textContent = tgt.careKind === 'milk' ? '🔒 양젖 가게 완공 시 해금' : '🔒 옷가게 완공 시 해금';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-300 border-2 border-white text-slate-800 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-slate-300 border-white text-slate-800`;
       } else if (tgt.isNight && tgt.careKind === 'milk') {
         btn.textContent = '🌙💤 잠든 양 (낮에 양젖 짜기 가능)';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-700 border-2 border-slate-300 text-slate-100 font-jua text-xs sm:text-sm shadow-2xl';
+        btn.className = `${baseCls} bg-slate-700 border-slate-300 text-slate-100`;
       } else if (tgt.sheep && tgt.sheep.cooldown > 0) {
         btn.textContent = `🐑 쉬는 중 (${Math.ceil(tgt.sheep.cooldown)}초)`;
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-slate-200 border-2 border-white text-slate-700 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-slate-200 border-white text-slate-700`;
       } else if (tgt.isNight && tgt.careKind === 'wool') {
         btn.textContent = tgt.nightWait
           ? '🌙 조심조심 깎는 중...'
           : `🌙🧶 잠든 양털 천천히 깎기 (${tgt.nightHits || 0}/3)`;
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-indigo-400 hover:bg-indigo-300 border-2 border-white text-slate-950 font-jua text-xs sm:text-sm shadow-2xl';
+        btn.className = `${baseCls} bg-indigo-400 hover:bg-indigo-300 border-white text-slate-950`;
       } else {
         btn.textContent = tgt.careKind === 'milk' ? '🥛 신선한 양젖 짜기!' : '🧶 포근한 양털 깎기!';
-        btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+        btn.className = `${baseCls} bg-amber-300 hover:bg-amber-200 border-white text-slate-950`;
       }
     } else if (tgt.kind === 'wood') {
       const done = tgt.node.maxHp - tgt.node.hp;
       btn.textContent = `🪓 나무 도끼질 (${done}/5)`;
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+      btn.className = `${baseCls} bg-amber-400 hover:bg-amber-300 border-white text-slate-950`;
     } else {
       const done = tgt.node.maxHp - tgt.node.hp;
       btn.textContent = `⛏️ 바위 돌 캐기 (${done}/5)`;
-      btn.className = 'mc-btn px-5 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 border-2 border-white text-slate-950 font-jua text-sm sm:text-base shadow-2xl';
+      btn.className = `${baseCls} bg-sky-400 hover:bg-sky-300 border-white text-slate-950`;
     }
     btn.classList.add('pointer-events-auto');
   },
