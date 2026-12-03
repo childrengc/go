@@ -3204,6 +3204,8 @@
       padding: 18px 26px;
     }
     .mp-jn-illus {
+      width: 100%;
+      height: 100%;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -3213,6 +3215,55 @@
       width: 100%;
       height: 100%;
       display: block;
+    }
+    .mp-jn-illus.mp-jn-illus-25d {
+      position: relative;
+      overflow: hidden;
+      border-radius: inherit;
+    }
+    .mp-jn-illus-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      filter: drop-shadow(0 3px 5px rgba(69, 26, 3, 0.22));
+    }
+    .mp-jn-stage-temple {
+      background: linear-gradient(180deg, #bae6fd 0%, #fef3c7 100%);
+      border: 1.5px solid #c2955a;
+      border-radius: 10px;
+    }
+    .mp-jn-stage-dorcas {
+      background: linear-gradient(180deg, #fdf2f8 0%, #fef3c7 100%);
+      border: 1.5px solid #db2777;
+      border-radius: 10px;
+    }
+    .mp-jn-stage-banner {
+      background: linear-gradient(180deg, #dbeafe 0%, #fef9c3 68%, #d9e5b2 100%);
+      border: 1.5px solid #c2955a;
+      border-radius: 12px;
+    }
+    .mp-jn-stage-fishing {
+      background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+      border: 1.5px solid #7dd3fc;
+      border-radius: 10px;
+    }
+    .mp-jn-stage-farm {
+      background: linear-gradient(180deg, #ecfccb 0%, #d9f99d 100%);
+      border: 1.5px solid #bef264;
+      border-radius: 10px;
+    }
+    .mp-jn-stage-pasture {
+      background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+      border: 1.5px solid #86efac;
+      border-radius: 10px;
+    }
+    .mp-jn-stage-night {
+      background: radial-gradient(circle at 50% 42%, #312e81 0%, #0f172a 100%);
+      border: 1.5px solid #475569;
+      border-radius: 10px;
     }
     .mp-jn-decor-grid {
       display: grid;
@@ -3843,6 +3894,7 @@
     .mp-shop-card-tag.is-buyable { background: #fde047; color: #713f12; border: 1px solid #eab308; }
     .mp-shop-card-tag.is-locked { background: #e2e8f0; color: #475569; }
     .mp-shop-card-art {
+      position: relative;
       flex: 1;
       min-height: 0;
       width: 100%;
@@ -3851,12 +3903,77 @@
       justify-content: center;
       overflow: hidden;
     }
-    .mp-shop-card-art svg {
+    .mp-shop-card-art svg,
+    .mp-shop-card-art img.mp-shop-art-img {
       width: 100%;
       height: 100%;
       max-height: 100%;
       object-fit: contain;
       display: block;
+    }
+    .mp-shop-art-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      padding: 3px;
+      background: radial-gradient(circle at 50% 62%, #fffbeb 0%, #fef3c7 100%);
+      border: 1.5px solid rgba(217, 155, 67, 0.45);
+      overflow: hidden;
+    }
+    .mp-shop-art-stage.is-night-stage {
+      background: radial-gradient(circle at 50% 44%, #334155 0%, #0f172a 100%);
+      border-color: #f97316;
+    }
+    .mp-shop-art-stage.is-grain-stage {
+      background: radial-gradient(circle at 50% 62%, #fefce8 0%, #ecfccb 100%);
+      border-color: rgba(132, 204, 22, 0.55);
+    }
+    .mp-shop-art-stage.is-free-stage {
+      background: radial-gradient(circle at 50% 62%, #f0f9ff 0%, #bae6fd 100%);
+      border-color: rgba(14, 165, 233, 0.55);
+    }
+    .mp-shop-art-img {
+      filter: drop-shadow(0 4px 6px rgba(69, 26, 3, 0.22));
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+    .mp-shop-art-stage.is-night-stage .mp-shop-art-img {
+      filter: drop-shadow(0 0 8px rgba(251, 146, 60, 0.42));
+    }
+    .mp-shop-card.is-selected .mp-shop-art-img,
+    .mp-shop-detail-art .mp-shop-art-img {
+      filter: drop-shadow(0 6px 10px rgba(69, 26, 3, 0.28));
+    }
+    .mp-shop-art-chip {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      padding: 1px 6px;
+      border-radius: 9999px;
+      font-family: 'Jua', sans-serif;
+      font-size: 9.5px;
+      line-height: 1.2;
+      background: rgba(255, 251, 235, 0.92);
+      color: #78350f;
+      border: 1px solid rgba(180, 83, 9, 0.45);
+      pointer-events: none;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+      white-space: nowrap;
+    }
+    .mp-shop-art-stage.is-night-stage .mp-shop-art-chip {
+      background: rgba(254, 215, 170, 0.94);
+      color: #7c2d12;
+      border-color: #ea580c;
+    }
+    .mp-grain-deliver-art .mp-shop-art-chip {
+      display: none;
+    }
+    .mp-shop-mobile-port .mp-grain-seed-card.is-free-card .mp-shop-art-chip {
+      display: none;
     }
     .mp-shop-card-name {
       font-family: 'Jua', sans-serif;
@@ -3967,18 +4084,20 @@
       text-overflow: ellipsis;
     }
     .mp-shop-detail-art {
+      position: relative;
       flex: 1;
       min-height: 64px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 6px;
+      padding: 4px;
       border-radius: 14px;
       background: linear-gradient(180deg, #fffdf5 0%, #fef3c7 100%);
       border: 1.5px solid #f3d28f;
       overflow: hidden;
     }
-    .mp-shop-detail-art svg {
+    .mp-shop-detail-art svg,
+    .mp-shop-detail-art img.mp-shop-art-img {
       width: 100%;
       height: 100%;
       max-height: 100%;
@@ -4276,18 +4395,21 @@
       flex: 1;
     }
     .mp-grain-deliver-art {
+      position: relative;
       width: 66px;
       height: 54px;
       border-radius: 12px;
       background: #ffffff;
       border: 1.5px solid #f59e0b;
-      padding: 3px;
+      padding: 2px;
       flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
+      overflow: hidden;
     }
-    .mp-grain-deliver-art svg {
+    .mp-grain-deliver-art svg,
+    .mp-grain-deliver-art img.mp-shop-art-img {
       width: 100%;
       height: 100%;
       object-fit: contain;
@@ -4339,6 +4461,7 @@
       overflow: hidden;
     }
     .mp-grain-seed-card-art {
+      position: relative;
       flex: 1;
       min-height: 46px;
       display: flex;
@@ -4346,10 +4469,11 @@
       justify-content: center;
       background: linear-gradient(180deg, #fefce8 0%, #f7fee7 100%);
       border-radius: 10px;
-      padding: 4px;
+      padding: 3px;
       overflow: hidden;
     }
-    .mp-grain-seed-card-art svg {
+    .mp-grain-seed-card-art svg,
+    .mp-grain-seed-card-art img.mp-shop-art-img {
       width: 100%;
       height: 100%;
       max-height: 112px;
@@ -4834,7 +4958,7 @@
                   onclick="if(typeof openGameChangelogModal==='function') openGameChangelogModal();"
                   title="업데이트 기록 보기"
                   class="absolute left-0 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-amber-900/10 hover:bg-amber-900/20 text-amber-900/80 hover:text-amber-950 font-jua text-[10px] sm:text-[11px] leading-none transition-colors cursor-pointer">
-            v3.21.0
+            v3.29.0
           </button>
           <p class="opening-footer font-jua text-amber-900/75 tracking-wide">
             광릉내 재림교회 어린이부
@@ -5330,7 +5454,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.28.3</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.29.0</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -5340,14 +5464,37 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.28.3) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.29.0) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.28.3)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.29.0)</h3>
 
           <div class="rounded-2xl bg-amber-100/75 border-2 border-amber-400 p-3 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-jua text-amber-950 text-sm">[v3.28.3]</span>
+              <span class="font-jua text-amber-950 text-sm">[v3.29.0]</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 온라인 「마을살림 공방」·「🌾 곡물 가게」 2.5D 아이소메트릭 상점 고도화 &amp; 개편, 월드맵 첫 시작 에피소드 바로 시작 · 야간 풍랑 제거</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🎨 공방 · 곡물 가게 실제 3D 에셋 2.5D 아이소메트릭 스튜디오 고도화</b>: 기존 2D SVG 대신 공유 Three.js WebGL 오프스크린 스튜디오(<code>WebGLRenderTarget</code> · <code>OrthographicCamera</code> · <code>_renderShop25DSnapshot</code>)로 실제 게임 3D 모델(화로·화분·거목/돌벤치/천막·잔치집/이웃 초청·실내 가구·밀단/씨앗 자루/보물상자)을 8각 디오라마 기단과 낮/밤 전용 조명, 버텍스 밀착 프레이밍으로 고해상도 PNG 캐시 렌더링하고(WebGL 불가 시 2D SVG 자동 폴백), 데스크톱·모바일 가로/세로 비율에 맞춰 자동 크기 조정됩니다.</li>
+              <li><b>🪑 「마을살림 공방」 5탭 그림 카드 상점 개편 &amp; 「🌾 곡물 가게」 씨앗 이관·신설</b>: 공방을 5개 테마 탭(화로 거리·테라코타 꽃길·은혜의 거목·잔치집 증축·실내 가구) 선반 진열대 + 상세 카운터 + 페이지 넘김/스와이프 무스크롤 UI로 전면 개편하고, 밀 씨앗 구매(낱개·3개 묶음·무료 지원)와 수확 밀단 납품을 전용 <code>🌾 곡물 가게</code> 모달(<code>#mp-grain-shop-modal</code>)로 통합했으며 상점 열림 시 모바일 HUD 간섭을 차단했습니다.</li>
+              <li><b>🗺️ 월드맵 첫 시작 에피소드 바로 시작 &amp; EP4 스테이지 선택창 야간 풍랑 제거</b>: 클리어·완주 기록이 없는 첫 시작 에피소드는 스테이지 선택창을 띄우지 않고 즉시 1스테이지로 시작하도록 개선하고(<code>shouldSkipEpisodeStageSelectModal</code>), EP4 스테이지 선택창 및 판정 조건에서 야간 풍랑(<code>main1_storm_night</code>) 항목을 제거했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.28.4]</span>
+            </div>
+            <p class="font-bold text-slate-800">헤롯 성전·상점·반석 집·다락방 계단 솔리드 코어 보강, 저프레임 수직 스윕 착지 &amp; 싱글 성전 턱벽 충돌 확장</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🧱 전 계단 <code>wallOnly</code> 내부 솔리드 코어 &amp; 수직 스윕 착지</b>: 성전 전면 10단·안뜰·니카노르·후면 계단과 상점거리·반석 집·마가의 다락방·가버나움 계단 하부 빈 공간을 <code>wallOnly</code> 솔리드 코어로 채우고 낙하 수직 스윕 착지를 적용해 계단 및 개체 안으로 빠지는 현상을 차단했습니다.</li>
+              <li><b>🏛️ 싱글 헤롯 성전 계단 턱벽 충돌 확장</b>: 전면 3단 계단 양옆 턱벽(±4.48m)이 충돌 박스(±4.2m) 밖으로 삐져나오던 범위를 ±4.55m로 넓혔습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.28.3]</span>
             </div>
             <p class="font-bold text-slate-800">EP4 온라인 공방·마을 일지·곡물 가게 SVG 모서리 돌출 클리핑 수정 &amp; 상점·반석 집·성전 계단 뒤편 급상승 물리 버그 해결</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
@@ -5879,9 +6026,9 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.28.3 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.29.0 캐시 강제 갱신 및 13개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.28.3';
+    window.GAME_VERSION = '3.29.0';
     window.GAME_BUILD_DATE = '2026-12-03';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
@@ -5905,23 +6052,23 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.28.3"></script>
-  <script src="core.js?v=3.28.3"></script>
-  <script src="ep1_noah.js?v=3.28.3"></script>
-  <script src="ep2_exodus.js?v=3.28.3"></script>
-  <script src="ep3_david_base.js?v=3.28.3"></script>
-  <script src="ep3_david_st1_2.js?v=3.28.3"></script>
-  <script src="ep3_david_st3_end.js?v=3.28.3"></script>
-  <script src="ep4_miracle_base.js?v=3.28.3"></script>
-  <script src="ep4_miracle_assets.js?v=3.28.3"></script>
-  <script src="ep4_miracle_world.js?v=3.28.3"></script>
-  <script src="ep4_miracle_stages.js?v=3.28.3"></script>
-  <script src="ep4_multiplayer.js?v=3.28.3"></script>
-  <script src="ep4_mp_village.js?v=3.28.3"></script>
+  <script src="game_catalog.js?v=3.29.0"></script>
+  <script src="core.js?v=3.29.0"></script>
+  <script src="ep1_noah.js?v=3.29.0"></script>
+  <script src="ep2_exodus.js?v=3.29.0"></script>
+  <script src="ep3_david_base.js?v=3.29.0"></script>
+  <script src="ep3_david_st1_2.js?v=3.29.0"></script>
+  <script src="ep3_david_st3_end.js?v=3.29.0"></script>
+  <script src="ep4_miracle_base.js?v=3.29.0"></script>
+  <script src="ep4_miracle_assets.js?v=3.29.0"></script>
+  <script src="ep4_miracle_world.js?v=3.29.0"></script>
+  <script src="ep4_miracle_stages.js?v=3.29.0"></script>
+  <script src="ep4_multiplayer.js?v=3.29.0"></script>
+  <script src="ep4_mp_village.js?v=3.29.0"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.28.3';
+      const EXPECTED = window.GAME_VERSION || '3.29.0';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
         'catalog', 'core', 'ep1_noah', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',

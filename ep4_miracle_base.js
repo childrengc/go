@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.28.3';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.29.0';
 window.EP4_VOICE_VOLUME = 0.75;
 window.EP4_VOICE_CONFIG = window.EP4_VOICE_CONFIG || {
   mode: 'auto', // 'auto' | 'manifest'
@@ -3834,21 +3834,43 @@ function addWalkableUpperRoomHouse(cx, cz) {
     const railTop = sh + 0.46;
     const railMesh = createLowPolyMesh(createOrganicBoxGeo(0.24, railTop, stepDepth + 0.06, seed + 70 + s, 0.03, 0.98, 1), trimCol, railLocalX, railTop * 0.5, sz, false);
     staticGrp.add(stepMesh, railMesh);
-    const padR = Math.max(stairW, stepDepth) * 0.58;
+    const halfDepth = stepDepth * 0.56;
+    const stepMinZ = (s === stepCount)
+      ? Math.min(cz + sz - halfDepth, cz - d * 0.5 + 1.20)
+      : (cz + sz - halfDepth);
+    const stepMaxZ = cz + sz + halfDepth;
     platforms.push({
-      minX: cx + stairLocalX - padR,
-      maxX: cx + stairLocalX + padR,
-      minZ: cz + sz - padR,
-      maxZ: cz + sz + padR,
+      minX: cx + stairLocalX - stairW * 0.52,
+      maxX: cx + stairLocalX + stairW * 0.48,
+      minZ: stepMinZ,
+      maxZ: stepMaxZ,
       topY: by + sh
     });
+    platforms.push({
+      minX: cx + railLocalX - 0.14,
+      maxX: cx + railLocalX + 0.14,
+      minZ: stepMinZ,
+      maxZ: stepMaxZ,
+      topY: by + railTop,
+      wallOnly: true
+    });
+    if (s >= 2) {
+      platforms.push({
+        minX: cx + stairLocalX - stairW * 0.52,
+        maxX: cx + stairLocalX + stairW * 0.48,
+        minZ: cz - d * 0.5 - 0.15,
+        maxZ: stepMaxZ - 0.08,
+        topY: by + (h1 / stepCount) * (s - 1) - 0.05,
+        wallOnly: true
+      });
+    }
   }
   // 2층 계단 최상단 착지 패드
   platforms.push({
     minX: cx + w * 0.5 - 0.6,
-    maxX: cx + w * 0.5 + stairW + 0.2,
+    maxX: cx + stairLocalX + stairW * 0.55,
     minZ: cz - d * 0.5 - 0.2,
-    maxZ: cz - d * 0.5 + 2.4,
+    maxZ: cz - d * 0.5 + 1.35,
     topY: by + h1 + 0.16
   });
 
@@ -4194,20 +4216,42 @@ function addCapernaumParalyticHouse(cx, cz) {
     const railTop = sh + 0.46;
     const railMesh = createLowPolyMesh(createOrganicBoxGeo(0.24, railTop, stepDepth + 0.08, seed + 220 + s, 0.03, 0.98, 1), trimCol, railLocalX, railTop * 0.5, sz, false);
     staticGrp.add(stepMesh, railMesh);
-    const padR = Math.max(stairW, stepDepth) * 0.58;
+    const halfDepth = stepDepth * 0.56;
+    const stepMinZ = (s === stepCount)
+      ? Math.min(cz + sz - halfDepth, cz - d * 0.5 + 1.20)
+      : (cz + sz - halfDepth);
+    const stepMaxZ = cz + sz + halfDepth;
     platforms.push({
-      minX: cx + stairLocalX - padR,
-      maxX: cx + stairLocalX + padR,
-      minZ: cz + sz - padR,
-      maxZ: cz + sz + padR,
+      minX: cx + stairLocalX - stairW * 0.52,
+      maxX: cx + stairLocalX + stairW * 0.48,
+      minZ: stepMinZ,
+      maxZ: stepMaxZ,
       topY: by + sh
     });
+    platforms.push({
+      minX: cx + railLocalX - 0.14,
+      maxX: cx + railLocalX + 0.14,
+      minZ: stepMinZ,
+      maxZ: stepMaxZ,
+      topY: by + railTop,
+      wallOnly: true
+    });
+    if (s >= 2) {
+      platforms.push({
+        minX: cx + stairLocalX - stairW * 0.52,
+        maxX: cx + stairLocalX + stairW * 0.48,
+        minZ: cz - d * 0.5 - 0.15,
+        maxZ: stepMaxZ - 0.08,
+        topY: by + (h / stepCount) * (s - 1) - 0.05,
+        wallOnly: true
+      });
+    }
   }
   platforms.push({
     minX: cx + w * 0.45 - 1.25,
-    maxX: cx + w * 0.45 + 1.25,
-    minZ: cz - d * 0.25 - 1.25,
-    maxZ: cz - d * 0.25 + 1.25,
+    maxX: cx + stairLocalX + stairW * 0.55,
+    minZ: cz - d * 0.5 - 0.15,
+    maxZ: cz - d * 0.5 + 1.55,
     topY: by + h + 0.05
   });
 

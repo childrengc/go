@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.28.3';
+window.__GAME_BUILD_VERSIONS__.core = '3.29.0';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -3983,14 +3983,9 @@ function openEpisodeStageSelectModal(epKey) {
 
   btnsEl.innerHTML = '';
   if (epKey === 'miracle') {
-    const nightStormCleared = Boolean(
-      (typeof miracleCollectedIds !== 'undefined' && miracleCollectedIds && typeof miracleCollectedIds.has === 'function' && miracleCollectedIds.has('mir_storm')) ||
-      allMiracleUnlocked
-    );
     const miracleItems = [
       { id: 'openworld', label: '🌿 오픈월드 탐험 시작', stageNum: 0, isEnding: false, unlocked: true, cleared: allMiracleUnlocked },
       { id: 'main1_galilee', label: '⛵ 스테이지 1 : 깊은 곳으로!', stageNum: 1, isEnding: false, unlocked: true, cleared: (prog.maxClearedStage >= 1) || allMiracleUnlocked },
-      { id: 'main1_storm_night', label: '🌙 스테이지 1 (야간) : 갈릴리 밤 풍랑', stageNum: 1, isEnding: false, isNightVariant: true, unlocked: true, cleared: nightStormCleared },
       { id: 'main2_loaves', label: '🐟 스테이지 2 : 오병이어의 기적', stageNum: 2, isEnding: false, unlocked: allMiracleUnlocked || (prog.maxClearedStage >= 1), cleared: (prog.maxClearedStage >= 2) || allMiracleUnlocked },
       { id: 'main3_cross', label: '✝️ 스테이지 3 : 십자가의 길', stageNum: 3, isEnding: false, unlocked: allMiracleUnlocked || (prog.maxClearedStage >= 2), cleared: (prog.maxClearedStage >= 3) || allMiracleUnlocked },
       { id: 'main4_tomb', label: '🌅 스테이지 4 : 빈 무덤 부활', stageNum: 4, isEnding: false, unlocked: allMiracleUnlocked || (prog.maxClearedStage >= 3), cleared: (prog.maxClearedStage >= 4) || allMiracleUnlocked },
@@ -4004,9 +3999,7 @@ function openEpisodeStageSelectModal(epKey) {
           ? 'mc-btn w-full py-2 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-jua text-sm flex items-center justify-between'
           : (item.id === 'openworld'
             ? 'mc-btn w-full py-2 px-4 rounded-2xl bg-sky-500 hover:bg-sky-400 text-white font-jua text-sm flex items-center justify-between'
-            : (item.isNightVariant
-              ? 'mc-btn w-full py-2 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-jua text-sm flex items-center justify-between'
-              : 'mc-btn w-full py-2 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-jua text-sm flex items-center justify-between'));
+            : 'mc-btn w-full py-2 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-jua text-sm flex items-center justify-between');
         btn.innerHTML = `
           <span>${item.label}</span>
           <span class="text-xs px-2 py-0.5 rounded-full ${item.cleared ? 'bg-white/25 text-white' : 'bg-amber-300 text-slate-950'}">
@@ -4637,6 +4630,29 @@ window.handleOpeningIdentityInput = function () {
   updateOpeningLogoState(true);
 };
 
+function shouldSkipEpisodeStageSelectModal(epKey) {
+  if (typeof isAllEpisodesThroughEp4Completed === 'function' && isAllEpisodesThroughEp4Completed()) {
+    return false;
+  }
+  if (typeof isEpisodeClearedForUnlock === 'function' && isEpisodeClearedForUnlock(epKey)) {
+    return false;
+  }
+  const prog = (playerProgressData && playerProgressData[epKey])
+    ? playerProgressData[epKey]
+    : { maxClearedStage: 0, completed: false, certIssued: false };
+  if (prog.completed || prog.certIssued || (prog.maxClearedStage || 0) > 0) {
+    return false;
+  }
+  if (epKey === 'miracle') {
+    const allMiracleUnlocked = Boolean(
+      (typeof miracleAscensionSeen !== 'undefined' && miracleAscensionSeen) ||
+      (typeof isMiracleAllStagesUnlocked === 'function' && isMiracleAllStagesUnlocked())
+    );
+    if (allMiracleUnlocked) return false;
+  }
+  return true;
+}
+
 function launchEpisode(ep) {
   const lockState = getEpisodeLockState(ep);
   if (lockState.locked) {
@@ -4646,6 +4662,13 @@ function launchEpisode(ep) {
   }
 
   playSfx('switch');
+  if (shouldSkipEpisodeStageSelectModal(ep)) {
+    closeEpisodeStageSelectModal();
+    currentEpisode = ep;
+    openScreen(null);
+    startVoxelGame(currentMode, 1, false);
+    return;
+  }
   openEpisodeStageSelectModal(ep);
 }
 
@@ -10105,9 +10128,10 @@ function initEngine(skipInitialPreview = false) {
 
       const forcedWalkSpd = Number(window.__ep4ForcedWalkSpeed) || 0;
       if (!ladderHandled) {
+        const prevY = playerPos.y;
         playerVelY -= 24 * dt;
         playerPos.y += playerVelY * dt;
-        const floorY = getSupportHeight(playerPos.x, playerPos.z, playerPos.y);
+        const floorY = getSupportHeight(playerPos.x, playerPos.z, (playerVelY <= 0) ? Math.max(playerPos.y, prevY) : playerPos.y);
         if (playerPos.y <= floorY) {
           playerPos.y = floorY;
           playerVelY = 0;

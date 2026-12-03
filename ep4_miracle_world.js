@@ -4,7 +4,7 @@
 // - 계단으로 건물 2층 등반 후 인접한 옆 건물 옥상·2층으로 점프 이동할 수 있는 근접 마을 배치
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_world = '3.28.3';
+window.__GAME_BUILD_VERSIONS__.ep4_world = '3.29.0';
 
 window.miracleOpenWorldIntroFlyover = {
   active: false,
@@ -1932,8 +1932,8 @@ function buildLowPolyJerusalemTempleComplex() {
       maxZ: cz + 8.3
     },
     {
-      minX: cx - 4.2,
-      maxX: cx + 4.2,
+      minX: cx - 4.55,
+      maxX: cx + 4.55,
       minZ: cz - 10.0,
       maxZ: cz - 7.9
     }

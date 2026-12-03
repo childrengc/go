@@ -18,7 +18,36 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.28.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.29.0)
+
+### [v3.29.0] - 2026-12-03 (`Minor` · 개발 폴더 전용)
+- **EP4 온라인 「마을살림 공방」 · 「🌾 곡물 가게」 실제 3D 에셋 2.5D 아이소메트릭 스튜디오 고도화 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js), [index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html))**:
+  - 기존 2D SVG 일러스트 대신 게임의 공유 Three.js WebGL `renderer`와 `THREE.WebGLRenderTarget`(`576×456`) + `OrthographicCamera`를 사용해 실제 게임 3D 모델(화로·화분·거목/돌벤치/천막·잔치집/이웃 초청·실내 가구·밀단/씨앗 자루/보물상자)을 8각 디오라마 기단과 낮/밤 전용 스튜디오 조명, 실제 메쉬 버텍스 기준 밀착 프레이밍으로 `320×253` 고해상도 PNG로 오프스크린 렌더링·캐시합니다 (`_renderShop25DSnapshot`, `_buildShopPreviewModel`, `_buildGrainPreviewModel`, `getShopItemArtHtml`, `getGrainShopArtHtml`).
+  - WebGL 또는 `renderer`를 사용할 수 없는 환경에서는 기존 2D SVG(`getShopItemSvg`, `getGrainShopSvg`)로 자동 폴백되며, 데스크톱·모바일 가로/세로 비율에 맞춰 자동 크기 조정되고 소형 정사각형 아이콘(`wheat_deliver`, 모바일 세로 무료 지원 카드)에서는 상단 칩 겹침을 방지했습니다.
+- **EP4 온라인 「마을살림 공방」 5탭 그림 카드 상점 개편 & 「🌾 곡물 가게」 씨앗 이관·신설 ([ep4_mp_village.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_mp_village.js), [ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js), [core.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/core.js), [index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html))**:
+  - 마을살림 공방을 5개 테마 탭(화로 거리·테라코타 꽃길·은혜의 거목·잔치집 증축·실내 가구) 선반 진열대 + 상세 카운터 + 좌우 페이지 넘김/스와이프 무스크롤 상점(`#mp-craft-shop-modal`)으로 전면 개편했습니다.
+  - 밀 씨앗 구매(낱개·3개 묶음·무자본 무료 지원)를 공방에서 분리해 수확 밀단 납품과 한 화면에 통합한 전용 `🌾 곡물 가게` 모달(`#mp-grain-shop-modal`)을 신설하고, `core.js`의 `syncOverlayModalBodyClass()`에 상점 모달 열림 시 모바일 HUD 숨김을 연동했습니다.
+- **월드맵 첫 시작 에피소드 바로 시작 & EP4 스테이지 선택창 야간 풍랑 제거 ([core.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/core.js))**:
+  - 클리어·완주 기록이 없는 첫 시작 에피소드는 스테이지 선택창(`#episode-stage-select-modal`)을 띄우지 않고 즉시 `1`스테이지부터 시작하도록 `shouldSkipEpisodeStageSelectModal()`를 추가했습니다.
+  - `openEpisodeStageSelectModal('miracle')` 및 바로 시작 판정 조건에서 야간 풍랑(`main1_storm_night` / `nightStormCleared` / `isNightVariant`) 항목과 분기를 제거했습니다.
+
+### [v3.28.4] - 2026-12-03 (`Patch` · 개발 폴더 전용)
+- **헤롯 성전·전체 맵 계단/개체 빠짐 방지 물리·충돌 보강, 사다리 등반 복구 & 싱글 성전 턱벽 충돌 확장**:
+  - **전 계단 `wallOnly` 내부 솔리드 코어 & 저프레임 수직 스윕 착지**: 성전 전면 10단·안뜰·니카노르·후면 계단과 상점거리·반석 집·마가의 다락방·가버나움 계단 하부 빈 공간을 `wallOnly` 솔리드 코어로 채우고 낙하 수직 스윕 착지를 적용해 계단 및 개체 내부로 빠지는 현상을 차단했습니다.
+  - **싱글 헤롯 성전 계단 턱벽 충돌 확장**: 전면 3단 계단 양옆 턱벽(±4.48m) 충돌 박스 범위를 ±4.55m로 넓혔습니다.
+
+### [v3.28.3] - 2026-12-03 (`Patch` · 개발 폴더 전용)
+- **EP4 온라인 공방·마을 일지·곡물 가게 SVG 모서리 돌출 클리핑 수정 & 상점·반석 집·성전 계단 뒤편 급상승 물리 버그 해결**:
+  - **상품·일지 일러스트 둥근 프레임 클리핑 & 고유 ID 적용**: 마을살림 공방·마을 일지·곡물 가게 SVG 내부 요소가 둥근 테두리 밖으로 삐져나오지 않도록 동심 `<clipPath>` 클리핑과 고유 ID(`_svgUid`)를 적용했습니다.
+  - **상점·반석 집·성전 외부 계단 개별 디딤판 분리**: 1단~최상단 플랫폼이 계단 뒤편 끝까지 겹쳐 뒤편 접근 시 최상단으로 순간 상승하던 현상을 방지하고, 계단 외측 돌난간에 `wallOnly` 충돌을 보강했습니다.
+
+### [v3.28.2] - 2026-12-03 (`Patch` · 개발 폴더 전용)
+- **화면 안내(튜토리얼) 개편 — 전 에피소드 「⚡ 그래픽·절전」 소개 추가 · EP4 온라인 「📖 마을 일지」 & 「🧭 방향 내비게이터」 빛기둥 안내**:
+  - 메뉴 내 `#hud-perf-btn` 스포트라이트 단계(EP1~3 & EP4)와 온라인 마을 일지·방향 내비게이터 하늘 빛기둥 안내를 추가하고, `openMenu` 단계 전환 시 드롭다운 깜빡임 방지·자동 스크롤·가로 화면 우측 카드 배치를 적용했습니다.
+
+### [v3.28.1] - 2026-12-03 (`Patch` · 개발 폴더 전용)
+- **EP4 온라인 네비게이터 빛기둥 대상 일치화 · 헤롯 성전 모퉁이 야간 조명 대칭 정리 · 전 기기 가변형 액션·점프 버튼 축소**:
+  - 상단 미니 네비게이터(`#miracle-mini-nav`) 클릭 시 `getNavigatorTarget()` 실제 목표에 정확히 빛기둥이 솟도록 통일하고(`locateFocusedSite` ↔ `locateDirectPosition`), 온라인 성전 좌·우 모퉁이 화로를 대칭 각 1기(`[-16.2, 46.8]`, `[16.2, 46.8]`)로 정리했으며, `#mp-harvest-btn`·`#jump-action-btn`에 CSS `clamp()`/`min(dvh, vw)` 반응형 축소를 적용했습니다.
 
 ### [v3.28.0] - 2026-12-02 (`Minor` · 개발 폴더 전용)
 - **EP4 온라인 마을 접속 UX 개편 & 모바일 가로모드 최적화 ([ep4_multiplayer.js](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/ep4_multiplayer.js), [index.html](file:///c:/Users/impan/OneDrive/문서/전도사 자료/광릉내교회/2026/어린이부/게임/서버용/ep4_underconstruction4 _day,night,music/index.html))**:

@@ -5,7 +5,7 @@
 // - 2단계: 갈릴리 낚시 · 우물 연동 5단계 농사 · 양떼 목장 · 상점 납품/NPC 손님 판매(달란트) · 5단계 성전 건축 · 마을 꾸미기 4종
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
+window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.29.0';
 
 (function () {
   const MAX_NEWS_ITEMS = 40;
@@ -5728,6 +5728,16 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
             maxZ: stepMaxZ,
             topY: yBase + sh
           });
+          if (s >= 2) {
+            pushDynPlatform({
+              minX: cx + stairLocalX - stairW * 0.52,
+              maxX: cx + stairLocalX + stairW * 0.48,
+              minZ: cz - d * 0.5 - 0.10,
+              maxZ: stepMaxZ - 0.08,
+              topY: yBase + (ceilLocalY / stepCount) * (s - 1) - 0.05,
+              wallOnly: true
+            });
+          }
           pushDynPlatform({
             minX: cx + railLocalX - 0.13,
             maxX: cx + railLocalX + 0.13,
@@ -7009,6 +7019,16 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
             maxZ: treadMaxZ,
             topY: by + sh
           });
+          if (s >= 2) {
+            pushPlat({
+              minX: (sc.sideX < 0) ? -10.70 : (treadMinX + 0.08),
+              maxX: (sc.sideX > 0) ?  10.70 : (treadMaxX - 0.08),
+              minZ: treadMinZ,
+              maxZ: treadMaxZ,
+              topY: by + (totalRise / stepCount) * (s - 1) - 0.05,
+              wallOnly: true
+            });
+          }
           const railCenterZ = sc.zCenter + outerDirZ * (stepW * 0.5 - 0.10);
           pushPlat({
             minX: treadMinX,
@@ -9248,6 +9268,16 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
               maxZ: (s === steps) ? 50.1 : (wz + run * 0.58),
               topY: by + sh
             });
+            if (s >= 2) {
+              pushPlat({
+                minX: sx - 4.3,
+                maxX: sx + 4.3,
+                minZ: wz - run * 0.58 + 0.08,
+                maxZ: 50.1,
+                topY: by + (s - 1) * rise - 0.05,
+                wallOnly: true
+              });
+            }
           }
           // 계단 양옆 헤롯식 석재 턱 벽(cheek walls) + 상단 덮개석
           [sx - 4.65, sx + 4.65].forEach((wx) => {
@@ -9333,7 +9363,10 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           const sx = -4.5 + r * 0.52;
           const sh = (6 - r) * 0.52;
           mkBrickBox(ashlarGrp, 0.55, sh, 2.2, cSandDark, sx, sh * 0.5, 13.0);
-          pushPlat({ minX: -4.82, maxX: sx + 0.34, minZ: 83.85, maxZ: 86.15, topY: by + sh });
+          pushPlat({ minX: (r === 0) ? -4.82 : (sx - 0.32), maxX: sx + 0.34, minZ: 83.85, maxZ: 86.15, topY: by + sh });
+          if (r <= 4) {
+            pushPlat({ minX: -4.82, maxX: sx + 0.26, minZ: 83.85, maxZ: 86.15, topY: by + (5 - r) * 0.52 - 0.05, wallOnly: true });
+          }
         }
       }
       if (stage >= 9) {
@@ -9380,6 +9413,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           const wz = 72.0 + lz;
           mkBrickBox(ashlarGrp, 9.2, s * 0.30, 0.64, s % 2 === 0 ? cHerodWall : cHerodBoss, 0, mountH + s * 0.15, lz);
           pushPlat({ minX: -4.6, maxX: 4.6, minZ: wz - 0.36, maxZ: (s === 3) ? 58.6 : (wz + 0.36), topY: by + sh });
+          if (s >= 2) {
+            pushPlat({ minX: -4.6, maxX: 4.6, minZ: wz - 0.36 + 0.08, maxZ: 58.6, topY: by + mountH + (s - 1) * 0.30 - 0.05, wallOnly: true });
+          }
         }
       }
 
@@ -9496,7 +9532,10 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           const lz = -6.8 + (ns - 0.5) * 0.80;
           const wz = 72.0 + lz;
           mkBrickBox(ashlarGrp, 6.4 - ns * 0.4, ns * 0.30, 0.86, ns === 1 ? cHerodWall : cWhiteShade, 0, innerH + ns * 0.15, lz);
-          pushPlat({ minX: -3.2, maxX: 3.2, minZ: wz - 0.48, maxZ: 67.2, topY: by + sh });
+          pushPlat({ minX: -3.2, maxX: 3.2, minZ: wz - 0.48, maxZ: (ns === 2 ? 67.2 : wz + 0.48), topY: by + sh });
+          if (ns === 2) {
+            pushPlat({ minX: -3.2, maxX: 3.2, minZ: wz - 0.48 + 0.08, maxZ: 67.2, topY: by + innerH + 0.30 - 0.05, wallOnly: true });
+          }
         }
         if (typeof window.addHerodNicanorGatehouse === 'function') {
           window.addHerodNicanorGatehouse(ashlarGrp, staticGrp, {
@@ -12174,9 +12213,9 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
     },
 
     // =========================================================================
-    // [마을 일지 전용 동화책풍 인라인 SVG 일러스트 라이브러리]
+    // [마을 일지 전용 동화책풍 인라인 SVG 일러스트 라이브러리 (WebGL 미지원 시 폴백)]
     // =========================================================================
-    getJournalIllustration(key, extraClass = '') {
+    getJournalIllustrationSvg(key, extraClass = '') {
       const uid = (this._svgUid = (this._svgUid || 0) + 1);
       const wrap = (inner, vb = '0 0 80 64') =>
         `<span class="mp-jn-illus ${extraClass}" aria-hidden="true"><svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg">${inner}</svg></span>`;
@@ -12832,7 +12871,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
         ];
         return (scenes[idx] || scenes[0])();
       }
-      return this.getJournalIllustration(decorId);
+      return this.getJournalIllustrationSvg(decorId);
     },
 
     getGrainShopSvg(key) {
@@ -12890,6 +12929,1377 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
         <rect x="45" y="23" width="6" height="37" fill="#fef08a"/>
         <ellipse cx="48" cy="17" rx="8" ry="5" fill="#fde047" stroke="#ca8a04" stroke-width="1.3"/>
       `, '#f0f9ff', '#0284c7');
+    },
+
+    // =========================================================================
+    // [2.5D 아이소메트릭 상점 이미지 스튜디오 · 실제 게임 3D 에셋 기반 오프스크린 렌더러]
+    // =========================================================================
+    _disposeShopPreviewGroup(root) {
+      if (!root || typeof root.traverse !== 'function') return;
+      root.traverse(ch => {
+        if (!ch || !ch.isMesh) return;
+        if (ch.geometry && !(ch.geometry.userData && ch.geometry.userData._cached) && typeof ch.geometry.dispose === 'function') {
+          try { ch.geometry.dispose(); } catch (e) {}
+        }
+        const mats = Array.isArray(ch.material) ? ch.material : [ch.material];
+        mats.forEach(m => {
+          if (m && m.userData && m.userData._shopPreviewOwned && typeof m.dispose === 'function') {
+            if (m.map && m.map.userData && m.map.userData._shopPreviewOwned && typeof m.map.dispose === 'function') {
+              try { m.map.dispose(); } catch (e) {}
+            }
+            try { m.dispose(); } catch (e) {}
+          }
+        });
+      });
+    },
+
+    _makeShopPreviewMat(hexColor, opts = {}) {
+      const m = new THREE.MeshPhongMaterial({
+        color: hexColor,
+        flatShading: opts.flatShading !== false,
+        shininess: opts.shininess || 0,
+        specular: opts.specular || 0x000000,
+        emissive: opts.emissive || 0x000000,
+        emissiveIntensity: opts.emissiveIntensity || 0,
+        side: opts.side || THREE.FrontSide
+      });
+      m.userData = { _shopPreviewOwned: true };
+      return m;
+    },
+
+    _makeShopPreviewMesh(geo, hexColor, x = 0, y = 0, z = 0, opts = {}) {
+      let m;
+      if (!opts.ownedMat && typeof createLowPolyMesh === 'function') {
+        m = createLowPolyMesh(geo, hexColor, x, y, z, false);
+      } else {
+        m = new THREE.Mesh(geo, this._makeShopPreviewMat(hexColor, opts));
+        m.position.set(x, y, z);
+      }
+      return m;
+    },
+
+    _renderShop25DSnapshot(cacheKey, buildFn, viewOpts = {}) {
+      this._shop25DCache = this._shop25DCache || {};
+      if (this._shop25DCache[cacheKey]) return this._shop25DCache[cacheKey];
+
+      const activeRenderer = (typeof renderer !== 'undefined' && renderer)
+        || (typeof window !== 'undefined' && window.renderer)
+        || null;
+      if (typeof THREE === 'undefined' || !activeRenderer || typeof THREE.WebGLRenderTarget !== 'function') {
+        return null;
+      }
+      if (typeof webglContextLostFlag !== 'undefined' && webglContextLostFlag) return null;
+
+      const capW = Number(viewOpts.capW) || 576;
+      const capH = Number(viewOpts.capH) || 456;
+      const outW = Number(viewOpts.outW) || 320;
+      const outH = Number(viewOpts.outH) || 253;
+      const bufKey = `${capW}x${capH}_${outW}x${outH}`;
+
+      let studioScene = null;
+      try {
+        this._shop25DBuffers = this._shop25DBuffers || {};
+        let buf = this._shop25DBuffers[bufKey];
+        if (!buf) {
+          const flipCanvas = document.createElement('canvas');
+          flipCanvas.width = capW;
+          flipCanvas.height = capH;
+          const outCanvas = document.createElement('canvas');
+          outCanvas.width = outW;
+          outCanvas.height = outH;
+          buf = {
+            rt: new THREE.WebGLRenderTarget(capW, capH, {
+              minFilter: THREE.LinearFilter,
+              magFilter: THREE.LinearFilter,
+              format: THREE.RGBAFormat,
+              depthBuffer: true,
+              stencilBuffer: false
+            }),
+            pixels: new Uint8Array(capW * capH * 4),
+            flipCanvas,
+            outCanvas
+          };
+          this._shop25DBuffers[bufKey] = buf;
+        }
+
+        const modelGrp = buildFn();
+        if (!modelGrp) return null;
+
+        studioScene = new THREE.Scene();
+        const isNight = Boolean(viewOpts.isNight);
+        const hemi = new THREE.HemisphereLight(
+          isNight ? 0x94a3b8 : 0xfffaf0,
+          isNight ? 0x1e293b : 0x8d6e4c,
+          isNight ? 0.48 : 0.56
+        );
+        const keyLight = new THREE.DirectionalLight(
+          isNight ? 0xffd7a8 : 0xfff6e0,
+          isNight ? 0.52 : 0.66
+        );
+        keyLight.position.set(isNight ? 6 : 7, 10, isNight ? 7 : 8);
+        const rimLight = new THREE.DirectionalLight(
+          isNight ? 0x60a5fa : 0xffe0b2,
+          isNight ? 0.36 : 0.22
+        );
+        rimLight.position.set(-7, isNight ? 5 : 4, -6);
+        studioScene.add(hemi, keyLight, rimLight);
+        if (isNight) {
+          const glow = new THREE.PointLight(0xff8c24, 1.35, 16);
+          glow.position.set(0, 1.6, 0.8);
+          studioScene.add(glow);
+        }
+
+        const stageGrp = new THREE.Group();
+        modelGrp.updateMatrixWorld(true);
+        const rawBox = new THREE.Box3().setFromObject(modelGrp);
+        const rawSize = new THREE.Vector3();
+        const rawCenter = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        rawBox.getCenter(rawCenter);
+        if (!Number.isFinite(rawSize.x) || !Number.isFinite(rawSize.y) || !Number.isFinite(rawSize.z)) {
+          this._disposeShopPreviewGroup(modelGrp);
+          return null;
+        }
+        modelGrp.position.set(-rawCenter.x, -rawBox.min.y, -rawCenter.z);
+        stageGrp.add(modelGrp);
+
+        // 2.5D 미니어처 디오라마 팔각 기단 추가
+        const baseStyle = viewOpts.baseStyle || 'sand';
+        if (baseStyle !== 'none') {
+          const spanXZ = Math.max(0.55, Math.hypot(rawSize.x, rawSize.z) * 0.44);
+          const baseR = Math.max(0.52, spanXZ * 1.02);
+          const baseH = Math.max(0.08, Math.min(0.36, Math.max(rawSize.y, spanXZ) * 0.09));
+          const palette = {
+            sand:  { top: '#dfc69c', side: '#b08b57' },
+            grass: { top: '#78c850', side: '#4d7c0f' },
+            stone: { top: '#cbd5e1', side: '#7e8fa3' },
+            wood:  { top: '#c4965c', side: '#7c4722' },
+            night: { top: '#334155', side: '#1e293b' }
+          }[baseStyle] || { top: '#dfc69c', side: '#b08b57' };
+
+          const pedBody = this._makeShopPreviewMesh(
+            new THREE.CylinderGeometry(baseR, baseR * 1.06, baseH, 8),
+            palette.side,
+            0, -baseH * 0.5 - 0.01, 0,
+            { ownedMat: true }
+          );
+          const pedTop = this._makeShopPreviewMesh(
+            new THREE.CylinderGeometry(baseR * 0.96, baseR * 0.98, Math.max(0.03, baseH * 0.34), 8),
+            palette.top,
+            0, -0.005, 0,
+            { ownedMat: true }
+          );
+          stageGrp.add(pedBody, pedTop);
+        }
+
+        studioScene.add(stageGrp);
+        stageGrp.updateMatrixWorld(true);
+        const fullBox = new THREE.Box3().setFromObject(stageGrp);
+        const fCenter = new THREE.Vector3();
+        const fSize = new THREE.Vector3();
+        fullBox.getCenter(fCenter);
+        fullBox.getSize(fSize);
+        const radius = Math.max(0.5, fSize.length() * 0.5);
+
+        const az = ((Number(viewOpts.azimuthDeg) || 40) * Math.PI) / 180;
+        const el = ((Number(viewOpts.elevationDeg) || 29) * Math.PI) / 180;
+        const camDir = new THREE.Vector3(
+          Math.cos(el) * Math.sin(az),
+          Math.sin(el),
+          Math.cos(el) * Math.cos(az)
+        ).normalize();
+        const camDist = Math.max(12, radius * 4.5);
+
+        const orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, camDist * 2 + radius * 4);
+        orthoCam.position.copy(fCenter).addScaledVector(camDir, camDist);
+        orthoCam.up.set(0, 1, 0);
+        orthoCam.lookAt(fCenter);
+        orthoCam.updateMatrixWorld(true);
+
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        const invMat = orthoCam.matrixWorldInverse;
+        const _vTmp = new THREE.Vector3();
+        const _mTmp = new THREE.Matrix4();
+        stageGrp.traverse(ch => {
+          if (!ch || !ch.isMesh || !ch.geometry || !ch.geometry.attributes || !ch.geometry.attributes.position) return;
+          const posAttr = ch.geometry.attributes.position;
+          const count = posAttr.count || 0;
+          if (!count) return;
+          _mTmp.multiplyMatrices(invMat, ch.matrixWorld);
+          const step = count > 600 ? Math.ceil(count / 600) : 1;
+          for (let i = 0; i < count; i += step) {
+            _vTmp.fromBufferAttribute(posAttr, i).applyMatrix4(_mTmp);
+            if (_vTmp.x < minX) minX = _vTmp.x;
+            if (_vTmp.x > maxX) maxX = _vTmp.x;
+            if (_vTmp.y < minY) minY = _vTmp.y;
+            if (_vTmp.y > maxY) maxY = _vTmp.y;
+            if (_vTmp.z < minZ) minZ = _vTmp.z;
+            if (_vTmp.z > maxZ) maxZ = _vTmp.z;
+          }
+        });
+        if (!Number.isFinite(minX) || minX === Infinity) {
+          const corners = [
+            new THREE.Vector3(fullBox.min.x, fullBox.min.y, fullBox.min.z),
+            new THREE.Vector3(fullBox.min.x, fullBox.min.y, fullBox.max.z),
+            new THREE.Vector3(fullBox.min.x, fullBox.max.y, fullBox.min.z),
+            new THREE.Vector3(fullBox.min.x, fullBox.max.y, fullBox.max.z),
+            new THREE.Vector3(fullBox.max.x, fullBox.min.y, fullBox.min.z),
+            new THREE.Vector3(fullBox.max.x, fullBox.min.y, fullBox.max.z),
+            new THREE.Vector3(fullBox.max.x, fullBox.max.y, fullBox.min.z),
+            new THREE.Vector3(fullBox.max.x, fullBox.max.y, fullBox.max.z)
+          ];
+          corners.forEach(c => {
+            c.applyMatrix4(invMat);
+            if (c.x < minX) minX = c.x;
+            if (c.x > maxX) maxX = c.x;
+            if (c.y < minY) minY = c.y;
+            if (c.y > maxY) maxY = c.y;
+            if (c.z < minZ) minZ = c.z;
+            if (c.z > maxZ) maxZ = c.z;
+          });
+        }
+
+        const pad = Number(viewOpts.pad) || 1.08;
+        const aspect = capW / capH;
+        const wSpan = Math.max(0.2, (maxX - minX) * pad);
+        const hSpan = Math.max(0.2, (maxY - minY) * pad);
+        let halfW, halfH;
+        if (wSpan / hSpan > aspect) {
+          halfW = wSpan * 0.5;
+          halfH = halfW / aspect;
+        } else {
+          halfH = hSpan * 0.5;
+          halfW = halfH * aspect;
+        }
+        const cx = (minX + maxX) * 0.5;
+        const cy = (minY + maxY) * 0.5;
+        orthoCam.left = cx - halfW;
+        orthoCam.right = cx + halfW;
+        orthoCam.bottom = cy - halfH;
+        orthoCam.top = cy + halfH;
+        orthoCam.near = Math.max(0.1, -maxZ - 2.0);
+        orthoCam.far = Math.max(orthoCam.near + 10, -minZ + 2.0);
+        orthoCam.updateProjectionMatrix();
+
+        const prevRt = activeRenderer.getRenderTarget();
+        const prevClearCol = new THREE.Color();
+        activeRenderer.getClearColor(prevClearCol);
+        const prevClearAlpha = activeRenderer.getClearAlpha();
+        const prevShadow = activeRenderer.shadowMap.enabled;
+        const prevShadowAuto = activeRenderer.shadowMap.autoUpdate;
+        const prevAutoClear = activeRenderer.autoClear;
+
+        try {
+          activeRenderer.shadowMap.enabled = false;
+          activeRenderer.shadowMap.autoUpdate = false;
+          activeRenderer.autoClear = true;
+          activeRenderer.setRenderTarget(buf.rt);
+          activeRenderer.setClearColor(0x000000, 0);
+          activeRenderer.clear(true, true, true);
+          activeRenderer.render(studioScene, orthoCam);
+          activeRenderer.readRenderTargetPixels(buf.rt, 0, 0, capW, capH, buf.pixels);
+        } finally {
+          activeRenderer.setRenderTarget(prevRt);
+          activeRenderer.setClearColor(prevClearCol, prevClearAlpha);
+          activeRenderer.shadowMap.enabled = prevShadow;
+          activeRenderer.shadowMap.autoUpdate = prevShadowAuto;
+          activeRenderer.autoClear = prevAutoClear;
+        }
+
+        const flipCtx = buf.flipCanvas.getContext('2d');
+        const outCtx = buf.outCanvas.getContext('2d');
+        if (!flipCtx || !outCtx) return null;
+
+        const imgData = flipCtx.createImageData(capW, capH);
+        const rowBytes = capW * 4;
+        const pixels = buf.pixels;
+        for (let y = 0; y < capH; y++) {
+          const srcY = capH - 1 - y;
+          imgData.data.set(pixels.subarray(srcY * rowBytes, (srcY + 1) * rowBytes), y * rowBytes);
+        }
+        flipCtx.putImageData(imgData, 0, 0);
+        outCtx.clearRect(0, 0, outW, outH);
+        outCtx.imageSmoothingEnabled = true;
+        outCtx.imageSmoothingQuality = 'high';
+        outCtx.drawImage(buf.flipCanvas, 0, 0, outW, outH);
+
+        const dataUrl = buf.outCanvas.toDataURL('image/png');
+        if (dataUrl && dataUrl.startsWith('data:image/png')) {
+          this._shop25DCache[cacheKey] = dataUrl;
+          return dataUrl;
+        }
+        return null;
+      } catch (e) {
+        return null;
+      } finally {
+        if (studioScene) this._disposeShopPreviewGroup(studioScene);
+      }
+    },
+
+    _buildShopPreviewModel(decorId, stepKey) {
+      const grp = new THREE.Group();
+      const idx = (stepKey === 'feast_invite') ? 9 : Math.max(0, Number(stepKey) || 0);
+      const mk = (geo, col, x = 0, y = 0, z = 0, opts = {}) => this._makeShopPreviewMesh(geo, col, x, y, z, opts);
+      const mkSlab = (bw, bh, bd, col, x, y, z, sd = 1) => {
+        const geo = (typeof createOrganicBoxGeo === 'function')
+          ? createOrganicBoxGeo(bw, bh, bd, sd, 0.03, 0.97, 1)
+          : new THREE.BoxGeometry(bw, bh, bd);
+        return mk(geo, col, x, y, z);
+      };
+      const mkRoundStone = (bw, bh, bd, col, x, y, z, ry, sd) => {
+        const geo = _createRoundedStoneBlockGeo(bw, bh, bd, sd, 'z');
+        const m = mk(geo, col, x, y, z);
+        m.rotation.y = ry;
+        m.userData.uvSeed = sd;
+        return m;
+      };
+
+      if (decorId === 'decor_braziers') {
+        if (typeof window.createTempleBrazierProp === 'function') {
+          const br = window.createTempleBrazierProp(1.0);
+          if (typeof br.setLit === 'function') br.setLit(true, 0, idx * 0.9);
+          grp.add(br.group);
+        } else {
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.32, 0.42, 0.85, 6), '#d6cbb5', 0, 0.42, 0),
+            mk(new THREE.CylinderGeometry(0.45, 0.28, 0.30, 6), '#78350f', 0, 0.96, 0),
+            mk(new THREE.ConeGeometry(0.24, 0.56, 5), '#f97316', 0, 1.32, 0, { ownedMat: true, emissive: 0xff7700, emissiveIntensity: 0.7 })
+          );
+        }
+        return { model: grp, viewOpts: { isNight: true, baseStyle: 'night', azimuthDeg: 34 + (idx % 3) * 14, elevationDeg: 28 } };
+      }
+
+      if (decorId === 'decor_flowers') {
+        const isAnemone = [0, 2, 4, 7].includes(idx);
+        const pot = this._createLowPolyTerracottaFlowerPot(isAnemone ? 'anemone' : 'hyssop', 710 + idx * 29);
+        grp.add(pot);
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 32 + (idx % 4) * 18, elevationDeg: 28, pad: 1.18 } };
+      }
+
+      if (decorId === 'decor_landmark_tree') {
+        const stoneCols = ['#efe3ca', '#e3d0ae', '#d5be95', '#e8d8b9', '#cbb286'];
+        if (idx === 0 || idx === 1) {
+          const stGrp = new THREE.Group();
+          grp.add(mk(new THREE.CylinderGeometry(3.2, 3.35, 0.22, 18), '#dfd0b1', 0, 0.11, 0));
+          const cnt1 = 16;
+          for (let i = 0; i < cnt1; i++) {
+            const ang = (i / cnt1) * Math.PI * 2;
+            if (Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 0.38) continue;
+            stGrp.add(mkRoundStone(0.92, 0.42, 0.88, stoneCols[i % stoneCols.length], Math.cos(ang) * 2.45, 0.36, Math.sin(ang) * 2.45, -ang + Math.PI * 0.5, 800 + i));
+          }
+          // 동쪽 3단 돌계단
+          [
+            { x: 2.95, y: 0.20, wZ: 1.85 },
+            { x: 2.45, y: 0.36, wZ: 1.65 },
+            { x: 1.95, y: 0.50, wZ: 1.45 }
+          ].forEach((st, si) => {
+            stGrp.add(mkRoundStone(0.68, 0.24, st.wZ, stoneCols[si % stoneCols.length], st.x, st.y, 0, 0, 850 + si));
+          });
+          if (idx === 1) {
+            grp.add(mk(new THREE.CylinderGeometry(1.75, 1.85, 0.48, 16), '#5c432c', 0, 0.46, 0));
+            const cnt2 = 12;
+            for (let i = 0; i < cnt2; i++) {
+              const ang = (i / cnt2) * Math.PI * 2;
+              if (Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang))) < 0.44) continue;
+              stGrp.add(mkRoundStone(0.84, 0.40, 0.78, stoneCols[(i + 2) % stoneCols.length], Math.cos(ang) * 1.68, 0.78, Math.sin(ang) * 1.68, -ang + Math.PI * 0.5, 920 + i));
+            }
+          }
+          if (typeof createBuildingAmphoraProp === 'function') {
+            const j1 = createBuildingAmphoraProp(0.68, '#c26533', '#8f471e');
+            j1.position.set(1.85, 0.22, -2.05);
+            grp.add(j1);
+          }
+          _mergeTexturedStoneGroup(stGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: false, receiveShadow: false, uvScale: 1.55 });
+          grp.add(stGrp);
+          return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 38, elevationDeg: 34, pad: 1.15 } };
+        }
+        if (idx === 2) {
+          grp.add(mk(new THREE.CylinderGeometry(2.6, 2.8, 0.35, 14), '#5c432c', 0, 0.17, 0));
+          const treeGrp = new THREE.Group();
+          treeGrp.position.set(0, 0.30, 0);
+          const barkMain = '#6e5339';
+          const barkDark = '#59412b';
+          const mkSeg = (a, b, r0, r1, col, sd) => (typeof createBranchSegmentMesh === 'function')
+            ? createBranchSegmentMesh(new THREE.Vector3(a[0], a[1], a[2]), new THREE.Vector3(b[0], b[1], b[2]), r0, r1, col, sd, false)
+            : mk(new THREE.CylinderGeometry(r1, r0, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), 6), col, (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5);
+          for (let rIdx = 0; rIdx < 6; rIdx++) {
+            const ra = (rIdx / 6) * Math.PI * 2 + 0.2;
+            treeGrp.add(mkSeg([Math.cos(ra) * 0.7, 2.2, Math.sin(ra) * 0.7], [Math.cos(ra) * 2.1, -0.1, Math.sin(ra) * 2.1], 0.52, 0.24, rIdx % 2 === 0 ? barkMain : barkDark, 610 + rIdx));
+          }
+          if (typeof window.createOrganicWoodTrunkGeo === 'function') {
+            const tGeo = window.createOrganicWoodTrunkGeo([[0, -0.1, 0], [0.18, 2.0, -0.12], [-0.15, 4.1, 0.12], [0.08, 6.2, 0]], [1.55, 1.25, 1.08, 0.85], 8, 777, true);
+            treeGrp.add(mk(tGeo, barkMain, 0, 0, 0));
+          } else {
+            treeGrp.add(mkSeg([0, -0.1, 0], [0, 6.2, 0], 1.5, 0.85, barkMain, 777));
+          }
+          const leafCols = ['#768e50', '#869e5d', '#647b42', '#93ab6a'];
+          [
+            [0, 8.8, 0, 3.3, 2.3, 3.2],
+            [-2.6, 7.6, -1.2, 2.7, 2.0, 2.6],
+            [2.7, 7.5, -1.1, 2.7, 2.0, 2.6],
+            [0.6, 7.8, 2.8, 2.6, 1.9, 2.5],
+            [-1.8, 7.9, 2.3, 2.5, 1.9, 2.4],
+            [0.2, 9.7, -1.3, 2.4, 1.8, 2.3]
+          ].forEach(([px, py, pz, rx, ry, rz], ci) => {
+            const pod = mk(new THREE.IcosahedronGeometry(1.0, 0), leafCols[ci % leafCols.length], px, py, pz);
+            pod.scale.set(rx, ry, rz);
+            pod.rotation.set(0.2 * ci, 0.7 * ci, 0.15 * ci);
+            treeGrp.add(pod);
+          });
+          grp.add(treeGrp);
+          return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 40, elevationDeg: 26, pad: 1.14 } };
+        }
+        // 3,4,5: 방사형 아마포 천막
+        const specs = [
+          { angStart: Math.PI * 0.24, angEnd: Math.PI * 0.74, col: '#e4d4b5', seed: 821, az: 38 },
+          { angStart: Math.PI * 0.78, angEnd: Math.PI * 1.24, col: '#c9925b', seed: 852, az: 52 },
+          { angStart: Math.PI * 1.28, angEnd: Math.PI * 1.78, col: '#d8c49e', seed: 883, az: 26 }
+        ];
+        const cs = specs[(idx - 3) % specs.length];
+        grp.add(mk(new THREE.CylinderGeometry(0.85, 1.05, 5.2, 7), '#6e5339', 0, 2.6, 0));
+        grp.add(this._createRadialDrapedCanopyMesh(0.95, 5.2, 4.9, 3.2, cs.angStart, cs.angEnd, cs.col, 0.32, cs.seed, 0.28));
+        [cs.angStart, cs.angEnd].forEach(pa => {
+          const px = Math.cos(pa) * 4.95;
+          const pz = Math.sin(pa) * 4.95;
+          grp.add(mk(new THREE.CylinderGeometry(0.13, 0.17, 3.45, 7), '#6b4628', px, 1.72, pz));
+          grp.add(this._createTautRopeMesh(new THREE.Vector3(Math.cos(pa) * 0.92, 4.88, Math.sin(pa) * 0.92), new THREE.Vector3(px, 3.22, pz), 0.045, '#a68358', 0.08, 6));
+        });
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: cs.az, elevationDeg: 28, pad: 1.14 } };
+      }
+
+      if (decorId === 'decor_feast_courtyard') {
+        const stCols = ['#e6d5b8', '#d9c5a2', '#cbb58f', '#dfd0b2'];
+        const addStoneWall = (targetGrp, x0, x1, z0, z1, h, t, sdBase) => {
+          const dx = x1 - x0, dz = z1 - z0;
+          const span = Math.hypot(dx, dz);
+          const rows = Math.max(2, Math.round(h / 0.45));
+          const cols = Math.max(2, Math.round(span / 0.85));
+          const rowH = h / rows;
+          const blkL = span / cols;
+          const wAxis = Math.abs(dx) >= Math.abs(dz) ? 'x' : 'z';
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const frac = (c + 0.5) / cols;
+              const wx = x0 + dx * frac;
+              const wz = z0 + dz * frac;
+              const bw = wAxis === 'x' ? blkL * 0.94 : t;
+              const bd = wAxis === 'z' ? blkL * 0.94 : t;
+              targetGrp.add(mkRoundStone(bw, rowH * 0.94, bd, stCols[(r + c) % stCols.length], wx, r * rowH + rowH * 0.5, wz, 0, sdBase + r * 19 + c));
+            }
+          }
+          targetGrp.add(mkSlab(wAxis === 'x' ? span + 0.12 : t + 0.12, 0.18, wAxis === 'z' ? span + 0.12 : t + 0.12, '#decba8', (x0 + x1) * 0.5, h + 0.06, (z0 + z1) * 0.5, sdBase + 99));
+        };
+
+        if (idx === 0) {
+          // 벽 1 + 판석 + 촛불 감실 2개
+          const wGrp = new THREE.Group();
+          for (let ix = 0; ix < 3; ix++) {
+            for (let iz = 0; iz < 2; iz++) {
+              grp.add(mkSlab(1.6, 0.12, 1.8, ix % 2 === iz % 2 ? '#cbbba0' : '#d6c7ad', -0.7 + ix * 1.7, 0.06, -1.0 + iz * 1.9, 1100 + ix * 7 + iz));
+            }
+          }
+          addStoneWall(wGrp, -1.6, -1.6, -2.1, 2.1, 2.35, 0.52, 1200);
+          [-0.85, 0.85].forEach((nz, ni) => {
+            wGrp.add(mkSlab(0.22, 0.78, 0.62, '#7c5c3e', -1.32, 1.25, nz, 1250 + ni));
+          });
+          _mergeTexturedStoneGroup(wGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: false, receiveShadow: false, uvScale: 1.6 });
+          grp.add(wGrp);
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 52, elevationDeg: 28, pad: 1.16 } };
+        }
+        if (idx === 1) {
+          // 벽 2 + 목재 출입문 + 덧문 창
+          const wGrp = new THREE.Group();
+          addStoneWall(wGrp, -2.6, 2.6, 0, 0, 2.4, 0.54, 1300);
+          _mergeTexturedStoneGroup(wGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: false, receiveShadow: false, uvScale: 1.6 });
+          grp.add(wGrp);
+          grp.add(
+            mkSlab(1.12, 1.78, 0.20, '#6b3d1e', -1.05, 0.89, 0.25, 1340),
+            mkSlab(1.38, 0.20, 0.28, '#caa06c', -1.05, 1.86, 0.25, 1341),
+            mkSlab(0.84, 0.82, 0.18, '#7c4722', 1.15, 1.38, 0.24, 1342)
+          );
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 28, elevationDeg: 26, pad: 1.16 } };
+        }
+        if (idx === 2) {
+          // 정면 돌담 & 대문
+          const wGrp = new THREE.Group();
+          addStoneWall(wGrp, -2.9, -0.95, 0, 0, 1.05, 0.52, 1400);
+          addStoneWall(wGrp, 0.95, 2.9, 0, 0, 1.05, 0.52, 1430);
+          [-0.95, 0.95].forEach((px, pi) => {
+            wGrp.add(
+              mkSlab(0.76, 1.52, 0.74, '#d9c5a2', px, 0.76, 0, 1460 + pi),
+              mkSlab(0.88, 0.20, 0.86, '#e8d7ba', px, 1.60, 0, 1464 + pi)
+            );
+          });
+          _mergeTexturedStoneGroup(wGrp, _getRawLimestoneStoneMaterial(), { registerWall: false, castShadow: false, receiveShadow: false, uvScale: 1.6 });
+          grp.add(wGrp);
+          grp.add(mkSlab(1.85, 0.12, 0.95, '#cbb58f', 0, 0.06, 0, 1470));
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 26, elevationDeg: 28, pad: 1.16 } };
+        }
+        if (idx === 3) {
+          // 안뜰 그늘 천막 3기
+          [[-1.85, -0.7, 0], [-1.85, 1.25, 1], [1.75, 0.35, 2]].forEach(([cx, cz, tone]) => {
+            const cm = _createDrapedCanopyMesh(2.2, 2.6, _getBurlapAwningMaterial(tone), 1500 + tone * 11, 0.16);
+            cm.position.set(cx, 2.1, cz);
+            cm.rotation.z = cx < 0 ? -0.10 : 0.10;
+            grp.add(cm);
+            [-0.9, 0.9].forEach(oz => {
+              grp.add(mk(new THREE.CylinderGeometry(0.08, 0.10, 2.15, 6), '#6b4628', cx + (cx < 0 ? 1.0 : -1.0), 1.05, cz + oz));
+            });
+          });
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 38, elevationDeg: 32, pad: 1.16 } };
+        }
+        if (idx === 4) {
+          // 갈대 돗자리 & 4색 방석
+          grp.add(
+            mk(new THREE.BoxGeometry(3.1, 0.08, 2.5), '#ceb27a', 0, 0.04, 0),
+            mk(new THREE.BoxGeometry(2.5, 0.09, 1.9), '#a67b43', 0, 0.05, 0)
+          );
+          const cushCols = ['#b91c1c', '#1d4ed8', '#d97706', '#15803d'];
+          [[-0.95, -0.68], [0.95, -0.68], [-0.95, 0.68], [0.95, 0.68]].forEach(([ox, oz], ci) => {
+            const c = mk(new THREE.BoxGeometry(0.58, 0.18, 0.54), cushCols[ci], ox, 0.16, oz);
+            c.rotation.y = ci % 2 === 0 ? 0.1 : -0.1;
+            grp.add(c);
+          });
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 38, elevationDeg: 40, pad: 1.16 } };
+        }
+        if (idx === 5) {
+          // 잔치 밥상 & 음식
+          grp.add(mkSlab(2.1, 0.12, 1.25, '#854d0e', 0, 0.52, 0, 1700));
+          [[-0.85, -0.45], [0.85, -0.45], [-0.85, 0.45], [0.85, 0.45]].forEach(([lx, lz]) => {
+            grp.add(mk(new THREE.CylinderGeometry(0.06, 0.075, 0.50, 6), '#5c2d0c', lx, 0.25, lz));
+          });
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.38, 0.34, 0.07, 7), '#c29058', 0, 0.61, 0),
+            mk(new THREE.DodecahedronGeometry(0.22, 0), '#d97706', -0.58, 0.66, -0.12),
+            mk(new THREE.IcosahedronGeometry(0.18, 0), '#7e22ce', 0.54, 0.65, 0.14),
+            mk(new THREE.CylinderGeometry(0.09, 0.065, 0.22, 6), '#facc15', -0.45, 0.68, 0.28),
+            mk(new THREE.CylinderGeometry(0.09, 0.065, 0.22, 6), '#facc15', 0.45, 0.68, -0.28)
+          );
+          return { model: grp, viewOpts: { baseStyle: 'wood', azimuthDeg: 38, elevationDeg: 32, pad: 1.18 } };
+        }
+        if (idx === 6) {
+          // 포도주 항아리 & 대야
+          [[-0.36, -0.28], [0.36, -0.28], [-0.36, 0.28], [0.36, 0.28]].forEach(([lx, lz]) => {
+            grp.add(mk(new THREE.CylinderGeometry(0.055, 0.065, 0.72, 6), '#5c2d0c', -0.55 + lx, 0.36, lz));
+          });
+          grp.add(
+            mkSlab(0.88, 0.08, 0.74, '#78350f', -0.55, 0.70, 0, 1780),
+            mk(new THREE.CylinderGeometry(0.54, 0.34, 0.52, 8), '#b85d2e', -0.55, 0.98, 0),
+            mk(new THREE.CylinderGeometry(0.46, 0.46, 0.06, 8), '#7f1d1d', -0.55, 1.18, 0)
+          );
+          const ladle = mk(new THREE.CylinderGeometry(0.035, 0.04, 0.72, 5), '#9a6533', -0.37, 1.38, 0.10);
+          ladle.rotation.z = -0.58;
+          grp.add(ladle);
+          [{ x: 0.75, z: 0.15, sc: 1.05 }, { x: 1.45, z: -0.25, sc: 0.88 }].forEach((wj, wi) => {
+            if (typeof createBuildingAmphoraProp === 'function') {
+              const amph = createBuildingAmphoraProp(wj.sc, wi === 0 ? '#b85d2e' : '#c26533', '#7c3a18');
+              amph.position.set(wj.x, 0, wj.z);
+              grp.add(amph);
+            } else {
+              grp.add(mk(new THREE.CylinderGeometry(0.28 * wj.sc, 0.22 * wj.sc, 0.8 * wj.sc, 7), '#c26533', wj.x, 0.4 * wj.sc, wj.z));
+            }
+          });
+          return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 38, elevationDeg: 28, pad: 1.18 } };
+        }
+        if (idx === 7) {
+          // 문 밖 흰 물항아리 6개 + 놋대야
+          const spots = [
+            { x: -1.65, z: -0.35, sc: 0.96 },
+            { x: -0.95, z: 0.15, sc: 0.88 },
+            { x: -0.30, z: -0.45, sc: 1.02 },
+            { x: 0.45, z: -0.42, sc: 0.84 },
+            { x: 1.10, z: 0.10, sc: 0.95 },
+            { x: 1.75, z: -0.30, sc: 0.88 }
+          ];
+          spots.forEach((js, ji) => {
+            const bCol = ji % 2 === 0 ? '#f1ece1' : '#e6dfd1';
+            if (typeof createBuildingAmphoraProp === 'function') {
+              const jar = createBuildingAmphoraProp(js.sc, bCol, '#d5ccbc');
+              jar.position.set(js.x, 0, js.z);
+              grp.add(jar);
+            } else {
+              grp.add(mk(new THREE.CylinderGeometry(0.24 * js.sc, 0.30 * js.sc, 0.72 * js.sc, 7), bCol, js.x, 0.36 * js.sc, js.z));
+            }
+          });
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.38, 0.25, 0.24, 8), '#b45309', 0.05, 0.12, 0.78),
+            mk(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 8), '#38bdf8', 0.05, 0.21, 0.78)
+          );
+          return { model: grp, viewOpts: { baseStyle: 'stone', azimuthDeg: 34, elevationDeg: 30, pad: 1.18 } };
+        }
+        if (idx === 8 && stepKey !== 'feast_invite') {
+          // 잔치집 밤 화로 2기
+          [-0.78, 0.78].forEach((bx, bi) => {
+            if (typeof window.createTempleBrazierProp === 'function') {
+              const br = window.createTempleBrazierProp(0.92);
+              br.group.position.set(bx, 0, bi % 2 === 0 ? 0.2 : -0.2);
+              if (typeof br.setLit === 'function') br.setLit(true, 0, bi * 1.1);
+              grp.add(br.group);
+            } else {
+              grp.add(
+                mk(new THREE.CylinderGeometry(0.24, 0.32, 0.92, 6), '#92400e', bx, 0.46, 0),
+                mk(new THREE.ConeGeometry(0.22, 0.48, 5), '#f97316', bx, 1.14, 0, { ownedMat: true, emissive: 0xff7700, emissiveIntensity: 0.7 })
+              );
+            }
+          });
+          return { model: grp, viewOpts: { isNight: true, baseStyle: 'night', azimuthDeg: 36, elevationDeg: 28, pad: 1.18 } };
+        }
+        // 'feast_invite': 이웃 사람들 초청하기 디오라마
+        const cm = _createDrapedCanopyMesh(3.4, 2.2, _getBurlapAwningMaterial(0), 1540, 0.16);
+        cm.position.set(0, 2.35, -0.35);
+        grp.add(cm);
+        grp.add(
+          mk(new THREE.CylinderGeometry(0.08, 0.10, 2.38, 6), '#6b4628', -1.5, 1.19, -1.2),
+          mk(new THREE.CylinderGeometry(0.08, 0.10, 2.38, 6), '#6b4628', 1.5, 1.19, -1.2),
+          mkSlab(1.85, 0.10, 0.95, '#854d0e', 0, 0.48, 0.45, 1790),
+          mk(new THREE.CylinderGeometry(0.08, 0.06, 0.20, 6), '#facc15', -0.35, 0.62, 0.45),
+          mk(new THREE.DodecahedronGeometry(0.18, 0), '#d97706', 0.30, 0.60, 0.45)
+        );
+        if (typeof window.createLowPolyPersonMesh === 'function') {
+          [
+            { preset: 'woman', idx: 5, x: -0.95, z: -0.35, ry: 0.35 },
+            { preset: 'villager', idx: 11, x: 0.05, z: -0.55, ry: 0.0 },
+            { preset: 'child', idx: 2, x: 1.00, z: -0.25, ry: -0.4 }
+          ].forEach(p => {
+            const npc = window.createLowPolyPersonMesh(p.preset, p.idx);
+            npc.position.set(p.x, 0, p.z);
+            npc.rotation.y = p.ry;
+            grp.add(npc);
+          });
+        }
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 32, elevationDeg: 26, pad: 1.16 } };
+      }
+
+      if (decorId === 'decor_house_interior') {
+        if (idx === 0) {
+          grp.add(
+            mkSlab(3.2, 0.07, 2.5, '#9a3412', 0, 0.04, 0, 2100),
+            mkSlab(2.4, 0.08, 1.8, '#d97706', 0, 0.05, 0, 2101),
+            mkSlab(1.4, 0.09, 1.0, '#fde68a', 0, 0.06, 0, 2102)
+          );
+          const cols = ['#b91c1c', '#1e40af', '#15803d', '#ca8a04'];
+          [[-1.1, -0.78], [1.1, -0.78], [-1.1, 0.78], [1.1, 0.78]].forEach(([ox, oz], ci) => {
+            grp.add(mk(new THREE.BoxGeometry(0.48, 0.16, 0.45), cols[ci], ox, 0.14, oz));
+          });
+          return { model: grp, viewOpts: { baseStyle: 'stone', azimuthDeg: 38, elevationDeg: 42, pad: 1.18 } };
+        }
+        if (idx === 1) {
+          grp.add(mkSlab(1.15, 0.15, 2.8, '#854d0e', 0, 0.78, 0, 2200));
+          [[-0.42, -1.1], [0.42, -1.1], [-0.42, 1.1], [0.42, 1.1]].forEach(([lx, lz]) => {
+            grp.add(mk(new THREE.CylinderGeometry(0.055, 0.07, 0.76, 6), '#5c2d0c', lx, 0.38, lz));
+          });
+          const loaf = mk(new THREE.DodecahedronGeometry(0.24, 0), '#d97706', 0, 0.94, -0.42);
+          loaf.scale.set(1.1, 0.55, 1.45);
+          grp.add(loaf, mk(new THREE.CylinderGeometry(0.10, 0.07, 0.28, 6), '#facc15', 0, 0.98, 0.42));
+          [-0.92, 0.92].forEach((bx, bi) => {
+            grp.add(
+              mkSlab(0.42, 0.08, 2.3, '#7c4722', bx, 0.42, 0, 2210 + bi),
+              mk(new THREE.BoxGeometry(0.32, 0.38, 0.12), '#5c2d0c', bx, 0.20, -0.9),
+              mk(new THREE.BoxGeometry(0.32, 0.38, 0.12), '#5c2d0c', bx, 0.20, 0.9)
+            );
+          });
+          return { model: grp, viewOpts: { baseStyle: 'wood', azimuthDeg: 38, elevationDeg: 30, pad: 1.16 } };
+        }
+        if (idx === 2) {
+          grp.add(
+            mkSlab(0.68, 1.65, 0.14, '#6b4226', -0.4, 0.82, -0.85, 2300),
+            mkSlab(0.68, 1.65, 0.14, '#6b4226', -0.4, 0.82, 0.85, 2301),
+            mkSlab(0.70, 0.10, 1.85, '#854d0e', -0.4, 0.78, 0, 2302),
+            mkSlab(0.70, 0.10, 1.85, '#854d0e', -0.4, 1.48, 0, 2303),
+            mk(new THREE.CylinderGeometry(0.14, 0.10, 0.34, 6), '#b45309', -0.4, 1.00, -0.35),
+            mk(new THREE.CylinderGeometry(0.16, 0.12, 0.30, 6), '#f1ece1', -0.4, 1.68, 0.35)
+          );
+          if (typeof createBuildingAmphoraProp === 'function') {
+            const a1 = createBuildingAmphoraProp(0.95, '#c26533', '#8f471e');
+            a1.position.set(0.55, 0, -0.35);
+            const a2 = createBuildingAmphoraProp(0.80, '#d97706', '#92400e');
+            a2.position.set(0.45, 0, 0.65);
+            grp.add(a1, a2);
+          }
+          return { model: grp, viewOpts: { baseStyle: 'wood', azimuthDeg: 42, elevationDeg: 28, pad: 1.18 } };
+        }
+        if (idx === 3) {
+          [-0.75, 0.75].forEach((lx) => {
+            grp.add(
+              mk(new THREE.CylinderGeometry(0.14, 0.22, 0.12, 6), '#92400e', lx, 0.06, -0.45),
+              mk(new THREE.CylinderGeometry(0.055, 0.075, 1.38, 6), '#b45309', lx, 0.75, -0.45),
+              mk(new THREE.CylinderGeometry(0.20, 0.12, 0.14, 7), '#d97706', lx, 1.46, -0.45),
+              mk(new THREE.ConeGeometry(0.12, 0.30, 5), '#facc15', lx, 1.66, -0.45, { ownedMat: true, emissive: 0xff9a1f, emissiveIntensity: 1.1 })
+            );
+          });
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.32, 0.28, 0.42, 6), '#7c4722', 0.1, 0.21, 0.55),
+            mk(new THREE.BoxGeometry(0.46, 0.14, 0.10), '#b45309', 0.1, 0.48, 0.55),
+            mk(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 5), '#9a6533', -0.08, 0.78, 0.55),
+            mk(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 5), '#9a6533', 0.28, 0.78, 0.55),
+            mk(new THREE.BoxGeometry(0.44, 0.08, 0.08), '#d97706', 0.1, 1.08, 0.55),
+            mk(new THREE.CylinderGeometry(0.24, 0.24, 0.08, 8), '#e8d7ba', -0.55, 0.05, 0.45)
+          );
+          return { model: grp, viewOpts: { isNight: true, baseStyle: 'night', azimuthDeg: 34, elevationDeg: 28, pad: 1.18 } };
+        }
+        if (idx === 4) {
+          grp.add(
+            mk(new THREE.BoxGeometry(2.8, 0.05, 2.4), '#1d4ed8', 0, 0.03, 0),
+            mk(new THREE.BoxGeometry(1.9, 0.06, 1.6), '#facc15', 0, 0.04, 0),
+            mkSlab(0.85, 0.42, 1.8, '#6b4226', -0.75, 0.24, 0.15, 2500),
+            mk(new THREE.CylinderGeometry(0.08, 0.08, 0.52, 6), '#fef3c7', -0.75, 0.50, -0.25),
+            mk(new THREE.CylinderGeometry(0.08, 0.08, 0.44, 6), '#fde68a', -0.75, 0.50, 0.45),
+            mkSlab(1.9, 1.65, 0.46, '#5c3114', 0.35, 0.84, -0.85, 2510),
+            mkSlab(1.68, 0.08, 0.40, '#854d0e', 0.35, 0.65, -0.80, 2511),
+            mkSlab(1.68, 0.08, 0.40, '#854d0e', 0.35, 1.15, -0.80, 2512)
+          );
+          for (let sr = 0; sr < 4; sr++) {
+            const sc = mk(new THREE.CylinderGeometry(0.075, 0.075, 0.34, 6), sr % 2 === 0 ? '#fef3c7' : '#e4d4b5', -0.18 + sr * 0.34, 0.76, -0.78);
+            sc.rotation.x = Math.PI * 0.5;
+            grp.add(sc);
+          }
+          return { model: grp, viewOpts: { baseStyle: 'wood', azimuthDeg: 32, elevationDeg: 30, pad: 1.18 } };
+        }
+        // 5: 2층 테라스 벤치 & 미니 화분
+        if (typeof createOrganicTerraceBench === 'function') {
+          const tb = createOrganicTerraceBench('#6b4226', 2600);
+          grp.add(tb);
+        } else {
+          grp.add(mkSlab(1.85, 0.46, 0.65, '#6b4226', 0, 0.23, 0, 2601));
+        }
+        [-1.35, 1.35].forEach((px, pi) => {
+          const pot = this._createLowPolyTerracottaFlowerPot(pi % 2 === 0 ? 'anemone' : 'hyssop', 2620 + pi);
+          pot.scale.setScalar(0.75);
+          pot.position.set(px, 0, 0.15);
+          grp.add(pot);
+        });
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.18 } };
+      }
+
+      return null;
+    },
+
+    _buildGrainPreviewModel(key) {
+      const grp = new THREE.Group();
+      const mk = (geo, col, x = 0, y = 0, z = 0, opts = {}) => this._makeShopPreviewMesh(geo, col, x, y, z, opts);
+      const mkSeedSack = (sx, sy, sz, sackCol = '#d6bc90', sc = 1.0) => {
+        const sg = new THREE.Group();
+        sg.position.set(sx, sy, sz);
+        sg.scale.setScalar(sc);
+        const body = mk(new THREE.IcosahedronGeometry(0.36, 0), sackCol, 0, 0.32, 0);
+        body.scale.set(1.0, 0.95, 0.92);
+        const tie = mk(new THREE.CylinderGeometry(0.19, 0.22, 0.08, 7), '#92400e', 0, 0.60, 0);
+        const collar = mk(new THREE.CylinderGeometry(0.25, 0.16, 0.16, 7), sackCol, 0, 0.70, 0);
+        const seedsTop = mk(new THREE.DodecahedronGeometry(0.15, 0), '#fde047', 0, 0.72, 0);
+        seedsTop.scale.set(1.0, 0.55, 1.0);
+        sg.add(body, tie, collar, seedsTop);
+        return sg;
+      };
+      const mkSprout = (sx, sy, sz, sc = 1.0) => {
+        const sp = new THREE.Group();
+        sp.position.set(sx, sy, sz);
+        sp.scale.setScalar(sc);
+        sp.add(mk(new THREE.CylinderGeometry(0.032, 0.045, 0.34, 5), '#15803d', 0, 0.17, 0));
+        const l1 = mk(new THREE.ConeGeometry(0.11, 0.30, 4), '#4ade80', -0.11, 0.32, 0);
+        l1.rotation.z = 0.85;
+        const l2 = mk(new THREE.ConeGeometry(0.11, 0.30, 4), '#22c55e', 0.11, 0.34, 0.03);
+        l2.rotation.z = -0.82;
+        sp.add(l1, l2);
+        return sp;
+      };
+
+      if (key === 'wheat_deliver') {
+        const bundle = new THREE.Group();
+        bundle.position.set(-0.24, 0, 0);
+        bundle.rotation.z = 0.14;
+        for (let i = 0; i < 9; i++) {
+          const ang = ((i - 1) / 8) * Math.PI * 2;
+          const r = i === 0 ? 0 : 0.19;
+          const ox = Math.cos(ang) * r;
+          const oz = Math.sin(ang) * r;
+          const stem = mk(new THREE.CylinderGeometry(0.036, 0.050, 1.08, 5), '#b45309', ox, 0.54, oz);
+          stem.rotation.set(Math.sin(ang) * 0.14, 0, -Math.cos(ang) * 0.14);
+          const ear = mk(new THREE.DodecahedronGeometry(0.145, 0), i % 2 === 0 ? '#eab308' : '#f59e0b', ox * 1.48, 1.16, oz * 1.48);
+          ear.scale.set(0.84, 1.95, 0.84);
+          bundle.add(stem, ear);
+        }
+        bundle.add(mk(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 8), '#9a3412', 0, 0.44, 0));
+        const coinGrp = new THREE.Group();
+        coinGrp.position.set(0.56, 0.42, 0.22);
+        coinGrp.rotation.y = 0.48;
+        const coin = mk(new THREE.CylinderGeometry(0.38, 0.38, 0.13, 14), '#eab308', 0, 0, 0);
+        coin.rotation.x = Math.PI * 0.5;
+        const coinRim = mk(new THREE.TorusGeometry(0.36, 0.065, 6, 14), '#92400e', 0, 0, 0);
+        coinGrp.add(coin, coinRim);
+        grp.add(bundle, coinGrp);
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.08 } };
+      }
+
+      if (key === 'seed_single') {
+        grp.add(mkSeedSack(0, 0, 0, '#d6bc90', 1.15));
+        grp.add(mkSprout(0, 0.74, 0.04, 1.15));
+        [[-0.45, 0.08, 0.32], [0.46, 0.08, 0.28], [0.35, 0.08, -0.35]].forEach(([gx, gy, gz]) => {
+          const g = mk(new THREE.DodecahedronGeometry(0.09, 0), '#fde047', gx, gy, gz);
+          g.scale.set(1.2, 0.7, 0.85);
+          grp.add(g);
+        });
+        return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 34, elevationDeg: 28, pad: 1.18 } };
+      }
+
+      if (key === 'seed_bundle') {
+        grp.add(mk(new THREE.BoxGeometry(1.75, 0.10, 1.15), '#854d0e', 0, 0.05, 0));
+        grp.add(mkSeedSack(-0.52, 0.08, 0.14, '#d6bc90', 0.92));
+        grp.add(mkSeedSack(0.0, 0.08, -0.14, '#eab308', 1.05));
+        grp.add(mkSeedSack(0.52, 0.08, 0.14, '#cbb286', 0.92));
+        grp.add(mkSprout(-0.52, 0.74, 0.14, 0.85));
+        grp.add(mkSprout(0.0, 0.84, -0.14, 1.05));
+        grp.add(mkSprout(0.52, 0.74, 0.14, 0.85));
+        return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 32, elevationDeg: 30, pad: 1.16 } };
+      }
+
+      // seed_free
+      if (typeof window.createAncientWoodenChestGroup === 'function') {
+        const chest = window.createAncientWoodenChestGroup({ open: true, scale: 0.95, seed: 301 });
+        grp.add(chest);
+      } else {
+        grp.add(mk(new THREE.BoxGeometry(1.1, 0.65, 0.75), '#0284c7', 0, 0.32, 0));
+      }
+      grp.add(mkSeedSack(-0.22, 0.32, 0.04, '#fde68a', 0.62));
+      grp.add(mkSeedSack(0.22, 0.32, 0.04, '#d6bc90', 0.62));
+      grp.add(mkSprout(0, 0.66, 0.06, 0.95));
+      return { model: grp, viewOpts: { baseStyle: 'stone', azimuthDeg: 36, elevationDeg: 30, pad: 1.18 } };
+    },
+
+    getShopItemArtHtml(decorId, stepKey) {
+      const isInvite = (stepKey === 'feast_invite');
+      const idx = isInvite ? 9 : Math.max(0, Number(stepKey) || 0);
+      const cacheKey = `shop:${decorId}:${stepKey}`;
+      const pngUrl = this._renderShop25DSnapshot(cacheKey, () => {
+        const built = this._buildShopPreviewModel(decorId, stepKey);
+        return built ? built.model : null;
+      }, (() => {
+        if (decorId === 'decor_braziers') return { isNight: true, baseStyle: 'night', azimuthDeg: 34 + (idx % 3) * 14, elevationDeg: 28, pad: 1.08 };
+        if (decorId === 'decor_flowers') return { baseStyle: 'sand', azimuthDeg: 32 + (idx % 4) * 18, elevationDeg: 28, pad: 1.09 };
+        if (decorId === 'decor_landmark_tree') {
+          if (idx <= 1) return { baseStyle: 'grass', azimuthDeg: 38, elevationDeg: 34, pad: 1.08 };
+          if (idx === 2) return { baseStyle: 'grass', azimuthDeg: 40, elevationDeg: 26, pad: 1.07 };
+          return { baseStyle: 'sand', azimuthDeg: [38, 52, 26][(idx - 3) % 3], elevationDeg: 28, pad: 1.07 };
+        }
+        if (decorId === 'decor_feast_courtyard') {
+          if (idx === 0) return { baseStyle: 'sand', azimuthDeg: 52, elevationDeg: 28, pad: 1.08 };
+          if (idx === 1 || idx === 2) return { baseStyle: 'sand', azimuthDeg: 27, elevationDeg: 27, pad: 1.08 };
+          if (idx === 4) return { baseStyle: 'sand', azimuthDeg: 38, elevationDeg: 40, pad: 1.08 };
+          if (idx === 8 && !isInvite) return { isNight: true, baseStyle: 'night', azimuthDeg: 36, elevationDeg: 28, pad: 1.09 };
+          return { baseStyle: 'sand', azimuthDeg: 35, elevationDeg: 28, pad: 1.08 };
+        }
+        if (decorId === 'decor_house_interior') {
+          if (idx === 0) return { baseStyle: 'stone', azimuthDeg: 38, elevationDeg: 42, pad: 1.09 };
+          if (idx === 3) return { isNight: true, baseStyle: 'night', azimuthDeg: 34, elevationDeg: 28, pad: 1.09 };
+          return { baseStyle: idx >= 5 ? 'sand' : 'wood', azimuthDeg: 35, elevationDeg: 29, pad: 1.09 };
+        }
+        return {};
+      })());
+
+      if (!pngUrl) return this.getShopItemSvg(decorId, idx);
+
+      const isNightStage = (decorId === 'decor_braziers')
+        || (decorId === 'decor_feast_courtyard' && idx === 8 && !isInvite)
+        || (decorId === 'decor_house_interior' && idx === 3);
+
+      let chip = '';
+      if (decorId === 'decor_braziers') {
+        chip = ['북서', '북동', '서편', '동편', '남서', '남동'][idx] || '';
+      } else if (decorId === 'decor_flowers') {
+        const isAnemone = [0, 2, 4, 7].includes(idx);
+        chip = `#${idx + 1} ${isAnemone ? '아네모네' : '우슬초'}`;
+      } else if (decorId === 'decor_landmark_tree' && idx >= 3) {
+        chip = ['남측', '서측', '북측'][idx - 3] || '';
+      } else if (decorId === 'decor_feast_courtyard') {
+        if (isInvite) chip = '초청';
+        else if (idx === 7) chip = '6개';
+      } else if (decorId === 'decor_house_interior') {
+        chip = idx <= 3 ? '1층' : '2층';
+      }
+
+      return `
+        <div class="mp-shop-art-stage ${isNightStage ? 'is-night-stage' : ''}">
+          <img class="mp-shop-art-img" src="${pngUrl}" alt="" draggable="false" />
+          ${chip ? `<span class="mp-shop-art-chip">${chip}</span>` : ''}
+        </div>
+      `;
+    },
+
+    getGrainShopArtHtml(key) {
+      const cacheKey = `grain:${key}`;
+      const viewMap = {
+        wheat_deliver: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.08 },
+        seed_single:   { baseStyle: 'grass', azimuthDeg: 34, elevationDeg: 28, pad: 1.09 },
+        seed_bundle:   { baseStyle: 'grass', azimuthDeg: 32, elevationDeg: 30, pad: 1.08 },
+        seed_free:     { baseStyle: 'stone', azimuthDeg: 36, elevationDeg: 30, pad: 1.09 }
+      };
+      const pngUrl = this._renderShop25DSnapshot(cacheKey, () => {
+        const built = this._buildGrainPreviewModel(key);
+        return built ? built.model : null;
+      }, viewMap[key] || {});
+
+      if (!pngUrl) return this.getGrainShopSvg(key);
+
+      const chipMap = {
+        wheat_deliver: '',
+        seed_single: '1개',
+        seed_bundle: '3개 묶음',
+        seed_free: '무료'
+      };
+      const stageCls = (key === 'seed_free') ? 'is-free-stage' : 'is-grain-stage';
+      const chip = chipMap[key] || '';
+      return `
+        <div class="mp-shop-art-stage ${stageCls}">
+          <img class="mp-shop-art-img" src="${pngUrl}" alt="" draggable="false" />
+          ${chip ? `<span class="mp-shop-art-chip">${chip}</span>` : ''}
+        </div>
+      `;
+    },
+
+    _buildJournalPreviewModel(key) {
+      const grp = new THREE.Group();
+      const mk = (geo, col, x = 0, y = 0, z = 0, opts = {}) => this._makeShopPreviewMesh(geo, col, x, y, z, opts);
+      const mkSlab = (bw, bh, bd, col, x, y, z, sd = 1) => {
+        const geo = (typeof createOrganicBoxGeo === 'function')
+          ? createOrganicBoxGeo(bw, bh, bd, sd, 0.03, 0.97, 1)
+          : new THREE.BoxGeometry(bw, bh, bd);
+        return mk(geo, col, x, y, z);
+      };
+      const mkWheatSheaf = (wx = 0, wy = 0, wz = 0, sc = 1.0, stalks = 9) => {
+        const wg = new THREE.Group();
+        wg.position.set(wx, wy, wz);
+        wg.scale.setScalar(sc);
+        for (let i = 0; i < stalks; i++) {
+          const ang = i === 0 ? 0 : ((i - 1) / Math.max(1, stalks - 1)) * Math.PI * 2;
+          const r = i === 0 ? 0 : 0.19;
+          const ox = Math.cos(ang) * r;
+          const oz = Math.sin(ang) * r;
+          const stem = mk(new THREE.CylinderGeometry(0.036, 0.050, 1.08, 5), '#b45309', ox, 0.54, oz);
+          stem.rotation.set(Math.sin(ang) * 0.14, 0, -Math.cos(ang) * 0.14);
+          const ear = mk(new THREE.DodecahedronGeometry(0.145, 0), i % 2 === 0 ? '#eab308' : '#f59e0b', ox * 1.48, 1.16, oz * 1.48);
+          ear.scale.set(0.84, 1.95, 0.84);
+          wg.add(stem, ear);
+        }
+        wg.add(mk(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 8), '#9a3412', 0, 0.44, 0));
+        return wg;
+      };
+      const mkMiniShop = (awningCol, shopType, sx = 0, sy = 0, sz = 0, sc = 1.0) => {
+        const sg = new THREE.Group();
+        sg.position.set(sx, sy, sz);
+        sg.scale.setScalar(sc);
+        sg.add(
+          mkSlab(2.15, 1.45, 1.65, '#ead9b7', 0, 0.72, 0, 101),
+          mkSlab(2.30, 0.16, 1.80, '#cbb58f', 0, 1.50, 0, 102),
+          mkSlab(2.15, 0.26, 0.18, '#d9c5a2', 0, 1.70, -0.74, 103),
+          mkSlab(2.15, 0.26, 0.18, '#d9c5a2', 0, 1.70, 0.74, 104),
+          mkSlab(0.18, 0.26, 1.65, '#d9c5a2', -0.98, 1.70, 0, 105),
+          mkSlab(0.18, 0.26, 1.65, '#d9c5a2', 0.98, 1.70, 0, 106),
+          mk(new THREE.BoxGeometry(0.62, 1.02, 0.16), '#5c3114', 0, 0.51, 0.80),
+          mk(new THREE.BoxGeometry(0.36, 0.36, 0.14), '#93c5fd', -0.68, 0.96, 0.78),
+          mk(new THREE.BoxGeometry(0.36, 0.36, 0.14), '#93c5fd', 0.68, 0.96, 0.78)
+        );
+        const awning = mkSlab(2.26, 0.10, 0.95, awningCol, 0, 1.26, 1.18, 107);
+        awning.rotation.x = 0.24;
+        sg.add(
+          awning,
+          mk(new THREE.CylinderGeometry(0.055, 0.065, 1.16, 6), '#6b4226', -0.96, 0.58, 1.56),
+          mk(new THREE.CylinderGeometry(0.055, 0.065, 1.16, 6), '#6b4226', 0.96, 0.58, 1.56),
+          mkSlab(0.76, 0.44, 0.48, '#854d0e', -0.52, 0.22, 1.28, 108)
+        );
+        if (shopType === 'shop_milk') {
+          sg.add(
+            mk(new THREE.CylinderGeometry(0.14, 0.18, 0.36, 7), '#f8fafc', -0.65, 0.62, 1.28),
+            mk(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 7), '#38bdf8', -0.65, 0.78, 1.28),
+            mk(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 8), '#fef08a', -0.32, 0.52, 1.30)
+          );
+        } else if (shopType === 'shop_fish') {
+          sg.add(
+            mk(new THREE.BoxGeometry(0.66, 0.08, 0.40), '#a16207', -0.52, 0.48, 1.28),
+            mk(new THREE.DodecahedronGeometry(0.14, 0), '#60a5fa', -0.64, 0.58, 1.28),
+            mk(new THREE.DodecahedronGeometry(0.13, 0), '#3b82f6', -0.38, 0.58, 1.26)
+          );
+        } else if (shopType === 'shop_grain') {
+          sg.add(
+            mk(new THREE.IcosahedronGeometry(0.22, 0), '#d6bc90', -0.64, 0.62, 1.28),
+            mk(new THREE.DodecahedronGeometry(0.14, 0), '#facc15', -0.34, 0.56, 1.30)
+          );
+        } else if (shopType === 'shop_cloth') {
+          sg.add(
+            mk(new THREE.CylinderGeometry(0.11, 0.11, 0.44, 8), '#f472b6', -0.66, 0.56, 1.28),
+            mk(new THREE.CylinderGeometry(0.11, 0.11, 0.44, 8), '#60a5fa', -0.38, 0.56, 1.28)
+          );
+          sg.children[sg.children.length - 1].rotation.z = Math.PI * 0.5;
+          sg.children[sg.children.length - 2].rotation.z = Math.PI * 0.5;
+        }
+        return sg;
+      };
+      const mkFishMesh = (sc = 1.0) => {
+        const fg = new THREE.Group();
+        fg.scale.setScalar(sc);
+        const body = mk(new THREE.IcosahedronGeometry(0.42, 0), '#60a5fa', -0.06, 0, 0);
+        body.scale.set(1.38, 0.82, 0.58);
+        const belly = mk(new THREE.IcosahedronGeometry(0.30, 0), '#bae6fd', -0.04, -0.10, 0);
+        belly.scale.set(1.22, 0.45, 0.52);
+        const tail = mk(new THREE.ConeGeometry(0.26, 0.40, 4), '#2563eb', 0.62, 0, 0);
+        tail.rotation.z = Math.PI * 0.5;
+        tail.scale.set(1.0, 1.0, 0.35);
+        const fin = mk(new THREE.ConeGeometry(0.14, 0.26, 4), '#1d4ed8', -0.04, 0.32, 0);
+        fin.rotation.z = -0.35;
+        const eye = mk(new THREE.IcosahedronGeometry(0.06, 0), '#0f172a', -0.40, 0.08, 0.18);
+        fg.add(body, belly, tail, fin, eye);
+        fg.rotation.set(0.12, -0.32, 0.16);
+        return fg;
+      };
+      const mkSheep = (sx, sy, sz, ry = 0, sc = 1.0) => {
+        const sh = new THREE.Group();
+        sh.position.set(sx, sy, sz);
+        sh.rotation.y = ry;
+        sh.scale.setScalar(sc);
+        sh.add(
+          mk(new THREE.IcosahedronGeometry(0.32, 0), '#ffffff', 0, 0.34, 0),
+          mk(new THREE.IcosahedronGeometry(0.24, 0), '#f8fafc', -0.14, 0.34, 0.10),
+          mk(new THREE.IcosahedronGeometry(0.24, 0), '#f1f5f9', 0.14, 0.34, -0.08),
+          mk(new THREE.IcosahedronGeometry(0.17, 0), '#475569', 0.28, 0.40, 0),
+          mk(new THREE.BoxGeometry(0.07, 0.22, 0.07), '#334155', -0.14, 0.11, 0.12),
+          mk(new THREE.BoxGeometry(0.07, 0.22, 0.07), '#334155', 0.14, 0.11, 0.12),
+          mk(new THREE.BoxGeometry(0.07, 0.22, 0.07), '#334155', -0.14, 0.11, -0.12),
+          mk(new THREE.BoxGeometry(0.07, 0.22, 0.07), '#334155', 0.14, 0.11, -0.12)
+        );
+        return sh;
+      };
+
+      // Group A: 공방·곡물 에셋 재사용
+      if (key === 'decor_braziers') return this._buildShopPreviewModel('decor_braziers', 0);
+      if (key === 'decor_flowers') {
+        const p1 = this._createLowPolyTerracottaFlowerPot('anemone', 710);
+        p1.position.set(-0.52, 0, 0.08);
+        const p2 = this._createLowPolyTerracottaFlowerPot('hyssop', 739);
+        p2.position.set(0.52, 0, -0.08);
+        grp.add(p1, p2);
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.09 } };
+      }
+      if (key === 'decor_landmark_tree') return this._buildShopPreviewModel('decor_landmark_tree', 2);
+      if (key === 'decor_feast_courtyard') return this._buildShopPreviewModel('decor_feast_courtyard', 'feast_invite');
+      if (key === 'decor_house_interior') return this._buildShopPreviewModel('decor_house_interior', 1);
+      if (key === 'feast') return this._buildShopPreviewModel('decor_feast_courtyard', 5);
+      if (key === 'wheat') {
+        grp.add(mkWheatSheaf(0, 0, 0, 1.12, 9));
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 34, elevationDeg: 26, pad: 1.05 } };
+      }
+      if (key === 'seed') {
+        const single = this._buildGrainPreviewModel('seed_single');
+        return { model: single.model, viewOpts: { baseStyle: 'none', azimuthDeg: 34, elevationDeg: 28, pad: 1.05 } };
+      }
+      if (key === 'stock') {
+        grp.add(
+          mkSlab(1.85, 0.56, 1.25, '#854d0e', 0, 0.28, 0, 301),
+          mkSlab(1.65, 0.12, 1.05, '#a16207', 0, 0.56, 0, 302),
+          mk(new THREE.CylinderGeometry(0.16, 0.22, 0.50, 7), '#f8fafc', -0.52, 0.82, 0.14),
+          mk(new THREE.CylinderGeometry(0.13, 0.13, 0.12, 7), '#38bdf8', -0.52, 1.06, 0.14),
+          mk(new THREE.IcosahedronGeometry(0.18, 0), '#60a5fa', 0.0, 0.78, 0.22),
+          mkWheatSheaf(0.46, 0.56, -0.10, 0.52, 5),
+          mkSlab(0.46, 0.16, 0.38, '#f472b6', -0.05, 0.72, -0.26, 303)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 30, pad: 1.05 } };
+      }
+
+      // Group B: 건축물 · 대형 배너
+      if (key === 'temple') {
+        grp.add(
+          // 3단 성전산 석회암 기단 + 전면 돌계단
+          mkSlab(6.8, 0.72, 4.6, '#d9c5a2', 0, 0.36, 0, 401),
+          mkSlab(2.4, 0.24, 0.85, '#e8d7ba', 0, 0.12, 2.45, 402),
+          mkSlab(2.2, 0.24, 0.55, '#efe3ca', 0, 0.34, 2.25, 403),
+          mkSlab(2.0, 0.24, 0.35, '#f5ebd6', 0, 0.56, 2.05, 404),
+          // 안뜰 성벽 + 4모퉁이 방형 망대
+          mkSlab(5.4, 0.92, 3.5, '#ead9b7', 0, 1.18, -0.05, 405),
+          mkSlab(3.8, 0.78, 2.5, '#d5be95', 0, 1.48, 0.05, 406)
+        );
+        [[-2.55, -1.65], [2.55, -1.65], [-2.55, 1.55], [2.55, 1.55]].forEach(([tx, tz], ti) => {
+          grp.add(
+            mkSlab(0.74, 1.45, 0.74, '#e6d5b8', tx, 1.45, tz, 410 + ti),
+            mkSlab(0.84, 0.18, 0.84, '#f5ebd6', tx, 2.22, tz, 420 + ti)
+          );
+        });
+        // 백색 대리석 성소 + 4열주 + 황금 상단 프리즈
+        grp.add(
+          mkSlab(2.25, 1.75, 1.75, '#f8fafc', 0, 2.45, -0.35, 430),
+          mkSlab(2.42, 0.24, 1.92, '#f59e0b', 0, 3.40, -0.35, 431),
+          mk(new THREE.BoxGeometry(0.72, 1.15, 0.20), '#451a03', 0, 2.22, 0.48)
+        );
+        [-0.86, -0.44, 0.44, 0.86].forEach(cx => {
+          grp.add(mk(new THREE.CylinderGeometry(0.11, 0.13, 1.55, 7), '#fef3c7', cx, 2.42, 0.54));
+        });
+        // 좌우 화로 + 사이프러스 나무
+        [-1.45, 1.45].forEach(bx => {
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.16, 0.20, 0.42, 6), '#92400e', bx, 0.92, 1.38),
+            mk(new THREE.ConeGeometry(0.15, 0.34, 5), '#f97316', bx, 1.24, 1.38, { ownedMat: true, emissive: 0xff7700, emissiveIntensity: 0.75 })
+          );
+        });
+        [-3.05, 3.05].forEach((tx, ti) => {
+          grp.add(
+            mk(new THREE.CylinderGeometry(0.10, 0.12, 0.45, 5), '#6b4226', tx, 0.94, 0.85),
+            mk(new THREE.ConeGeometry(0.38, 1.35, 6), ti === 0 ? '#4d7c3f' : '#3f6212', tx, 1.68, 0.85)
+          );
+        });
+        return { model: grp, viewOpts: { capW: 640, capH: 384, outW: 320, outH: 192, baseStyle: 'sand', azimuthDeg: 30, elevationDeg: 25, pad: 1.06 } };
+      }
+
+      if (key === 'dorcas') {
+        grp.add(
+          mkSlab(2.7, 0.14, 1.9, '#e9d5b5', 0, 0.07, 0, 440),
+          mkSlab(2.7, 1.45, 0.18, '#fff1f2', 0, 0.78, -0.86, 441),
+          mkSlab(1.18, 0.34, 0.78, '#78350f', -0.58, 0.31, -0.20, 442),
+          mkSlab(0.86, 0.14, 0.72, '#f472b6', -0.44, 0.51, -0.20, 443),
+          mkSlab(0.28, 0.16, 0.56, '#ffffff', -0.96, 0.53, -0.20, 444),
+          mk(new THREE.IcosahedronGeometry(0.18, 0), '#fde0c2', -0.96, 0.72, -0.20)
+        );
+        if (typeof window.createTempleOfferingBoxMesh === 'function') {
+          const box = window.createTempleOfferingBoxMesh({ scale: 0.72, seed: 752, variant: 'dorcas' });
+          box.position.set(0.68, 0.14, 0.16);
+          grp.add(box);
+        } else {
+          grp.add(
+            mkSlab(0.74, 0.52, 0.58, '#be185d', 0.68, 0.40, 0.16, 445),
+            mk(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 12), '#facc15', 0.68, 0.72, 0.16)
+          );
+        }
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.07 } };
+      }
+
+      if (key === 'village_celebration') {
+        // 와이드 파노라마 거리: 초원 + 흙길 + 거목 + 반석 집 + 4상점 + 깃발 줄 + 대원/이웃
+        grp.add(
+          mk(new THREE.BoxGeometry(11.4, 0.28, 3.8), '#86c95a', 0, 0.14, 0),
+          mk(new THREE.BoxGeometry(11.2, 0.06, 1.55), '#d8bf92', 0, 0.29, 0.85)
+        );
+        // 왼쪽 고대 거목
+        const tPod = mk(new THREE.IcosahedronGeometry(0.95, 0), '#768e50', -4.75, 2.05, -0.45);
+        tPod.scale.set(1.25, 0.85, 1.05);
+        grp.add(mk(new THREE.CylinderGeometry(0.28, 0.38, 1.75, 7), '#6e5339', -4.75, 1.15, -0.45), tPod);
+        // 4개 테마 상점 & 반석 위의 집 배치
+        grp.add(mkMiniShop('#38bdf8', 'shop_milk', -3.05, 0.28, -0.45, 0.64));
+        // 반석 위의 집 (중앙)
+        grp.add(
+          mkSlab(2.3, 1.35, 1.65, '#f5e6c8', -0.95, 0.96, -0.50, 460),
+          mkSlab(1.35, 0.88, 1.15, '#fde68a', -0.95, 2.02, -0.50, 461),
+          mk(new THREE.BoxGeometry(0.56, 0.92, 0.16), '#78350f', -0.95, 0.74, 0.28)
+        );
+        grp.add(mkMiniShop('#0284c7', 'shop_fish', 1.15, 0.28, -0.45, 0.64));
+        grp.add(mkMiniShop('#f59e0b', 'shop_grain', 2.95, 0.28, -0.45, 0.64));
+        grp.add(mkMiniShop('#ec4899', 'shop_cloth', 4.65, 0.28, -0.45, 0.64));
+        // 축제 깃발 줄 기둥 + 색색 깃발
+        const flagCols = ['#f43f5e', '#3b82f6', '#eab308', '#10b981', '#f97316', '#8b5cf6'];
+        [-4.2, 4.9].forEach(px => grp.add(mk(new THREE.CylinderGeometry(0.05, 0.06, 2.75, 5), '#6b4226', px, 1.65, 1.15)));
+        flagCols.forEach((fc, fi) => {
+          const fx = -3.4 + fi * 1.48;
+          const f = mk(new THREE.ConeGeometry(0.24, 0.38, 3), fc, fx, 2.75 - Math.sin((fi / 5) * Math.PI) * 0.25, 1.15);
+          f.rotation.x = Math.PI;
+          grp.add(f);
+        });
+        if (typeof window.createLowPolyPersonMesh === 'function') {
+          [
+            { preset: 'woman', idx: 4, x: -1.75, z: 0.92 },
+            { preset: 'villager', idx: 9, x: -0.25, z: 1.05 },
+            { preset: 'child', idx: 1, x: 1.55, z: 0.90 }
+          ].forEach(p => {
+            const npc = window.createLowPolyPersonMesh(p.preset, p.idx);
+            npc.scale.setScalar(0.72);
+            npc.position.set(p.x, 0.30, p.z);
+            grp.add(npc);
+          });
+        }
+        return { model: grp, viewOpts: { capW: 780, capH: 268, outW: 520, outH: 178, baseStyle: 'none', azimuthDeg: 14, elevationDeg: 20, pad: 1.04 } };
+      }
+
+      if (key === 'rock_house') {
+        const rock = mk(new THREE.DodecahedronGeometry(1.75, 0), '#788496', 0, 0.32, 0);
+        rock.scale.set(1.38, 0.44, 1.18);
+        grp.add(
+          rock,
+          mkSlab(2.35, 1.38, 1.75, '#f5e6c8', 0, 1.12, 0, 470),
+          mkSlab(2.50, 0.16, 1.90, '#d9c5a2', 0, 1.88, 0, 471),
+          mkSlab(1.35, 0.92, 1.20, '#fde68a', -0.25, 2.40, -0.15, 472),
+          mkSlab(1.50, 0.14, 1.32, '#eab308', -0.25, 2.90, -0.15, 473),
+          mk(new THREE.BoxGeometry(0.62, 0.96, 0.18), '#78350f', 0, 0.92, 0.84),
+          mk(new THREE.BoxGeometry(0.42, 0.42, 0.16), '#93c5fd', -0.70, 1.24, 0.82),
+          mk(new THREE.BoxGeometry(0.42, 0.42, 0.16), '#93c5fd', 0.70, 1.24, 0.82)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'stone', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 } };
+      }
+
+      if (key === 'shop_milk' || key === 'shop_fish' || key === 'shop_grain' || key === 'shop_cloth') {
+        const colMap = { shop_milk: '#38bdf8', shop_fish: '#0284c7', shop_grain: '#f59e0b', shop_cloth: '#ec4899' };
+        grp.add(mkMiniShop(colMap[key], key, 0, 0, 0, 1.0));
+        return { model: grp, viewOpts: { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 } };
+      }
+
+      // Group C: 채집 · 생활 활동 씬
+      if (key === 'fishing') {
+        grp.add(
+          mk(new THREE.CylinderGeometry(1.45, 1.52, 0.24, 8), '#0369a1', 0, 0.12, 0),
+          mk(new THREE.CylinderGeometry(1.40, 1.42, 0.08, 8), '#0ea5e9', 0, 0.24, 0),
+          mkSlab(0.95, 0.16, 1.35, '#854d0e', -0.78, 0.36, 0.22, 480),
+          mk(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 5), '#5c2d0c', -0.45, 0.18, 0.72),
+          mk(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 5), '#5c2d0c', -1.05, 0.18, 0.72)
+        );
+        const pole = mk(new THREE.CylinderGeometry(0.025, 0.045, 1.85, 5), '#92400e', -0.15, 0.98, 0.05);
+        pole.rotation.z = -0.68;
+        const line = mk(new THREE.CylinderGeometry(0.012, 0.012, 0.95, 4), '#e2e8f0', 0.54, 1.02, 0.05);
+        const fish = mkFishMesh(0.75);
+        fish.position.set(0.56, 0.55, 0.08);
+        grp.add(pole, line, fish);
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 30, pad: 1.06 } };
+      }
+
+      if (key === 'farm') {
+        [-0.45, 0, 0.45].forEach((rz, ri) => {
+          grp.add(mkSlab(1.85, 0.16, 0.34, '#7c4722', -0.25, 0.08, rz, 490 + ri));
+        });
+        grp.add(mkWheatSheaf(-0.32, 0.12, 0, 0.92, 6));
+        grp.add(
+          mk(new THREE.CylinderGeometry(0.46, 0.52, 0.58, 8), '#94a3b8', 0.85, 0.29, 0.18),
+          mk(new THREE.CylinderGeometry(0.36, 0.36, 0.08, 8), '#38bdf8', 0.85, 0.55, 0.18)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 36, elevationDeg: 30, pad: 1.07 } };
+      }
+
+      if (key === 'pasture') {
+        const hill = mk(new THREE.DodecahedronGeometry(1.35, 0), '#4ade80', 0, -0.05, 0);
+        hill.scale.set(1.32, 0.24, 1.15);
+        grp.add(hill, mkSheep(-0.42, 0.20, 0.12, 0.42, 1.08), mkSheep(0.46, 0.20, -0.18, -0.65, 0.88));
+        const staff = mk(new THREE.CylinderGeometry(0.032, 0.040, 1.15, 5), '#854d0e', -1.02, 0.72, -0.25);
+        staff.rotation.z = 0.18;
+        grp.add(staff);
+        return { model: grp, viewOpts: { baseStyle: 'grass', azimuthDeg: 34, elevationDeg: 28, pad: 1.07 } };
+      }
+
+      // Group D: 가방 · 소식 초소형 아이콘 (기단 없이 타이트 프레이밍)
+      if (key === 'wood') {
+        [
+          { x: -0.22, y: 0.18, z: 0.18 },
+          { x: 0.22, y: 0.18, z: -0.14 },
+          { x: 0.0, y: 0.52, z: 0.02 }
+        ].forEach(lp => {
+          const log = mk(new THREE.CylinderGeometry(0.20, 0.21, 1.35, 7), '#92400e', lp.x, lp.y, lp.z);
+          log.rotation.z = Math.PI * 0.5;
+          const end1 = mk(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 7), '#fde68a', lp.x + 0.67, lp.y, lp.z);
+          end1.rotation.z = Math.PI * 0.5;
+          grp.add(log, end1);
+        });
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 } };
+      }
+
+      if (key === 'stone') {
+        const s1 = mk(new THREE.DodecahedronGeometry(0.56, 0), '#94a3b8', -0.15, 0.42, 0.06);
+        s1.scale.set(1.18, 0.88, 1.02);
+        const s2 = mk(new THREE.DodecahedronGeometry(0.40, 0), '#cbd5e1', 0.42, 0.30, 0.22);
+        s2.scale.set(1.1, 0.82, 0.95);
+        const s3 = mk(new THREE.DodecahedronGeometry(0.32, 0), '#64748b', 0.24, 0.26, -0.36);
+        grp.add(s1, s2, s3);
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 } };
+      }
+
+      if (key === 'fish') {
+        grp.add(mkFishMesh(1.18));
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 26, elevationDeg: 22, pad: 1.04 } };
+      }
+
+      if (key === 'milk') {
+        grp.add(
+          mk(new THREE.CylinderGeometry(0.26, 0.36, 0.68, 8), '#f8fafc', -0.10, 0.34, 0),
+          mk(new THREE.CylinderGeometry(0.28, 0.30, 0.18, 8), '#38bdf8', -0.10, 0.42, 0),
+          mk(new THREE.CylinderGeometry(0.22, 0.18, 0.18, 8), '#e0f2fe', -0.10, 0.76, 0),
+          mk(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8), '#fef08a', 0.38, 0.11, 0.24)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 } };
+      }
+
+      if (key === 'wool') {
+        grp.add(
+          mk(new THREE.IcosahedronGeometry(0.34, 0), '#ffffff', -0.22, 0.30, 0.10),
+          mk(new THREE.IcosahedronGeometry(0.34, 0), '#f8fafc', 0.22, 0.30, -0.06),
+          mk(new THREE.IcosahedronGeometry(0.30, 0), '#ffffff', 0.0, 0.56, 0.04),
+          mk(new THREE.TorusGeometry(0.36, 0.045, 5, 10), '#92400e', 0, 0.36, 0)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 } };
+      }
+
+      if (key === 'waterBucket') {
+        grp.add(
+          mk(new THREE.CylinderGeometry(0.46, 0.34, 0.68, 8), '#b45309', 0, 0.34, 0),
+          mk(new THREE.CylinderGeometry(0.41, 0.41, 0.08, 8), '#38bdf8', 0, 0.62, 0),
+          mk(new THREE.TorusGeometry(0.40, 0.04, 5, 12, Math.PI), '#475569', 0, 0.66, 0)
+        );
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 32, pad: 1.04 } };
+      }
+
+      if (key === 'offer') {
+        if (typeof window.createTempleOfferingBoxMesh === 'function') {
+          grp.add(window.createTempleOfferingBoxMesh({ scale: 0.95, seed: 781, variant: 'bronze' }));
+        } else {
+          grp.add(
+            mkSlab(0.95, 0.62, 0.68, '#b45309', 0, 0.31, 0, 510),
+            mk(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), '#fde047', -0.18, 0.66, 0),
+            mk(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12), '#facc15', 0.18, 0.72, 0.06)
+          );
+        }
+        return { model: grp, viewOpts: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 } };
+      }
+
+      return this._buildJournalPreviewModel('rock_house');
+    },
+
+    getJournalIllustration(key, extraClass = '') {
+      const safeKey = key || 'rock_house';
+      const viewCfg = {
+        temple: { capW: 640, capH: 384, outW: 320, outH: 192, baseStyle: 'sand', azimuthDeg: 30, elevationDeg: 25, pad: 1.06 },
+        dorcas: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.07 },
+        village_celebration: { capW: 780, capH: 268, outW: 520, outH: 178, baseStyle: 'none', azimuthDeg: 14, elevationDeg: 20, pad: 1.04 },
+        decor_braziers: { isNight: true, baseStyle: 'night', azimuthDeg: 34, elevationDeg: 28, pad: 1.08 },
+        decor_flowers: { baseStyle: 'sand', azimuthDeg: 34, elevationDeg: 28, pad: 1.09 },
+        decor_landmark_tree: { baseStyle: 'grass', azimuthDeg: 40, elevationDeg: 26, pad: 1.07 },
+        decor_feast_courtyard: { baseStyle: 'sand', azimuthDeg: 32, elevationDeg: 26, pad: 1.08 },
+        decor_house_interior: { baseStyle: 'wood', azimuthDeg: 38, elevationDeg: 30, pad: 1.08 },
+        feast: { baseStyle: 'sand', azimuthDeg: 38, elevationDeg: 32, pad: 1.08 },
+        fishing: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 30, pad: 1.06 },
+        farm: { baseStyle: 'grass', azimuthDeg: 36, elevationDeg: 30, pad: 1.07 },
+        pasture: { baseStyle: 'grass', azimuthDeg: 34, elevationDeg: 28, pad: 1.07 },
+        rock_house: { baseStyle: 'stone', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 },
+        shop_milk: { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 },
+        shop_fish: { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 },
+        shop_grain: { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 },
+        shop_cloth: { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.08 },
+        wheat: { baseStyle: 'none', azimuthDeg: 34, elevationDeg: 26, pad: 1.05 },
+        seed: { baseStyle: 'none', azimuthDeg: 34, elevationDeg: 28, pad: 1.05 },
+        stock: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 30, pad: 1.05 },
+        wood: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 },
+        stone: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 },
+        fish: { baseStyle: 'none', azimuthDeg: 26, elevationDeg: 22, pad: 1.04 },
+        milk: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 },
+        wool: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 },
+        waterBucket: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 32, pad: 1.04 },
+        offer: { baseStyle: 'none', azimuthDeg: 36, elevationDeg: 28, pad: 1.04 }
+      };
+
+      const pngUrl = this._renderShop25DSnapshot(`jn:${safeKey}`, () => {
+        const built = this._buildJournalPreviewModel(safeKey);
+        return built ? built.model : null;
+      }, viewCfg[safeKey] || { baseStyle: 'sand', azimuthDeg: 36, elevationDeg: 28, pad: 1.07 });
+
+      if (!pngUrl) return this.getJournalIllustrationSvg(safeKey, extraClass);
+
+      const stageCls = {
+        temple: 'mp-jn-stage-temple',
+        dorcas: 'mp-jn-stage-dorcas',
+        village_celebration: 'mp-jn-stage-banner',
+        fishing: 'mp-jn-stage-fishing',
+        farm: 'mp-jn-stage-farm',
+        pasture: 'mp-jn-stage-pasture',
+        decor_braziers: 'mp-jn-stage-night'
+      }[safeKey] || '';
+
+      return `<span class="mp-jn-illus mp-jn-illus-25d ${stageCls} ${extraClass}" aria-hidden="true"><img class="mp-jn-illus-img" src="${pngUrl}" alt="" draggable="false" /></span>`;
     },
 
     // =========================================================================
@@ -13630,8 +15040,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           shortLabel: meta.shortLabel,
           fullLabel: meta.fullLabel,
           placeTag: meta.placeTag,
-          detailDesc: meta.detailDesc,
-          svg: this.getShopItemSvg(did, idx)
+          detailDesc: meta.detailDesc
         };
       });
       if (did === 'decor_feast_courtyard') {
@@ -13647,8 +15056,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           shortLabel: meta.shortLabel,
           fullLabel: meta.fullLabel,
           placeTag: meta.placeTag,
-          detailDesc: meta.detailDesc,
-          svg: this.getShopItemSvg(did, 9)
+          detailDesc: meta.detailDesc
         });
       }
       return { cat, decor: d, prog, reqDone, items };
@@ -13849,7 +15257,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
                 <span class="mp-shop-card-step">${it.kind === 'feast_invite' ? '🎊' : `${it.idx + 1}단계`}</span>
                 <span class="mp-shop-card-tag ${stateCls}">${tagTxt}</span>
               </div>
-              <div class="mp-shop-card-art">${it.svg}</div>
+              <div class="mp-shop-card-art">${this.getShopItemArtHtml(it.decorId, it.kind === 'feast_invite' ? 'feast_invite' : it.idx)}</div>
               <div class="mp-shop-card-name">${it.shortLabel}</div>
             </button>
           `;
@@ -13928,7 +15336,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
             <span class="mp-shop-detail-status ${stateCls}">${statusText}</span>
             <span class="mp-shop-detail-place">${item.placeTag}</span>
           </div>
-          <div class="mp-shop-detail-art">${this.getShopItemSvg(item.decorId, item.idx)}</div>
+          <div class="mp-shop-detail-art">${this.getShopItemArtHtml(item.decorId, item.kind === 'feast_invite' ? 'feast_invite' : item.idx)}</div>
           <div class="mp-shop-detail-info">
             <div class="mp-shop-detail-title">${item.fullLabel}</div>
             <p class="mp-shop-detail-desc">${extraDesc}</p>
@@ -14019,7 +15427,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
       bodyEl.innerHTML = `
         <div class="mp-grain-deliver-bar">
           <div class="mp-grain-deliver-left">
-            <div class="mp-grain-deliver-art">${this.getGrainShopSvg('wheat_deliver')}</div>
+            <div class="mp-grain-deliver-art">${this.getGrainShopArtHtml('wheat_deliver')}</div>
             <div class="min-w-0">
               <div class="font-jua text-sm sm:text-base text-amber-950 truncate">🌾 수확한 밀단 납품 (단당 🪙${unitPrice})</div>
               <div class="text-[11px] font-bold text-slate-700 truncate">
@@ -14047,7 +15455,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
           </div>
           <div class="mp-grain-seed-grid ${canStarterFree ? 'has-three' : ''}">
             <div class="mp-grain-seed-card">
-              <div class="mp-grain-seed-card-art">${this.getGrainShopSvg('seed_single')}</div>
+              <div class="mp-grain-seed-card-art">${this.getGrainShopArtHtml('seed_single')}</div>
               <div class="mp-grain-seed-card-foot flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-jua text-sm text-slate-900 truncate">🌱 밀 씨앗 1개</div>
@@ -14061,7 +15469,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
             </div>
 
             <div class="mp-grain-seed-card">
-              <div class="mp-grain-seed-card-art">${this.getGrainShopSvg('seed_bundle')}</div>
+              <div class="mp-grain-seed-card-art">${this.getGrainShopArtHtml('seed_bundle')}</div>
               <div class="mp-grain-seed-card-foot flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-jua text-sm text-slate-900 truncate">🌾 밀 씨앗 3개 묶음</div>
@@ -14076,7 +15484,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.28.3';
 
             ${canStarterFree ? `
               <div class="mp-grain-seed-card is-free-card">
-                <div class="mp-grain-seed-card-art">${this.getGrainShopSvg('seed_free')}</div>
+                <div class="mp-grain-seed-card-art">${this.getGrainShopArtHtml('seed_free')}</div>
                 <div class="mp-grain-seed-card-foot flex items-center justify-between gap-2 flex-1 min-w-0">
                   <div class="min-w-0">
                     <div class="font-jua text-sm text-sky-950 truncate">🎁 첫 농사 무료 지원</div>
