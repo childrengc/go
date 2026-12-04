@@ -4,7 +4,7 @@
 // - 계단으로 건물 2층 등반 후 인접한 옆 건물 옥상·2층으로 점프 이동할 수 있는 근접 마을 배치
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_world = '3.29.0';
+window.__GAME_BUILD_VERSIONS__.ep4_world = '3.30.0';
 
 window.miracleOpenWorldIntroFlyover = {
   active: false,
@@ -1942,46 +1942,7 @@ function buildLowPolyJerusalemTempleComplex() {
   return templeGrp;
 }
 
-// -------------------------------------------------------------------------
-// 4. 오픈월드 3대 권역 핵심 성경 랜드마크 & 외곽 오병이어 전망 언덕 배치
-// -------------------------------------------------------------------------
-function buildMiracleRegionalLandmarks() {
-  // [A. 북부 갈릴리 권역]
-  // 1) 가나 혼인잔치 집 (x = -4, z = -78)
-  addLowPolyVillageHouse(-4, -78, 9.2, 4.2, 7.2, '#f5e6c8', '#d97706', false, 1, 0);
-  worldGroup.add(
-    createLowPolyMesh(new THREE.BoxGeometry(8.6, 0.22, 4.2), '#b45309', -4, 3.5, -72.2),
-    createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.16, 3.5, 6), '#6b4226', -7.8, 1.75, -70.4),
-    createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.16, 3.5, 6), '#6b4226', -0.2, 1.75, -70.4)
-  );
-
-  // 2) 가버나움 중풍병자 치유 집 — 기존 외관 유지 + 열린 정면 문 안으로 예수님과 사람들이 보임 + 옥상 외벽 돌계단 (x = 22, z = -52)
-  if (typeof addCapernaumParalyticHouse === 'function') {
-    window.miracleParalyticHouseInfo = addCapernaumParalyticHouse(22, -52);
-  } else {
-    addLowPolyVillageHouse(22, -52, 8.8, 4.0, 7.0, '#ead7b7', '#c89654', true, 0, 0);
-  }
-
-  // 3) 동북쪽 외곽 '오병이어 전망 언덕' (x = 88, z = -82, 높이 약 14.5m — 마을과 바다가 한눈에 내려다보이는 언덕)
-  const bethTopY = getMiracleOpenWorldGroundHeight(88, -82);
-  addLowPolyRock(88, -86, 2.2, 0.65, '#cbd5e1', true);
-  if (!window.isMiracleMultiplayerMode) {
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 1.2 + Math.PI * 0.4;
-      const rad = 7.0 + (i % 2) * 3.5;
-      const px = 88 + Math.cos(ang) * rad;
-      const pz = -82 + Math.sin(ang) * rad;
-      const py = getMiracleOpenWorldGroundHeight(px, pz);
-      const listener = createLowPolyPersonMesh(i % 3 === 0 ? 'woman' : (i % 4 === 0 ? 'child' : 'villager'), i + 30);
-      listener.position.set(px, py, pz);
-      listener.lookAt(88, bethTopY + 1.0, -82);
-      worldGroup.add(listener);
-    }
-  }
-
-  // [B. 중부 사마리아 · 여리고 · 광야 권역]
-  // 1) 수가성 야곱의 우물 (x = -32, z = -12) — 비정형 자연석 테두리·비정형 소프트 로우폴리 목재 기둥/지붕·물레·두레박·토기 항아리
-  const wellY = getMiracleOpenWorldGroundHeight(-32, -12);
+window.buildMiracleJacobWellRig = function () {
   const wellGrp = new THREE.Group();
   const wellHash = (n) => {
     const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -1992,13 +1953,20 @@ function buildMiracleRegionalLandmarks() {
     ? createIrregularFieldstoneGeo(w, h, d, sd)
     : new THREE.DodecahedronGeometry(Math.max(w, d) * 0.45, 0);
 
-  // 내부 어두운 석조 우물 내벽(약간 비정형 9각) + 수면
+  // 내부 어두운 석조 우물 내벽(약간 비정형 9각) + 수면 + 동적 파문 링
   const wellInner = createLowPolyMesh(new THREE.CylinderGeometry(1.66, 1.82, 0.92, 9), '#64748b', 0, 0.42, 0, false);
   wellInner.scale.set(1.04, 1.0, 0.96);
   const wellWater = createLowPolyMesh(new THREE.CylinderGeometry(1.56, 1.56, 0.08, 9), '#0284c7', 0, 0.88, 0, false);
   wellWater.scale.set(1.03, 1.0, 0.95);
-  const wellRipple = createLowPolyMesh(new THREE.RingGeometry(0.45, 0.78, 7), '#38bdf8', 0.12, 0.94, -0.08, false);
-  wellRipple.rotation.x = -Math.PI / 2;
+  const wellRippleMat = new THREE.MeshBasicMaterial({
+    color: 0x7dd3fc,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.42
+  });
+  const wellRipple = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.72, 14), wellRippleMat);
+  wellRipple.position.set(0.04, 0.94, 0.02);
+  wellRipple.rotation.x = -Math.PI * 0.5;
   wellGrp.add(wellInner, wellWater, wellRipple);
 
   // 우물 외벽 & 상단 테두리: 2단으로 엇갈리게 쌓은 비정형 다면체 자연석 링(약간 비정형 타원형 궤적)
@@ -2050,12 +2018,37 @@ function buildMiracleRegionalLandmarks() {
   const braceL = mkWellTimber(new THREE.Vector3(-1.68, 2.52, 0), new THREE.Vector3(-1.02, 3.18, 0), 0.10, 0.08, '#6e3f1d', 931, false);
   const braceR = mkWellTimber(new THREE.Vector3( 1.68, 2.52, 0), new THREE.Vector3( 1.02, 3.18, 0), 0.10, 0.08, '#6e3f1d', 937, false);
   const tieBeam = mkWellTimber(new THREE.Vector3(-1.95, 3.18, 0), new THREE.Vector3(1.95, 3.18, 0), 0.12, 0.11, '#582e12', 941, false);
-  const roller = mkWellTimber(new THREE.Vector3(-1.72, 2.48, 0), new THREE.Vector3(1.72, 2.48, 0), 0.13, 0.12, '#854d0e', 947, false);
-  const crankHandle = mkWellTimber(new THREE.Vector3(1.88, 2.48, 0), new THREE.Vector3(2.14, 2.74, 0.16), 0.055, 0.045, '#451a03', 953, false);
-  const rope = mkWellTimber(new THREE.Vector3(0, 2.45, 0), new THREE.Vector3(0.04, 1.56, 0.02), 0.038, 0.032, '#d6b685', 959, false);
-  const bucket = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.21, 0.38, 7), '#92400e', 0.04, 1.42, 0.02, true);
-  const bucketRim = createLowPolyMesh(new THREE.TorusGeometry(0.26, 0.028, 4, 7), '#5c2d0c', 0.04, 1.58, 0.02, false);
-  bucketRim.rotation.x = Math.PI / 2;
+
+  // 물레 회전축 피벗(rollerPivot) + 신축 밧줄(ropeMesh) + 물이 차오르는 두레박 피벗(bucketPivot)
+  const rollerPivot = new THREE.Group();
+  rollerPivot.position.set(0, 2.48, 0);
+  const roller = mkWellTimber(new THREE.Vector3(-1.72, 0, 0), new THREE.Vector3(1.72, 0, 0), 0.13, 0.12, '#854d0e', 947, false);
+  const crankArm = mkWellTimber(new THREE.Vector3(1.74, 0, 0), new THREE.Vector3(1.74, 0.30, 0.06), 0.052, 0.045, '#451a03', 953, false);
+  const crankGrip = mkWellTimber(new THREE.Vector3(1.74, 0.30, 0.06), new THREE.Vector3(2.14, 0.30, 0.06), 0.045, 0.042, '#5c2d0c', 955, false);
+  rollerPivot.add(roller, crankArm, crankGrip);
+
+  const ropeGeo = new THREE.CylinderGeometry(0.032, 0.036, 1.0, 6);
+  ropeGeo.translate(0, -0.5, 0);
+  const ropeMesh = createLowPolyMesh(ropeGeo, '#d6b685', 0.04, 2.48, 0.02, false);
+
+  const bucketPivot = new THREE.Group();
+  bucketPivot.position.set(0.04, 1.62, 0.02);
+  const bucket = createLowPolyMesh(new THREE.CylinderGeometry(0.28, 0.21, 0.38, 7), '#92400e', 0, -0.19, 0, true);
+  const bucketRim = createLowPolyMesh(new THREE.TorusGeometry(0.27, 0.028, 4, 7), '#5c2d0c', 0, -0.02, 0, false);
+  bucketRim.rotation.x = Math.PI * 0.5;
+  const bucketBail = createLowPolyMesh(new THREE.TorusGeometry(0.24, 0.022, 4, 8, Math.PI), '#475569', 0, 0.0, 0, false);
+  const bucketWaterMat = new THREE.MeshPhongMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.28,
+    shininess: 70,
+    flatShading: true
+  });
+  const bucketWater = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.23, 0.045, 7), bucketWaterMat);
+  bucketWater.position.set(0, -0.055, 0);
+  bucketWater.visible = false;
+  bucketPivot.add(bucket, bucketRim, bucketBail, bucketWater);
+  ropeMesh.scale.y = Math.max(0.18, 2.48 - (1.62 + 0.22));
 
   // 비정형 소프트 로우폴리 우물 박공 지붕 (서까래 + 각기 미세하게 엇갈린 비정형 목재 널빤지/지붕판 + 울퉁불퉁 용마루 통나무)
   const roofGrp = new THREE.Group();
@@ -2105,9 +2098,67 @@ function buildMiracleRegionalLandmarks() {
   const wellJar2 = createOrganicAmphoraProp(0.72, '#c97844', '#8f471e');
   wellJar2.position.set(-1.95, 0, 1.56);
   wellJar2.rotation.z = 0.14;
-  wellGrp.add(postL, postR, braceL, braceR, tieBeam, roller, crankHandle, rope, bucket, bucketRim, roofGrp, wellJar, wellJar2);
+  wellGrp.add(postL, postR, braceL, braceR, tieBeam, rollerPivot, ropeMesh, bucketPivot, roofGrp, wellJar, wellJar2);
+  return {
+    group: wellGrp,
+    rollerPivot,
+    ropeMesh,
+    bucketPivot,
+    bucketWater,
+    wellRipple,
+    restY: 1.62,
+    dipY: 0.94,
+    topY: 2.04,
+    ropeAnchorY: 2.48,
+    bailOffsetY: 0.22
+  };
+};
+
+// -------------------------------------------------------------------------
+// 4. 오픈월드 3대 권역 핵심 성경 랜드마크 & 외곽 오병이어 전망 언덕 배치
+// -------------------------------------------------------------------------
+function buildMiracleRegionalLandmarks() {
+  // [A. 북부 갈릴리 권역]
+  // 1) 가나 혼인잔치 집 (x = -4, z = -78)
+  addLowPolyVillageHouse(-4, -78, 9.2, 4.2, 7.2, '#f5e6c8', '#d97706', false, 1, 0);
+  worldGroup.add(
+    createLowPolyMesh(new THREE.BoxGeometry(8.6, 0.22, 4.2), '#b45309', -4, 3.5, -72.2),
+    createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.16, 3.5, 6), '#6b4226', -7.8, 1.75, -70.4),
+    createLowPolyMesh(new THREE.CylinderGeometry(0.15, 0.16, 3.5, 6), '#6b4226', -0.2, 1.75, -70.4)
+  );
+
+  // 2) 가버나움 중풍병자 치유 집 — 기존 외관 유지 + 열린 정면 문 안으로 예수님과 사람들이 보임 + 옥상 외벽 돌계단 (x = 22, z = -52)
+  if (typeof addCapernaumParalyticHouse === 'function') {
+    window.miracleParalyticHouseInfo = addCapernaumParalyticHouse(22, -52);
+  } else {
+    addLowPolyVillageHouse(22, -52, 8.8, 4.0, 7.0, '#ead7b7', '#c89654', true, 0, 0);
+  }
+
+  // 3) 동북쪽 외곽 '오병이어 전망 언덕' (x = 88, z = -82, 높이 약 14.5m — 마을과 바다가 한눈에 내려다보이는 언덕)
+  const bethTopY = getMiracleOpenWorldGroundHeight(88, -82);
+  addLowPolyRock(88, -86, 2.2, 0.65, '#cbd5e1', true);
+  if (!window.isMiracleMultiplayerMode) {
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 1.2 + Math.PI * 0.4;
+      const rad = 7.0 + (i % 2) * 3.5;
+      const px = 88 + Math.cos(ang) * rad;
+      const pz = -82 + Math.sin(ang) * rad;
+      const py = getMiracleOpenWorldGroundHeight(px, pz);
+      const listener = createLowPolyPersonMesh(i % 3 === 0 ? 'woman' : (i % 4 === 0 ? 'child' : 'villager'), i + 30);
+      listener.position.set(px, py, pz);
+      listener.lookAt(88, bethTopY + 1.0, -82);
+      worldGroup.add(listener);
+    }
+  }
+
+  // [B. 중부 사마리아 · 여리고 · 광야 권역]
+  // 1) 수가성 야곱의 우물 (x = -32, z = -12) — 비정형 자연석 테두리·비정형 소프트 로우폴리 목재 기둥/지붕·물레·두레박·토기 항아리
+  const wellY = getMiracleOpenWorldGroundHeight(-32, -12);
+  const wellRig = window.buildMiracleJacobWellRig();
+  const wellGrp = wellRig.group;
   wellGrp.position.set(-32, wellY, -12);
   worldGroup.add(wellGrp);
+  window.miracleJacobWellRig = wellRig;
   colliders.push({ minX: -34.5, maxX: -29.5, minZ: -14.5, maxZ: -9.5 });
 
   // 2) 여리고 거리와 삭개오의 돌무화과나무 숲(6그루 군락 — 여러 나무 중 랜덤한 나무 위에 삭개오가 숨어 있음!)
@@ -6374,20 +6425,27 @@ function startMiracleFieldEvent(evSpot) {
       rocks.push({ mesh: rMesh, wx: fx + rx, wz: fz + rz, cleared: false });
     });
 
-    // 밭 안의 가시덤불과 잡초 6개
+    // 밭 안의 가시덤불과 잡초 6개 (1세기 이스라엘 3종 가시 식물: 가시넝쿨·가시버넷·들엉겅퀴)
     const thorns = [];
     const thornCoords = [[-1.3, -2.2], [0.9, -1.4], [-2.7, 0.2], [2.7, -0.3], [-1.0, 2.2], [1.4, 2.1]];
+    const thornVariants = ['bramble', 'burnet', 'thistle'];
     thornCoords.forEach(([tx, tz], i) => {
-      const tGrp = new THREE.Group();
-      const bush = createLowPolyMesh(new THREE.DodecahedronGeometry(0.42, 0), i % 2 === 0 ? '#3f6212' : '#4d7c0f', 0, 0.32, 0, true);
-      bush.scale.set(1.15, 0.85, 1.15);
-      const spike1 = createLowPolyMesh(new THREE.ConeGeometry(0.10, 0.62, 4), '#713f12', -0.16, 0.52, 0.08, false);
-      spike1.rotation.z = 0.38;
-      const spike2 = createLowPolyMesh(new THREE.ConeGeometry(0.09, 0.56, 4), '#854d0e', 0.18, 0.48, -0.10, false);
-      spike2.rotation.z = -0.42;
-      const weed = createLowPolyMesh(new THREE.ConeGeometry(0.13, 0.55, 4), '#65a30d', 0.02, 0.44, 0.14, false);
-      tGrp.add(bush, spike1, spike2, weed);
-      tGrp.position.set(tx, 0.12, tz);
+      let tGrp;
+      if (typeof window.createIsraelThornyFloraMesh === 'function') {
+        tGrp = window.createIsraelThornyFloraMesh(thornVariants[i % 3], 410 + i * 29, 0.92);
+        tGrp.position.set(tx, 0.14, tz);
+      } else {
+        tGrp = new THREE.Group();
+        const bush = createLowPolyMesh(new THREE.DodecahedronGeometry(0.42, 0), i % 2 === 0 ? '#3f6212' : '#4d7c0f', 0, 0.32, 0, true);
+        bush.scale.set(1.15, 0.85, 1.15);
+        const spike1 = createLowPolyMesh(new THREE.ConeGeometry(0.10, 0.62, 4), '#713f12', -0.16, 0.52, 0.08, false);
+        spike1.rotation.z = 0.38;
+        const spike2 = createLowPolyMesh(new THREE.ConeGeometry(0.09, 0.56, 4), '#854d0e', 0.18, 0.48, -0.10, false);
+        spike2.rotation.z = -0.42;
+        const weed = createLowPolyMesh(new THREE.ConeGeometry(0.13, 0.55, 4), '#65a30d', 0.02, 0.44, 0.14, false);
+        tGrp.add(bush, spike1, spike2, weed);
+        tGrp.position.set(tx, 0.12, tz);
+      }
       plotGrp.add(tGrp);
       thorns.push({ mesh: tGrp, wx: fx + tx, wz: fz + tz, cleared: false });
     });

@@ -5,7 +5,7 @@
 // - 멀티플레이 미션 1: 반석 위의 집 확장형 (돌 20 + 나무 20, 도끼질 5회 / 돌 캐기 5회, 완료 시 말씀 출력)
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.29.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.30.0';
 
 // [선택적 온라인 릴레이 설정] 무료 Firebase Realtime Database URL을 넣으면 서로 다른 기기 간 실시간 온라인 접속!
 // 예: window.MP_FIREBASE_DB_URL = 'https://your-church-game-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -16,10 +16,10 @@ const MP_FORBIDDEN_PRESETS = ['jesus', 'angel'];
 const MP_DEFAULT_ROOM_ID = '광릉내 어린이';
 const MP_SELECTABLE_CHARACTERS = [
   { id: 'hero',          preset: 'hero',          idx: 0, icon: '🧭', name: '갈릴리 탐험가',    desc: '청록 망토 · 아이보리 튜닉',      palette: { skyTop: '#3e648c', skyBot: '#5782ab', body: '#efe9d8', accent: '#1e6f7d', hair: '#4a3222' } },
-  { id: 'pathfinder',    preset: 'pathfinder',    idx: 0, icon: '🏕️', name: '패스파인더 대원',  desc: '파란 반팔 · 노란 스카프',        palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#facc15', hair: '#261910' } },
-  { id: 'pathfinder_v2', preset: 'pathfinder_v2', idx: 0, icon: '🏕️', name: '패스파인더 (NEW)', desc: '소프트 로우폴리 · 카고 반바지',  palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#4e84b4', accent: '#bca479', hair: '#6b4528' } },
-  { id: 'adventurer',    preset: 'adventurer',    idx: 0, icon: '⭐', name: '어드벤처러 대원',  desc: '노란 반팔 · 자주 스카프',        palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#facc15', accent: '#b91c1c', hair: '#3b2314' } },
-  { id: 'adventurer_v2', preset: 'adventurer_v2', idx: 0, icon: '⭐', name: '어드벤처러 (NEW)', desc: '소프트 로우폴리 · 데님 반바지',  palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#f5cf47', accent: '#3e5a78', hair: '#6e4729' } },
+  { id: 'pathfinder',    preset: 'pathfinder',    idx: 0, icon: '🏕️', name: '든든한 패스파인더 대원', desc: '파란 반팔 · 노란 스카프',        palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#facc15', hair: '#261910' } },
+  { id: 'pathfinder_v2', preset: 'pathfinder_v2', idx: 0, icon: '🏕️', name: '씩씩한 패스파인더 대원', desc: '파란 반팔 · 카고 반바지',        palette: { skyTop: '#355a82', skyBot: '#4c79a8', body: '#2563eb', accent: '#b59a70', hair: '#664125' } },
+  { id: 'adventurer',    preset: 'adventurer',    idx: 0, icon: '⭐', name: '용감한 어드벤처러 대원', desc: '노란 반팔 · 자주 스카프',        palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#facc15', accent: '#b91c1c', hair: '#3b2314' } },
+  { id: 'adventurer_v2', preset: 'adventurer_v2', idx: 0, icon: '⭐', name: '명랑한 어드벤처러 대원', desc: '노란 반팔 · 데님 반바지',        palette: { skyTop: '#3c5e84', skyBot: '#567ea8', body: '#f0c840', accent: '#3a5775', hair: '#694225' } },
   { id: 'peter',      preset: 'peter',      idx: 0, icon: '⚓', name: '베드로',          desc: '청록 바다색 로브 · 황토 숄',  palette: { skyTop: '#385d82', skyBot: '#527ca6', body: '#46768e', accent: '#b26c2d', hair: '#533522' } },
   { id: 'james',      preset: 'james',      idx: 0, icon: '⛵', name: '야고보',          desc: '올리브 로브 · 베이지 숄',     palette: { skyTop: '#3e6486', skyBot: '#5882a6', body: '#7c8f52', accent: '#e2d3b3', hair: '#6b4328' } },
   { id: 'john',       preset: 'john',       idx: 0, icon: '❤️', name: '요한',            desc: '테라코타 로브 · 아이보리 숄', palette: { skyTop: '#45668a', skyBot: '#5e83a8', body: '#b35a40', accent: '#e8ddc4', hair: '#8c5e3a' } },
@@ -70,6 +70,7 @@ const MiracleMultiplayer = {
   lightPillars: [],
   localEmote: { text: '', at: 0, timer: 0 },
   _localPetTimer: 0,
+  _localDrawWaterTimer: 0,
   _syncSeq: 0,
   _playersPollInFlight: false,
   _myStatePushInFlight: false,
@@ -87,6 +88,7 @@ const MiracleMultiplayer = {
   _registeredLocalLampLight: false,
   _localHarvestBag: null,
   _localHarvestBagHostRef: null,
+  _localHarvestBagPreset: null,
   _localHarvestBagLastGood: undefined,
   questCollapsed: false,
   harvestCooldown: 0,
@@ -1500,6 +1502,7 @@ const MiracleMultiplayer = {
     window.__ep4PlayerHoldingNightLamp = false;
     this._localHarvestBag = null;
     this._localHarvestBagHostRef = null;
+    this._localHarvestBagPreset = null;
     this._localHarvestBagLastGood = undefined;
     window.__ep4PlayerHarvestBag = '';
 
@@ -1569,6 +1572,7 @@ const MiracleMultiplayer = {
     }
     this._localHarvestBag = null;
     this._localHarvestBagHostRef = null;
+    this._localHarvestBagPreset = null;
     this._localHarvestBagLastGood = undefined;
     window.__ep4PlayerHarvestBag = '';
     if (window.MiracleDayNight) window.MiracleDayNight._qaTimeOverride = false;
@@ -1582,6 +1586,7 @@ const MiracleMultiplayer = {
     this._myStatePushInFlight = false;
     this._villageSyncInFlight = false;
     this._localPetTimer = 0;
+    this._localDrawWaterTimer = 0;
     this._peerCloudObs.clear();
     if (window.MiracleMpVillage) {
       if (typeof window.MiracleMpVillage.stopFishingMinigame === 'function') {
@@ -1824,7 +1829,7 @@ const MiracleMultiplayer = {
         mesh.position.set(px, py, pz);
         if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(mesh);
         const nightOilLamp = this._attachNightOilLampToCharacter(mesh, 1.0);
-        const harvestBagProp = this._attachHarvestSlingBagToCharacter(mesh, 1.0);
+        const harvestBagProp = this._attachHarvestSlingBagToCharacter(mesh, 1.0, mesh.userData, safePreset);
         const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel(`🟢 ${msg.name || '친구'}`) : null;
         const bub = document.createElement('div');
         bub.className = 'hidden fixed z-30 pointer-events-none px-2.5 py-1 rounded-2xl bg-white text-slate-950 border-2 border-emerald-400 font-jua text-xs shadow-lg whitespace-nowrap';
@@ -1847,6 +1852,7 @@ const MiracleMultiplayer = {
           rotY: msg.rotY || 0,
           chopping: false,
           petting: false,
+          drawingWater: false,
           climbing: false,
           _climbPhase: 0,
           fromCloud: Boolean(msg.fromCloud),
@@ -1882,6 +1888,7 @@ const MiracleMultiplayer = {
       if (typeof msg.rotY === 'number') rp.rotY = msg.rotY;
       rp.chopping = Boolean(msg.chopping);
       rp.petting = Boolean(msg.petting);
+      rp.drawingWater = Boolean(msg.drawingWater);
       rp.climbing = Boolean(msg.climbing);
       const rawHb = (typeof msg.harvestBag === 'string') ? msg.harvestBag : '';
       rp.harvestBag = (rawHb === 'fish' || rawHb === 'wool' || rawHb === 'wheat' || rawHb === 'milk') ? rawHb : '';
@@ -2401,10 +2408,16 @@ const MiracleMultiplayer = {
 
     if (tgt.kind === 'draw_water' && v) {
       const res = v.performWellWaterAction();
-      if (res.ok) {
+      if (res && res.ok) {
         const wp = v.ACTIVITY_SPOTS.well.pos;
-        const wy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(wp.x, wp.z) : 0.25;
-        this.spawnHitParticles(wp.x, wy + 1.0, wp.z, '#38bdf8');
+        if (typeof playerFacing !== 'undefined' && typeof playerPos !== 'undefined' && playerPos) {
+          playerFacing = Math.atan2(wp.x - playerPos.x, wp.z - playerPos.z);
+        }
+        const animDur = Number(res.duration) || 1.65;
+        this._localDrawWaterTimer = animDur;
+        if (window.ep4CharacterAnimator && typeof window.ep4CharacterAnimator.triggerEmote === 'function') {
+          window.ep4CharacterAnimator.triggerEmote('draw_water', animDur);
+        }
       }
       this.syncHUD();
       this.updateHarvestButtonUI();
@@ -2421,12 +2434,24 @@ const MiracleMultiplayer = {
     }
 
     if (tgt.kind === 'farm_plot' && v) {
-      const res = v.performFarmAction();
-      if (res.ok) {
+      const res = v.performFarmAction(tgt);
+      if (res && res.ok) {
         const fm = v.ACTIVITY_SPOTS.farm.pos;
-        const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fm.x, fm.z) : 0.25;
-        if (typeof playerChopAnimTimer !== 'undefined') playerChopAnimTimer = 0.28;
-        this.spawnHitParticles(fm.x, fy + 0.5, fm.z, tgt.step === 3 ? '#38bdf8' : '#eab308');
+        const focusPos = res.rockPos || res.vinePos;
+        if (focusPos) {
+          if (typeof playerFacing !== 'undefined' && typeof playerPos !== 'undefined' && playerPos) {
+            playerFacing = Math.atan2(focusPos.x - playerPos.x, focusPos.z - playerPos.z);
+          }
+          const ty = (typeof getMiracleOpenWorldGroundHeight === 'function')
+            ? getMiracleOpenWorldGroundHeight(focusPos.x, focusPos.z)
+            : 0.25;
+          if (typeof playerChopAnimTimer !== 'undefined') playerChopAnimTimer = res.vinePos ? 0.30 : 0.28;
+          this.spawnHitParticles(focusPos.x, ty + (res.vinePos ? 0.42 : 0.38), focusPos.z, res.particleHex || '#94a3b8');
+        } else {
+          const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fm.x, fm.z) : 0.25;
+          if (typeof playerChopAnimTimer !== 'undefined') playerChopAnimTimer = 0.28;
+          this.spawnHitParticles(fm.x, fy + 0.5, fm.z, tgt.step === 3 ? '#38bdf8' : '#eab308');
+        }
       }
       this.syncHUD();
       this.updateHarvestButtonUI();
@@ -2680,10 +2705,15 @@ const MiracleMultiplayer = {
         btn.className = `${baseCls} bg-sky-400 hover:bg-sky-300 border-white text-slate-950`;
       }
     } else if (tgt.kind === 'draw_water') {
-      btn.textContent = tgt.unlocked
-        ? `💧 야곱의 우물 물 긷기 (보유 ${v ? v.bag.waterBucket : 0}/${v ? v.maxCarryWater : 3})`
-        : '🔒 곡물 가게 완공 시 농사용 우물 해금';
-      btn.className = `${baseCls} ${tgt.unlocked ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950' : 'bg-slate-300 text-slate-800'} border-white`;
+      if (v && v.wellDrawAnim && v.wellDrawAnim.active) {
+        btn.textContent = '💧 우물에서 물 끌어올리는 중...';
+        btn.className = `${baseCls} bg-sky-300 border-white text-slate-950 animate-pulse`;
+      } else {
+        btn.textContent = tgt.unlocked
+          ? `💧 야곱의 우물 물 긷기 (보유 ${v ? v.bag.waterBucket : 0}/${v ? v.maxCarryWater : 3})`
+          : '🔒 곡물 가게 완공 시 농사용 우물 해금';
+        btn.className = `${baseCls} ${tgt.unlocked ? 'bg-cyan-400 hover:bg-cyan-300 text-slate-950' : 'bg-slate-300 text-slate-800'} border-white`;
+      }
     } else if (tgt.kind === 'feast_invite') {
       if (tgt.isNight) {
         btn.textContent = '🌙 밤에는 잔치 손님들이 집에서 쉬고 있어요 (낮에 초청!)';
@@ -2698,6 +2728,26 @@ const MiracleMultiplayer = {
       if (!tgt.unlocked) {
         btn.textContent = '🔒 곡물 가게 완공 시 5단계 농사 해금';
         btn.className = `${baseCls} bg-slate-300 border-white text-slate-800`;
+      } else if (tgt.step === 0) {
+        const sub = tgt.subProgress || 0;
+        const reqHits = tgt.reqHits || 6;
+        if (tgt.needCloserRock) {
+          btn.textContent = `🪨 돌 가까이 가서 골라내세요! (${sub}/${reqHits})`;
+          btn.className = `${baseCls} bg-amber-200 hover:bg-amber-100 border-white text-amber-950`;
+        } else {
+          btn.textContent = `🪨 가까운 돌 골라내기 (${sub}/${reqHits})`;
+          btn.className = `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`;
+        }
+      } else if (tgt.step === 1) {
+        const sub = tgt.subProgress || 0;
+        const reqHits = tgt.reqHits || 6;
+        if (tgt.needCloserVine) {
+          btn.textContent = `🌿 가시덤불 가까이 가서 치워 주세요! (${sub}/${reqHits})`;
+          btn.className = `${baseCls} bg-amber-200 hover:bg-amber-100 border-white text-amber-950`;
+        } else {
+          btn.textContent = `🌿 가까운 ${tgt.vineName || '가시넝쿨'} 치우기 (${sub}/${reqHits})`;
+          btn.className = `${baseCls} bg-emerald-400 hover:bg-emerald-300 border-white text-slate-950 animate-pulse`;
+        }
       } else {
         const sub = tgt.subProgress || 0;
         const gi = (v && typeof v.getFarmGrowthInfo === 'function') ? v.getFarmGrowthInfo() : { isRipe: true, pct: 100, remainSec: 0 };
@@ -2705,7 +2755,7 @@ const MiracleMultiplayer = {
           ? '🌾 황금빛 밀단 수확하기!'
           : `🌱 곡식 자연 성장 중 (${gi.pct}% · ${gi.remainSec}초 남음)`;
         const labels = [
-          `🪨 밭 돌 골라내기 (${sub}/3)`,
+          `🪨 밭 돌 골라내기 (${sub}/6)`,
           `🌿 가시 넝쿨 치우기 (${sub}/3)`,
           (v && v.bag.seed > 0) ? `🌱 씨앗 심기 (${sub}/3 · 씨앗 ${v.bag.seed})` : '🌾 곡물 가게에서 밀 씨앗을 구입해 오세요!',
           (v && v.bag.waterBucket > 0) ? `💧 우물 물주기 (${sub}/3 · 물 ${v.bag.waterBucket})` : '💧 야곱의 우물에서 물을 길어 오세요!',
@@ -2812,7 +2862,7 @@ const MiracleMultiplayer = {
     }
   },
 
-  _attachHarvestSlingBagToCharacter(charRoot, scale = 1.0, rig = null) {
+  _attachHarvestSlingBagToCharacter(charRoot, scale = 1.0, rig = null, preset = null) {
     if (typeof window.createHarvestSlingBagProp !== 'function') return null;
     const torsoPivot = (rig && rig.torsoPivot) || (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('torsoPivot') : null);
     const torsoContent =
@@ -2822,7 +2872,9 @@ const MiracleMultiplayer = {
       charRoot;
     if (!torsoContent) return null;
 
-    const bagProp = window.createHarvestSlingBagProp(scale);
+    const resolvedPreset = preset || (rig && rig.characterPreset) || (charRoot && charRoot.userData && charRoot.userData.characterPreset) || 'hero';
+    const bagProp = window.createHarvestSlingBagProp(scale, resolvedPreset);
+    bagProp.characterPreset = resolvedPreset;
     torsoContent.add(bagProp.group);
     const searchRoot = torsoPivot || charRoot || torsoContent;
     bagProp._heroCrossStrap = (searchRoot && typeof searchRoot.getObjectByName === 'function') ? searchRoot.getObjectByName('heroCrossStrap') : null;
@@ -2849,15 +2901,21 @@ const MiracleMultiplayer = {
       playerLimbs.stanceRoot ||
       charRoot;
     if (!torsoContent) return;
-    if (!this._localHarvestBag || this._localHarvestBagHostRef !== torsoContent) {
+    const localPreset =
+      (playerLimbs && playerLimbs.characterPreset) ||
+      (charRoot && charRoot.userData && charRoot.userData.characterPreset) ||
+      (window.selectedMiracleHeroPreset && window.selectedMiracleHeroPreset.preset) ||
+      'hero';
+    if (!this._localHarvestBag || this._localHarvestBagHostRef !== torsoContent || this._localHarvestBagPreset !== localPreset) {
       if (this._localHarvestBag) {
         this._syncCharacterHarvestBagVisual(this._localHarvestBag, null);
         if (this._localHarvestBag.group && this._localHarvestBag.group.parent) {
           this._localHarvestBag.group.parent.remove(this._localHarvestBag.group);
         }
       }
-      this._localHarvestBag = this._attachHarvestSlingBagToCharacter(charRoot, 1.0, playerLimbs);
+      this._localHarvestBag = this._attachHarvestSlingBagToCharacter(charRoot, 1.0, playerLimbs, localPreset);
       this._localHarvestBagHostRef = torsoContent;
+      this._localHarvestBagPreset = localPreset;
       this._localHarvestBagLastGood = undefined;
     }
   },
@@ -2884,6 +2942,7 @@ const MiracleMultiplayer = {
 
     if (this.harvestCooldown > 0) this.harvestCooldown = Math.max(0, this.harvestCooldown - dt);
     if (this._localPetTimer > 0) this._localPetTimer = Math.max(0, this._localPetTimer - dt);
+    if (this._localDrawWaterTimer > 0) this._localDrawWaterTimer = Math.max(0, this._localDrawWaterTimer - dt);
 
     // 1) 채집 파티클 물리 업데이트
     for (let i = this.particles.length - 1; i >= 0; i--) {
@@ -3062,6 +3121,8 @@ const MiracleMultiplayer = {
           }
         } else if (rp.chopping && typeof window.updateDiscipleSmoothPose === 'function') {
           window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'chop', { skipBodyOffset: true });
+        } else if (rp.drawingWater && typeof window.updateDiscipleSmoothPose === 'function') {
+          window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'draw_water', { skipBodyOffset: true });
         } else if (rp.petting && typeof window.updateDiscipleSmoothPose === 'function') {
           window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'pet_sheep', { skipBodyOffset: true });
         } else if (rp.emoteTimer > 2.2 && typeof window.updateDiscipleSmoothPose === 'function') {
@@ -3161,6 +3222,7 @@ const MiracleMultiplayer = {
         rotY: Number((typeof playerFacing !== 'undefined' ? playerFacing : 0).toFixed(2)),
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
+        drawingWater: Boolean(this._localDrawWaterTimer > 0),
         climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
         harvestBag: activeHarvestGood,
         leadingSheepIds: (v && Array.isArray(v.localLeadingSheepIds)) ? v.localLeadingSheepIds.slice(0, 6) : []
@@ -3241,6 +3303,7 @@ const MiracleMultiplayer = {
         rotY: Number((typeof playerFacing !== 'undefined' ? playerFacing : 0).toFixed(2)),
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
+        drawingWater: Boolean(this._localDrawWaterTimer > 0),
         climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
         harvestBag: (typeof window !== 'undefined' && window.__ep4PlayerHarvestBag) ? window.__ep4PlayerHarvestBag : '',
         leadingSheepIds: (window.MiracleMpVillage && Array.isArray(window.MiracleMpVillage.localLeadingSheepIds)) ? window.MiracleMpVillage.localLeadingSheepIds.slice(0, 6) : [],
@@ -3292,7 +3355,7 @@ const MiracleMultiplayer = {
         if (!p || typeof p !== 'object' || pid === this.peerId) return;
 
         const leadKey = Array.isArray(p.leadingSheepIds) ? p.leadingSheepIds.join(',') : '';
-        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${leadKey}|${p.lastEmote ? p.lastEmote.at : 0}`;
+        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${p.drawingWater ? 1 : 0}|${leadKey}|${p.lastEmote ? p.lastEmote.at : 0}`;
         const obs = this._peerCloudObs.get(pid);
         const wasExpired = Boolean(obs && obs.expired);
         const changed = Boolean(obs && (
