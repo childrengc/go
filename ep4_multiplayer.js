@@ -5,7 +5,7 @@
 // - 멀티플레이 미션 1: 반석 위의 집 확장형 (돌 20 + 나무 20, 도끼질 5회 / 돌 캐기 5회, 완료 시 말씀 출력)
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.30.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp = '3.30.2';
 
 // [선택적 온라인 릴레이 설정] 무료 Firebase Realtime Database URL을 넣으면 서로 다른 기기 간 실시간 온라인 접속!
 // 예: window.MP_FIREBASE_DB_URL = 'https://your-church-game-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -71,6 +71,10 @@ const MiracleMultiplayer = {
   localEmote: { text: '', at: 0, timer: 0 },
   _localPetTimer: 0,
   _localDrawWaterTimer: 0,
+  _localWaterFarmTimer: 0,
+  _localWaterDropAccum: 0,
+  _localWateringJar: null,
+  _localWateringJarHostRef: null,
   _syncSeq: 0,
   _playersPollInFlight: false,
   _myStatePushInFlight: false,
@@ -1499,6 +1503,12 @@ const MiracleMultiplayer = {
     this._localNightLamp = null;
     this._localNightLampHostRef = null;
     this._localLampLightSrc = null;
+    if (this._localWateringJar && this._localWateringJar.group && this._localWateringJar.group.parent) {
+      this._localWateringJar.group.parent.remove(this._localWateringJar.group);
+    }
+    this._localWateringJar = null;
+    this._localWateringJarHostRef = null;
+    window.__ep4PlayerWateringFarm = false;
     window.__ep4PlayerHoldingNightLamp = false;
     this._localHarvestBag = null;
     this._localHarvestBagHostRef = null;
@@ -1564,6 +1574,12 @@ const MiracleMultiplayer = {
     this._localNightLamp = null;
     this._localNightLampHostRef = null;
     this._localLampLightSrc = null;
+    if (this._localWateringJar && this._localWateringJar.group && this._localWateringJar.group.parent) {
+      this._localWateringJar.group.parent.remove(this._localWateringJar.group);
+    }
+    this._localWateringJar = null;
+    this._localWateringJarHostRef = null;
+    window.__ep4PlayerWateringFarm = false;
     if (this._localHarvestBag) {
       this._syncCharacterHarvestBagVisual(this._localHarvestBag, null);
       if (this._localHarvestBag.group && this._localHarvestBag.group.parent) {
@@ -1587,6 +1603,8 @@ const MiracleMultiplayer = {
     this._villageSyncInFlight = false;
     this._localPetTimer = 0;
     this._localDrawWaterTimer = 0;
+    this._localWaterFarmTimer = 0;
+    this._localWaterDropAccum = 0;
     this._peerCloudObs.clear();
     if (window.MiracleMpVillage) {
       if (typeof window.MiracleMpVillage.stopFishingMinigame === 'function') {
@@ -1829,6 +1847,7 @@ const MiracleMultiplayer = {
         mesh.position.set(px, py, pz);
         if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(mesh);
         const nightOilLamp = this._attachNightOilLampToCharacter(mesh, 1.0);
+        const wateringJar = this._attachWateringJarToCharacter(mesh, 1.0);
         const harvestBagProp = this._attachHarvestSlingBagToCharacter(mesh, 1.0, mesh.userData, safePreset);
         const lbl = (typeof createWorldLabel === 'function') ? createWorldLabel(`🟢 ${msg.name || '친구'}`) : null;
         const bub = document.createElement('div');
@@ -1842,6 +1861,7 @@ const MiracleMultiplayer = {
           idx: msg.idx || 0,
           mesh,
           nightOilLamp,
+          wateringJar,
           harvestBagProp,
           _nightLampLightSrc: null,
           harvestBag: '',
@@ -1853,6 +1873,8 @@ const MiracleMultiplayer = {
           chopping: false,
           petting: false,
           drawingWater: false,
+          wateringFarm: false,
+          _waterDropAccum: 0,
           climbing: false,
           _climbPhase: 0,
           fromCloud: Boolean(msg.fromCloud),
@@ -1889,6 +1911,7 @@ const MiracleMultiplayer = {
       rp.chopping = Boolean(msg.chopping);
       rp.petting = Boolean(msg.petting);
       rp.drawingWater = Boolean(msg.drawingWater);
+      rp.wateringFarm = Boolean(msg.wateringFarm);
       rp.climbing = Boolean(msg.climbing);
       const rawHb = (typeof msg.harvestBag === 'string') ? msg.harvestBag : '';
       rp.harvestBag = (rawHb === 'fish' || rawHb === 'wool' || rawHb === 'wheat' || rawHb === 'milk') ? rawHb : '';
@@ -2303,6 +2326,36 @@ const MiracleMultiplayer = {
     }
   },
 
+  spawnFarmWaterDroplets(originX, originY, originZ, dirX = 0, dirZ = 1) {
+    const len = Math.hypot(dirX, dirZ) || 1;
+    const fx = dirX / len;
+    const fz = dirZ / len;
+    const rx = -fz;
+    const rz = fx;
+    const palette = ['#38bdf8', '#7dd3fc', '#bae6fd'];
+    for (let i = 0; i < 4; i++) {
+      const side = (Math.random() - 0.5) * 0.36;
+      const fwd = 1.15 + Math.random() * 1.15;
+      const col = palette[i % palette.length];
+      const drop = createLowPolyMesh(
+        new THREE.DodecahedronGeometry(0.052 + Math.random() * 0.024, 0),
+        col,
+        originX + rx * side * 0.25 + fx * (Math.random() * 0.14),
+        originY + (Math.random() - 0.5) * 0.08,
+        originZ + rz * side * 0.25 + fz * (Math.random() * 0.14),
+        false
+      );
+      if (typeof worldGroup !== 'undefined' && worldGroup) worldGroup.add(drop);
+      this.particles.push({
+        mesh: drop,
+        vx: fx * fwd + rx * side * 1.2,
+        vy: 0.35 + Math.random() * 0.45,
+        vz: fz * fwd + rz * side * 1.2,
+        life: 0.46 + Math.random() * 0.14
+      });
+    }
+  },
+
   performContextAction() {
     if (!this.active || !this.nearestTarget) return;
     if (this.harvestCooldown > 0) return;
@@ -2434,11 +2487,36 @@ const MiracleMultiplayer = {
     }
 
     if (tgt.kind === 'farm_plot' && v) {
+      const isWaterStep = (tgt.step === 3);
       const res = v.performFarmAction(tgt);
       if (res && res.ok) {
         const fm = v.ACTIVITY_SPOTS.farm.pos;
         const focusPos = res.rockPos || res.vinePos;
-        if (focusPos) {
+        if (isWaterStep || res.actionKind === 'water') {
+          if (typeof playerFacing !== 'undefined' && typeof playerPos !== 'undefined' && playerPos) {
+            playerFacing = Math.atan2(fm.x - playerPos.x, fm.z - playerPos.z);
+          }
+          if (typeof playerChopAnimTimer !== 'undefined') playerChopAnimTimer = 0;
+          if (typeof playerLimbs !== 'undefined' && playerLimbs && playerLimbs.axeTool) {
+            playerLimbs.axeTool.visible = false;
+          }
+          this._localWaterFarmTimer = 0.95;
+          this._localWaterDropAccum = 0;
+          this._ensureLocalPlayerWateringJar();
+          if (this._localWateringJar && this._localWateringJar.group) {
+            this._localWateringJar.group.visible = true;
+            if (typeof this._localWateringJar.setPouring === 'function') this._localWateringJar.setPouring(true, performance.now());
+          }
+          if (window.ep4CharacterAnimator && typeof window.ep4CharacterAnimator.triggerEmote === 'function') {
+            window.ep4CharacterAnimator.triggerEmote('water_farm', 0.95);
+          }
+          if (typeof playerPos !== 'undefined' && playerPos) {
+            const fx = (typeof playerFacing !== 'undefined') ? Math.sin(playerFacing) : 0;
+            const fz = (typeof playerFacing !== 'undefined') ? Math.cos(playerFacing) : 1;
+            const py = playerPos.y || 0;
+            this.spawnFarmWaterDroplets(playerPos.x + fx * 0.55, py + 1.15, playerPos.z + fz * 0.55, fx, fz);
+          }
+        } else if (focusPos) {
           if (typeof playerFacing !== 'undefined' && typeof playerPos !== 'undefined' && playerPos) {
             playerFacing = Math.atan2(focusPos.x - playerPos.x, focusPos.z - playerPos.z);
           }
@@ -2450,7 +2528,7 @@ const MiracleMultiplayer = {
         } else {
           const fy = (typeof getMiracleOpenWorldGroundHeight === 'function') ? getMiracleOpenWorldGroundHeight(fm.x, fm.z) : 0.25;
           if (typeof playerChopAnimTimer !== 'undefined') playerChopAnimTimer = 0.28;
-          this.spawnHitParticles(fm.x, fy + 0.5, fm.z, tgt.step === 3 ? '#38bdf8' : '#eab308');
+          this.spawnHitParticles(fm.x, fy + 0.5, fm.z, '#eab308');
         }
       }
       this.syncHUD();
@@ -2862,6 +2940,42 @@ const MiracleMultiplayer = {
     }
   },
 
+  _attachWateringJarToCharacter(charRoot, scale = 1.0, rig = null) {
+    if (typeof window.createMpWateringJarProp !== 'function') return null;
+    const rArm = (rig && rig.rArm) || (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('rArm') : null);
+    const rGrip = (rig && rig.rGrip) || (rArm && typeof rArm.getObjectByName === 'function' ? rArm.getObjectByName('gripPoint') : null);
+    const rWrist = (rig && rig.rWrist) || (rArm && typeof rArm.getObjectByName === 'function' ? rArm.getObjectByName('wristPivot') : null);
+    const host = rGrip || rWrist || rArm;
+    if (!host) return null;
+    const jar = window.createMpWateringJarProp(scale);
+    if (host === rGrip) {
+      jar.group.position.set(0.02, -0.04, 0.12);
+      jar.group.rotation.set(0.88, 0, 0);
+    } else if (host === rWrist) {
+      jar.group.position.set(0.02, -0.09, 0.12);
+      jar.group.rotation.set(0.88, 0, 0);
+    } else {
+      jar.group.position.set(0.02, -0.45, 0.16);
+      jar.group.rotation.set(0.92, 0, 0);
+    }
+    jar.group.visible = false;
+    host.add(jar.group);
+    return jar;
+  },
+
+  _ensureLocalPlayerWateringJar() {
+    if (!this.active || typeof playerLimbs === 'undefined' || !playerLimbs) return;
+    const host = playerLimbs.rGrip || playerLimbs.rWrist || playerLimbs.rArm;
+    if (!host) return;
+    if (!this._localWateringJar || this._localWateringJarHostRef !== host) {
+      if (this._localWateringJar && this._localWateringJar.group && this._localWateringJar.group.parent) {
+        this._localWateringJar.group.parent.remove(this._localWateringJar.group);
+      }
+      this._localWateringJar = this._attachWateringJarToCharacter(null, 1.0, playerLimbs);
+      this._localWateringJarHostRef = host;
+    }
+  },
+
   _attachHarvestSlingBagToCharacter(charRoot, scale = 1.0, rig = null, preset = null) {
     if (typeof window.createHarvestSlingBagProp !== 'function') return null;
     const torsoPivot = (rig && rig.torsoPivot) || (charRoot && typeof charRoot.getObjectByName === 'function' ? charRoot.getObjectByName('torsoPivot') : null);
@@ -2925,6 +3039,7 @@ const MiracleMultiplayer = {
 
     const v = window.MiracleMpVillage;
     this._ensureLocalPlayerNightLamp();
+    this._ensureLocalPlayerWateringJar();
     this._ensureLocalPlayerHarvestBag();
     const activeHarvestGood = (v && typeof v.getActiveHarvestBagGood === 'function') ? (v.getActiveHarvestBagGood() || '') : '';
     if (this._localHarvestBag && this._localHarvestBagLastGood !== activeHarvestGood) {
@@ -2932,8 +3047,34 @@ const MiracleMultiplayer = {
       this._syncCharacterHarvestBagVisual(this._localHarvestBag, activeHarvestGood || null);
     }
     window.__ep4PlayerHarvestBag = activeHarvestGood;
+    if (this._localWaterFarmTimer > 0) this._localWaterFarmTimer = Math.max(0, this._localWaterFarmTimer - dt);
+    const isWateringFarm = (this._localWaterFarmTimer > 0) && !(v && v.mpFishing && v.mpFishing.active);
+    window.__ep4PlayerWateringFarm = isWateringFarm;
+    if (this._localWateringJar) {
+      this._localWateringJar.group.visible = isWateringFarm;
+      if (typeof this._localWateringJar.setPouring === 'function') {
+        this._localWateringJar.setPouring(isWateringFarm && this._localWaterFarmTimer > 0.12, now);
+      }
+      if (isWateringFarm && this._localWaterFarmTimer > 0.12) {
+        this._localWaterDropAccum += dt;
+        if (this._localWaterDropAccum >= 0.052) {
+          this._localWaterDropAccum = 0;
+          const fx = (typeof playerFacing !== 'undefined') ? Math.sin(playerFacing) : 0;
+          const fz = (typeof playerFacing !== 'undefined') ? Math.cos(playerFacing) : 1;
+          let ox = (typeof playerPos !== 'undefined' && playerPos ? playerPos.x : 0) + fx * 0.55;
+          let oy = (typeof playerPos !== 'undefined' && playerPos ? playerPos.y : 0) + 1.15;
+          let oz = (typeof playerPos !== 'undefined' && playerPos ? playerPos.z : 0) + fz * 0.55;
+          if (this._localWateringJar.tipNode && typeof this._localWateringJar.tipNode.getWorldPosition === 'function') {
+            const tv = new THREE.Vector3();
+            this._localWateringJar.tipNode.getWorldPosition(tv);
+            ox = tv.x; oy = tv.y; oz = tv.z;
+          }
+          this.spawnFarmWaterDroplets(ox, oy, oz, fx, fz);
+        }
+      }
+    }
     const lampLit = Boolean(window.MiracleDayNight && window.MiracleDayNight.nightFactor > 0.12);
-    const showLocalLamp = lampLit && !(v && v.mpFishing && v.mpFishing.active);
+    const showLocalLamp = lampLit && !(v && v.mpFishing && v.mpFishing.active) && !isWateringFarm;
     if (this._localNightLamp) {
       this._localNightLamp.group.visible = showLocalLamp;
       if (showLocalLamp) this._localNightLamp.setLit(true, now, 0.4);
@@ -3119,6 +3260,8 @@ const MiracleMultiplayer = {
           if (u.head) {
             u.head.rotation.set(-0.16, cs * 0.06, 0);
           }
+        } else if (rp.wateringFarm && typeof window.updateDiscipleSmoothPose === 'function') {
+          window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'water_farm', { skipBodyOffset: true });
         } else if (rp.chopping && typeof window.updateDiscipleSmoothPose === 'function') {
           window.updateDiscipleSmoothPose(rp.mesh, dt, now, 'chop', { skipBodyOffset: true });
         } else if (rp.drawingWater && typeof window.updateDiscipleSmoothPose === 'function') {
@@ -3144,6 +3287,30 @@ const MiracleMultiplayer = {
             u.rArm.rotation.x = sw * 0.55;
           }
         }
+        if (rp.wateringJar) {
+          const rpWatering = Boolean(rp.wateringFarm);
+          rp.wateringJar.group.visible = rpWatering;
+          if (typeof rp.wateringJar.setPouring === 'function') rp.wateringJar.setPouring(rpWatering, now);
+          if (rpWatering && rp.mesh) {
+            rp._waterDropAccum = (rp._waterDropAccum || 0) + dt;
+            if (rp._waterDropAccum >= 0.075) {
+              rp._waterDropAccum = 0;
+              const fx = Math.sin(rp.mesh.rotation.y || 0);
+              const fz = Math.cos(rp.mesh.rotation.y || 0);
+              let ox = rp.mesh.position.x + fx * 0.55;
+              let oy = rp.mesh.position.y + 1.15;
+              let oz = rp.mesh.position.z + fz * 0.55;
+              if (rp.wateringJar.tipNode && typeof rp.wateringJar.tipNode.getWorldPosition === 'function') {
+                const tv = new THREE.Vector3();
+                rp.wateringJar.tipNode.getWorldPosition(tv);
+                ox = tv.x; oy = tv.y; oz = tv.z;
+              }
+              this.spawnFarmWaterDroplets(ox, oy, oz, fx, fz);
+            }
+          } else {
+            rp._waterDropAccum = 0;
+          }
+        }
         if (rp.nightOilLamp) {
           const dn = window.MiracleDayNight;
           if (dn && typeof dn.registerNightLightSource === 'function') {
@@ -3161,10 +3328,10 @@ const MiracleMultiplayer = {
               });
             }
           }
-          rp.nightOilLamp.group.visible = lampLit;
-          if (lampLit) {
+          rp.nightOilLamp.group.visible = lampLit && !rp.wateringFarm;
+          if (lampLit && !rp.wateringFarm) {
             rp.nightOilLamp.setLit(true, now, (rp.idx || 0) * 1.1);
-            if (!rp.climbing && !rp.chopping && !rp.petting && !(rp.emoteTimer > 2.2) && rp.mesh) {
+            if (!rp.climbing && !rp.chopping && !rp.petting && !rp.wateringFarm && !(rp.emoteTimer > 2.2) && rp.mesh) {
               const rArmNode = (rp.mesh.userData && rp.mesh.userData.rArm) || (typeof rp.mesh.getObjectByName === 'function' ? rp.mesh.getObjectByName('rArm') : null);
               if (rArmNode) {
                 rArmNode.rotation.x = -0.56;
@@ -3223,6 +3390,7 @@ const MiracleMultiplayer = {
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
         drawingWater: Boolean(this._localDrawWaterTimer > 0),
+        wateringFarm: Boolean(this._localWaterFarmTimer > 0),
         climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
         harvestBag: activeHarvestGood,
         leadingSheepIds: (v && Array.isArray(v.localLeadingSheepIds)) ? v.localLeadingSheepIds.slice(0, 6) : []
@@ -3304,6 +3472,7 @@ const MiracleMultiplayer = {
         chopping: Boolean(typeof playerChopAnimTimer !== 'undefined' && playerChopAnimTimer > 0),
         petting: Boolean(this._localPetTimer > 0),
         drawingWater: Boolean(this._localDrawWaterTimer > 0),
+        wateringFarm: Boolean(this._localWaterFarmTimer > 0),
         climbing: Boolean(typeof window !== 'undefined' && window.__ep4LadderState),
         harvestBag: (typeof window !== 'undefined' && window.__ep4PlayerHarvestBag) ? window.__ep4PlayerHarvestBag : '',
         leadingSheepIds: (window.MiracleMpVillage && Array.isArray(window.MiracleMpVillage.localLeadingSheepIds)) ? window.MiracleMpVillage.localLeadingSheepIds.slice(0, 6) : [],
@@ -3355,7 +3524,7 @@ const MiracleMultiplayer = {
         if (!p || typeof p !== 'object' || pid === this.peerId) return;
 
         const leadKey = Array.isArray(p.leadingSheepIds) ? p.leadingSheepIds.join(',') : '';
-        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${p.drawingWater ? 1 : 0}|${leadKey}|${p.lastEmote ? p.lastEmote.at : 0}`;
+        const posKey = `${p.x}|${p.y}|${p.z}|${p.rotY}|${p.chopping ? 1 : 0}|${p.petting ? 1 : 0}|${p.drawingWater ? 1 : 0}|${p.wateringFarm ? 1 : 0}|${leadKey}|${p.lastEmote ? p.lastEmote.at : 0}`;
         const obs = this._peerCloudObs.get(pid);
         const wasExpired = Boolean(obs && obs.expired);
         const changed = Boolean(obs && (

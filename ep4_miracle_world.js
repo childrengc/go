@@ -4,7 +4,7 @@
 // - 계단으로 건물 2층 등반 후 인접한 옆 건물 옥상·2층으로 점프 이동할 수 있는 근접 마을 배치
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_world = '3.30.0';
+window.__GAME_BUILD_VERSIONS__.ep4_world = '3.30.2';
 
 window.miracleOpenWorldIntroFlyover = {
   active: false,
@@ -53,6 +53,7 @@ window.miracleGrowingFields = []; // 씨 뿌리기 미션 완료 후 시간이 �
 window.miracleSowerHistory = window.miracleSowerHistory || []; // 모든 단계 완료 시에만 저장되는 파종 이력
 window.miracleMustardShrubs = []; // 겨자씨 미션 완료 후 시간이 지남에 따라 굵은 줄기·넓은 잎·노란 꽃 관목으로 자라나는 식물 배열
 window.miracleMustardHistory = window.miracleMustardHistory || []; // 모든 단계 완료 시에만 저장되는 겨자씨 파종 이력
+window.miracleMustardClearedForReplay = false; // 다시하기 초기화 후 아직 재완료되지 않은 상태 플래그
 window.miracleBurntCampfires = window.miracleBurntCampfires || []; // 아침식사 미션 완료 후 영구 유지되는 불꺼진 모닥불(숯나무) 좌표
 window.miracleBurntCampfireMeshes = [];
 window.miracleReturningNpcs = []; // 미션 완료 후 제자리로 직접 걸어 돌아가는 NPC 목록(수가성 여인·엠마오 제자)
@@ -147,9 +148,15 @@ window.clearAllMiracleGrowingFields = clearAllMiracleGrowingFields;
 // 겨자씨 관목 완전 성장 소요 시간 (초) — 타임스탬프 기반 300초(5분) 실시간 성장
 const MIRACLE_MUSTARD_GROW_DURATION_SEC = 300;
 window.MIRACLE_MUSTARD_GROW_DURATION_SEC = MIRACLE_MUSTARD_GROW_DURATION_SEC;
-const MIRACLE_MUSTARD_STORAGE_KEY = 'ep4_mustard_planted_v1';
+const MIRACLE_MUSTARD_STORAGE_PREFIX = 'ep4_mustard_planted_v2_';
 const MIRACLE_MUSTARD_PLOT_POS = { x: 46, z: -20 };
 window.MIRACLE_MUSTARD_PLOT_POS = MIRACLE_MUSTARD_PLOT_POS;
+
+function getMiracleMustardStorageKey() {
+  const pid = (typeof explorerName !== 'undefined' && explorerName) ? String(explorerName).trim() : 'guest';
+  return MIRACLE_MUSTARD_STORAGE_PREFIX + (pid || 'guest');
+}
+window.getMiracleMustardStorageKey = getMiracleMustardStorageKey;
 
 function isNearMustardPlot(x, z, pad = 6.0) {
   return Math.hypot(x - MIRACLE_MUSTARD_PLOT_POS.x, z - MIRACLE_MUSTARD_PLOT_POS.z) < pad;
@@ -157,25 +164,39 @@ function isNearMustardPlot(x, z, pad = 6.0) {
 window.isNearMustardPlot = isNearMustardPlot;
 
 function loadMiracleMustardHistoryFromStorage() {
+  window.miracleMustardHistory = [];
+  window.miracleMustardClearedForReplay = false;
   try {
-    const raw = localStorage.getItem(MIRACLE_MUSTARD_STORAGE_KEY);
+    const raw = localStorage.getItem(getMiracleMustardStorageKey());
     if (!raw) return;
-    const arr = JSON.parse(raw);
-    if (Array.isArray(arr)) {
-      window.miracleMustardHistory = arr.filter(it => it && it.allStepsCompleted === true && typeof it.x === 'number' && typeof it.z === 'number');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      window.miracleMustardHistory = parsed.filter(it => it && it.allStepsCompleted === true && typeof it.x === 'number' && typeof it.z === 'number');
+    } else if (parsed && typeof parsed === 'object') {
+      if (parsed.status === 'cleared') {
+        window.miracleMustardClearedForReplay = true;
+        window.miracleMustardHistory = [];
+      } else if (Array.isArray(parsed.items)) {
+        window.miracleMustardHistory = parsed.items.filter(it => it && it.allStepsCompleted === true && typeof it.x === 'number' && typeof it.z === 'number');
+      }
     }
   } catch (e) {}
 }
 
 function saveMiracleMustardHistoryToStorage() {
   try {
+    const key = getMiracleMustardStorageKey();
+    if (window.miracleMustardClearedForReplay === true) {
+      localStorage.setItem(key, JSON.stringify({ status: 'cleared', updatedAt: Date.now() }));
+      return;
+    }
     const valid = (window.miracleMustardHistory || []).filter(it => it && it.allStepsCompleted === true);
-    if (valid.length === 0) localStorage.removeItem(MIRACLE_MUSTARD_STORAGE_KEY);
-    else localStorage.setItem(MIRACLE_MUSTARD_STORAGE_KEY, JSON.stringify(valid));
+    if (valid.length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify({ status: 'planted', items: valid }));
   } catch (e) {}
 }
 
-function clearAllMiracleMustardShrubs() {
+function clearAllMiracleMustardShrubs(opts = {}) {
   if (Array.isArray(window.miracleMustardShrubs)) {
     window.miracleMustardShrubs.forEach(s => {
       if (s && s.group && typeof worldGroup !== 'undefined' && worldGroup) {
@@ -186,6 +207,7 @@ function clearAllMiracleMustardShrubs() {
   window.miracleMustardShrubs = [];
   window.miracleMustardHistory = [];
   window.miracleMustardTreeGrown = false;
+  window.miracleMustardClearedForReplay = Boolean(opts && opts.markClearedForReplay);
   saveMiracleMustardHistoryToStorage();
 }
 window.clearAllMiracleMustardShrubs = clearAllMiracleMustardShrubs;
@@ -6569,7 +6591,12 @@ function startMiracleFieldEvent(evSpot) {
     miracleActiveFieldEvent.targetZone = plotObj;
   } else if (evSpot.missionType === 'mustard_grow') {
     // [겨자씨 비유 미니게임: 아주 작은 겨자씨 찾기 → 심기 → 물 찾아 붓기 → 5분 관목 성장]
-    clearAllMiracleMustardShrubs();
+    const hadMustardDoneBefore = Boolean(
+      evSpot.completed ||
+      (typeof miracleCompletedMissionIds !== 'undefined' && miracleCompletedMissionIds.has('par_mustard')) ||
+      (typeof miracleCollectedIds !== 'undefined' && miracleCollectedIds.has('par_mustard'))
+    );
+    clearAllMiracleMustardShrubs({ markClearedForReplay: hadMustardDoneBefore });
     evSpot._treeGrown = false;
 
     const fx = cx + (evSpot.targetOffset ? evSpot.targetOffset.x : 4);
@@ -9595,6 +9622,7 @@ function updateMiracleFieldEventFrame(dt, now) {
       if (ms.pourTimer >= 1.45) {
         const plantedX = ms.fx;
         const plantedZ = ms.fz;
+        window.miracleMustardClearedForReplay = false;
         if (!Array.isArray(window.miracleMustardHistory)) window.miracleMustardHistory = [];
         const existingIdx = window.miracleMustardHistory.findIndex(h => Math.hypot(h.x - plantedX, h.z - plantedZ) < 3.5);
         const rec = { x: plantedX, z: plantedZ, plantedAt: Date.now(), allStepsCompleted: true };
@@ -9604,6 +9632,7 @@ function updateMiracleFieldEventFrame(dt, now) {
 
         finishMiracleFieldEvent(evSpot);
         spawnPersistentMustardShrub(plantedX, plantedZ, 0);
+        evSpot._treeGrown = true;
         return;
       }
     }
@@ -11440,6 +11469,7 @@ function buildMiracleOpenWorld(restoreSavedPos = false) {
   window.miracleRockHouseBuilt = false;
   window.miracleRockHouseMesh = null;
   window.miracleMustardTreeGrown = false;
+  window.miracleMustardClearedForReplay = false;
   if (window.miracleOpenWorldIntroFlyover) {
     window.miracleOpenWorldIntroFlyover.active = false;
     window.miracleOpenWorldIntroFlyover.timer = 0;
@@ -11500,27 +11530,46 @@ function buildMiracleOpenWorld(restoreSavedPos = false) {
     if (bSpot) bSpot._houseBuilt = true;
   }
 
-  // 겨자씨 비유(par_mustard) 실시간 성장 관목 영구 복원 (타임스탬프 기반 · 구버전 클리어 데이터 하위 호환)
+  // 겨자씨 비유(par_mustard) 실시간 성장 관목 영구 복원 (플레이어별 분리 저장 · 첫 시작 자동 성장 방지 · 미션 재시작 전까지 유지)
   loadMiracleMustardHistoryFromStorage();
   const hasMustardDone =
     (typeof miracleCompletedMissionIds !== 'undefined' && miracleCompletedMissionIds.has('par_mustard')) ||
     (typeof miracleCollectedIds !== 'undefined' && miracleCollectedIds.has('par_mustard'));
-  if (!isMpWorld && Array.isArray(window.miracleMustardHistory) && window.miracleMustardHistory.length > 0) {
-    window.miracleMustardHistory.forEach(item => {
-      if (item && item.allStepsCompleted === true) {
-        const elapsedSec = Math.max(0, (Date.now() - (item.plantedAt || Date.now())) / 1000);
-        spawnPersistentMustardShrub(item.x, item.z, elapsedSec);
-      }
-    });
-  } else if (!isMpWorld && hasMustardDone) {
-    const mSpot = Array.isArray(miracleEventSpots) ? miracleEventSpots.find(s => s && s.id === 'par_mustard') : null;
-    const mx = (mSpot ? mSpot.x : 42) + (mSpot && mSpot.targetOffset ? mSpot.targetOffset.x : 4);
-    const mz = (mSpot ? mSpot.z : -20) + (mSpot && mSpot.targetOffset ? mSpot.targetOffset.z : 0);
-    spawnPersistentMustardShrub(mx, mz, MIRACLE_MUSTARD_GROW_DURATION_SEC);
-  }
-  if (!isMpWorld && hasMustardDone) {
-    const mSpot = Array.isArray(miracleEventSpots) ? miracleEventSpots.find(s => s && s.id === 'par_mustard') : null;
-    if (mSpot) mSpot._treeGrown = true;
+  const mSpot = Array.isArray(miracleEventSpots) ? miracleEventSpots.find(s => s && s.id === 'par_mustard') : null;
+  if (!isMpWorld) {
+    if (!hasMustardDone) {
+      // 아직 겨자씨 미션을 완료한 적 없는 첫 시작: 나무 생성 금지 및 잔여 로컬 기록 정리
+      window.miracleMustardHistory = [];
+      window.miracleMustardClearedForReplay = false;
+      window.miracleMustardTreeGrown = false;
+      try { localStorage.removeItem(getMiracleMustardStorageKey()); } catch (e) {}
+      if (mSpot) mSpot._treeGrown = false;
+    } else if (window.miracleMustardClearedForReplay) {
+      // 미션을 다시 시작하여 초기화한 뒤 아직 재완료 전: 기존 나무를 되살리지 않음
+      window.miracleMustardTreeGrown = false;
+      if (mSpot) mSpot._treeGrown = false;
+    } else if (Array.isArray(window.miracleMustardHistory) && window.miracleMustardHistory.length > 0) {
+      window.miracleMustardHistory.forEach(item => {
+        if (item && item.allStepsCompleted === true) {
+          const elapsedSec = Math.max(0, (Date.now() - (item.plantedAt || Date.now())) / 1000);
+          spawnPersistentMustardShrub(item.x, item.z, elapsedSec);
+        }
+      });
+      if (mSpot) mSpot._treeGrown = true;
+    } else {
+      // 구버전에서 이미 완료해 둔 플레이어 1회 마이그레이션 복원 (이후 재시작 전까지 계속 유지)
+      const mx = (mSpot ? mSpot.x : 42) + (mSpot && mSpot.targetOffset ? mSpot.targetOffset.x : 4);
+      const mz = (mSpot ? mSpot.z : -20) + (mSpot && mSpot.targetOffset ? mSpot.targetOffset.z : 0);
+      window.miracleMustardHistory = [{
+        x: mx,
+        z: mz,
+        plantedAt: Date.now() - MIRACLE_MUSTARD_GROW_DURATION_SEC * 1000,
+        allStepsCompleted: true
+      }];
+      saveMiracleMustardHistoryToStorage();
+      spawnPersistentMustardShrub(mx, mz, MIRACLE_MUSTARD_GROW_DURATION_SEC);
+      if (mSpot) mSpot._treeGrown = true;
+    }
   }
 
   // 중풍병자 미션(ev_paralytic) 완료 후 뚫린 지붕 영구 유지 (재입장·새로고침 시에도 개방 상태 유지!)

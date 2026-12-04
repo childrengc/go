@@ -18,7 +18,26 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.30.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.30.2)
+
+### [v3.30.2] - 2026-12-04 (`Patch` · 개발 폴더)
+- **EP4 온라인 가로모드 낚시 UI 캐릭터 가림 해결 (`index.html`, `ep4_mp_village.js`)**:
+  - 가로모드(`@media (orientation: landscape)`)에서 낚시 조작 패널(`#mp-fishing-ui`)을 좌측 하단 슬림 도크로 이동하고, 모바일 가로 화면(`max-height: 540px`)에서 게이지·버튼 여백과 보조 문구를 컴팩트하게 압축했습니다.
+  - `updateFishingFrame()`의 가로모드 카메라 구도를 보정해 캐릭터가 화면 우측 상~중앙에, 찌가 좌측~중앙 수면에 배치되도록 해 낚시 창과의 겹침을 완전히 제거했습니다.
+- **EP4 온라인 밭 물주기 전용 모션 · 물항아리 소품 & 물줄기 연출 (`ep4_miracle_assets.js`, `ep4_multiplayer.js`, `ep4_mp_village.js`)**:
+  - 1세기형 테라코타 물항아리/물주전자 3D 소품(`createMpWateringJarProp`) 및 전용 전신 물주기 모션(`water_farm`)을 추가했습니다.
+  - `farm_plot` 물주기 단계(`step === 3`, 1/3·2/3·3/3 전부)에서 `playerChopAnimTimer`(도끼/곡괭이 농기구)를 호출하지 않도록 차단하고, 물항아리를 기울여 파란 물방울 포물선 파티클을 밭 고랑에 뿌리며 멀티플레이 원격(`wateringFarm`)까지 동기화했습니다.
+
+### [v3.30.1] - 2026-12-04 (`Patch` · 개발 폴더)
+- **겨자씨 미션(`par_mustard`) 초기 성장 버그 수정 및 재시작 전까지 영구 유지 (`ep4_miracle_world.js`)**:
+  - 저장 키를 플레이어별(`ep4_mustard_planted_v2_<explorerName>`)로 분리하고 `!hasMustardDone`일 때는 나무 생성·복원을 차단해 처음 시작 시 이미 성장해 있던 문제를 해결했습니다.
+  - 미션 완료 후에는 스테이지 이동·낮/밤 전환·재접속 후에도 계속 유지되며, `🔄 미션 다시하기`로 재시작할 때만 초기화(`status: 'cleared'`)됩니다.
+- **스테이지 2 (`main2_loaves`) 전 레벨 12바구니 통일 (`ep4_miracle_stages.js`)**:
+  - 유치반 포함 모든 레벨에서 남은 조각 `12바구니`를 수거하도록 변경했습니다.
+- **스테이지 1 (`main1_galilee`) 깊은 바다 항해 목적지 빛기둥 강화 (`ep4_miracle_stages.js`)**:
+  - `sail_to_deep` 목적지 비콘에 안개 영향을 받지 않는(`fog: false`) `95m` 고대비 황금 이중 빛기둥(`#fef9c3`/`#facc15`) 및 상승 빛 입자 8개를 적용했습니다.
+- **스테이지 3 (`main3_cross`) `[내가 들기]` 안내 MP3 연동 확인 (`ep4_miracle_stages.js`, `assets/voice/ep4_st3_carry_01.mp3`)**:
+  - `[내가 들기]` 선택 대화창이 `ep4_st3_carry_01.mp3` 재생 엔진과 정상 연동됨을 검증했습니다.
 
 ### [v3.30.0] - 2026-12-04 (`Minor` · 개발 폴더 전용)
 - **관리자(Admin) 온라인 마을(방) 진행상황 · 마을 일지 통합 관리 시스템 도입 (`admin.html`, `ep4_mp_village.js`)**:

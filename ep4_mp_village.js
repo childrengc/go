@@ -5,7 +5,7 @@
 // - 2단계: 갈릴리 낚시 · 우물 연동 5단계 농사 · 양떼 목장 · 상점 납품/NPC 손님 판매(달란트) · 5단계 성전 건축 · 마을 꾸미기 4종
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.0';
+window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.2';
 
 (function () {
   const MAX_NEWS_ITEMS = 40;
@@ -3830,7 +3830,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.0';
         this.rebuildFarmVisuals();
         this._syncAfterLocalMutation({ farm: Object.assign({ resetEpoch: this.resetEpoch }, this.farm) });
         this._pushFarmToCloud();
-        return { ok: true, step: this.farm.step, subProgress: this.farm.subProgress };
+        return { ok: true, step: this.farm.step, subProgress: this.farm.subProgress, actionKind: 'water' };
       }
 
       // 5단계 자연 성장(2분) 확인 및 황금빛 수확 (step === 4)
@@ -17070,7 +17070,7 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.0';
       ui.id = 'mp-fishing-ui';
       ui.className = 'hidden fixed bottom-4 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto w-[92%] max-w-[360px] bg-slate-900/90 border-2 border-sky-300 rounded-2xl p-3 text-white shadow-2xl backdrop-blur-sm flex flex-col gap-2';
       ui.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
+        <div class="mp-fish-head flex items-center justify-between gap-2">
           <span id="mp-fish-phase" class="font-jua text-xs sm:text-sm text-sky-300 truncate">🎣 갈릴리 선착장 낚시</span>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="mp-fish-count" class="px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 font-jua text-[11px]">🐟 0 / 8</span>
@@ -17081,22 +17081,22 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.0';
         <p id="mp-fish-hint" class="text-[11px] sm:text-xs text-slate-100 leading-snug text-center">버튼을 길게 누를수록 멀리 던져 물고기가 더 빨리 잡혀요!</p>
 
         <div id="mp-fish-cast-wrap" class="flex flex-col gap-1">
-          <div class="w-full h-4 rounded-full bg-slate-800 border border-slate-500 overflow-hidden relative">
+          <div class="mp-fish-cast-track w-full h-4 rounded-full bg-slate-800 border border-slate-500 overflow-hidden relative">
             <div id="mp-fish-power-bar" class="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400" style="width: 0%;"></div>
             <span id="mp-fish-power-label" class="absolute inset-0 flex items-center justify-center font-jua text-[10px] text-white drop-shadow">투척 힘 0%</span>
           </div>
-          <div class="flex justify-between text-[10px] text-slate-300 px-1">
+          <div class="mp-fish-sub-hint flex justify-between text-[10px] text-slate-300 px-1">
             <span>가까이 (느린 입질)</span>
             <span class="text-amber-300 font-bold">멀리 던질수록 잘 잡혀요! 🌊</span>
           </div>
         </div>
 
         <div id="mp-fish-bite-wrap" class="hidden flex flex-col gap-1">
-          <div class="w-full h-6 rounded-full bg-slate-800 border-2 border-amber-300 overflow-hidden relative">
+          <div class="mp-fish-bite-track w-full h-6 rounded-full bg-slate-800 border-2 border-amber-300 overflow-hidden relative">
             <div id="mp-fish-zone" class="absolute top-0 bottom-0 bg-emerald-400/85 border-x-2 border-white" style="left: 35%; width: 24%;"></div>
             <div id="mp-fish-needle" class="absolute top-0 bottom-0 w-2 -ml-1 bg-rose-500 border border-white rounded-full shadow" style="left: 10%;"></div>
           </div>
-          <div class="text-[10px] text-center text-emerald-300 font-jua">⚡ 빨간 바늘이 초록 구간에 들어왔을 때 버튼을 누르세요!</div>
+          <div class="mp-fish-sub-hint text-[10px] text-center text-emerald-300 font-jua">⚡ 빨간 바늘이 초록 구간에 들어왔을 때 버튼을 누르세요!</div>
         </div>
 
         <button id="mp-fish-action-btn" type="button"
@@ -17591,13 +17591,13 @@ window.__GAME_BUILD_VERSIONS__.ep4_mp_village = '3.30.0';
       const isLandscape = aspect >= 1.15;
       if (typeof camera !== 'undefined' && camera) {
         const camTarget = isLandscape
-          ? new THREE.Vector3(fs.standPos.x + 6.4, fs.standPos.y + 4.8, fs.standPos.z + 8.6)
+          ? new THREE.Vector3(fs.standPos.x + 6.6, fs.standPos.y + 4.9, fs.standPos.z + 9.2)
           : new THREE.Vector3(fs.standPos.x + 6.8, fs.standPos.y + 5.6, fs.standPos.z + 7.2);
         const lookX = (fs.phase === 'waiting_bite' || fs.phase === 'bite_timing')
           ? (isLandscape ? (fs.standPos.x - Math.min(7.8, fs.castDist * 0.42)) : (fs.standPos.x + fs.castTargetX) * 0.5)
-          : (isLandscape ? (fs.standPos.x - 3.2) : (fs.standPos.x - 6.0));
+          : (isLandscape ? (fs.standPos.x - 4.2) : (fs.standPos.x - 6.0));
         const lookY = isLandscape
-          ? ((fs.phase === 'waiting_bite' || fs.phase === 'bite_timing') ? (fs.standPos.y + 0.95) : (fs.standPos.y + 1.30))
+          ? ((fs.phase === 'waiting_bite' || fs.phase === 'bite_timing') ? (fs.standPos.y + 0.65) : (fs.standPos.y + 0.85))
           : (fs.standPos.y + 0.6);
         camera.position.lerp(camTarget, Math.min(1, dt * 4.5));
         camera.lookAt(lookX, lookY, fs.standPos.z);

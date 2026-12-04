@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.30.0';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.30.2';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -8640,6 +8640,23 @@ window.updateDiscipleSmoothPose = function (mesh, dt, now, mode = 'idle', opts =
     tTorsoYaw = pull * 0.14;
     tHeadX = 0.14;
     dampRate = 15.0;
+  } else if (mode === 'water_farm') {
+    const sweep = Math.sin(tSec * 6.4 + phaseOff);
+    const pourPulse = Math.sin(tSec * 12.8 + phaseOff);
+    tlArmX = -0.82 + sweep * 0.08;
+    tlArmZ = 0.22;
+    tlElbowX = -0.58;
+    tlWristX = 0.12;
+    trArmX = -1.22 + pourPulse * 0.06;
+    trArmZ = -0.14 + sweep * 0.22;
+    trElbowX = -0.42 - Math.abs(sweep) * 0.08;
+    trWristX = 0.56 + pourPulse * 0.14;
+    tlKneeX = 0.16; trKneeX = 0.16;
+    tTorsoPitch = 0.24;
+    tTorsoYaw = sweep * 0.22;
+    tHeadX = 0.24;
+    tHeadY = sweep * 0.14;
+    dampRate = 14.0;
   } else if (mode === 'shout') {
     const wave = Math.sin(tSec * 10.5 + phaseOff);
     tlArmX = -1.25;
@@ -10531,6 +10548,24 @@ class CharacterAnimator {
         target.rElbowX = THREE.MathUtils.lerp(target.rElbowX, -0.68 - Math.max(0, pull) * 0.45, ew);
         target.lWristX = THREE.MathUtils.lerp(target.lWristX, pull2 * 0.22, ew);
         target.rWristX = THREE.MathUtils.lerp(target.rWristX, -pull2 * 0.22, ew);
+      } else if (this.emoteKind === 'water_farm') {
+        // 밭 물주기 전용: 물항아리를 앞으로 기울여 좌우로 골고루 붓는 전신 모션
+        const sweep = Math.sin(tSec * 6.4);
+        const pourPulse = Math.sin(tSec * 12.8);
+        target.torsoPitch = THREE.MathUtils.lerp(target.torsoPitch, 0.24, ew);
+        target.torsoYaw = THREE.MathUtils.lerp(target.torsoYaw, sweep * 0.22, ew);
+        target.headX = THREE.MathUtils.lerp(target.headX, 0.24, ew);
+        target.headY = THREE.MathUtils.lerp(target.headY, sweep * 0.14, ew);
+        target.lKneeX = THREE.MathUtils.lerp(target.lKneeX, 0.16, ew);
+        target.rKneeX = THREE.MathUtils.lerp(target.rKneeX, 0.16, ew);
+        target.lArmX = THREE.MathUtils.lerp(target.lArmX, -0.82 + sweep * 0.08, ew);
+        target.lArmZ = THREE.MathUtils.lerp(target.lArmZ, 0.22, ew);
+        target.lElbowX = THREE.MathUtils.lerp(target.lElbowX, -0.58, ew);
+        target.lWristX = THREE.MathUtils.lerp(target.lWristX, 0.12, ew);
+        target.rArmX = THREE.MathUtils.lerp(target.rArmX, -1.22 + pourPulse * 0.06, ew);
+        target.rArmZ = THREE.MathUtils.lerp(target.rArmZ, -0.14 + sweep * 0.22, ew);
+        target.rElbowX = THREE.MathUtils.lerp(target.rElbowX, -0.42 - Math.abs(sweep) * 0.08, ew);
+        target.rWristX = THREE.MathUtils.lerp(target.rWristX, 0.56 + pourPulse * 0.14, ew);
       }
     }
 
@@ -12191,6 +12226,54 @@ window.createAncientOilLampProp = function (scale = 1.0) {
         const s = 0.88 + Math.sin(now * 0.014 + phase) * 0.18;
         flameMesh.scale.set(1.0, s, 1.0);
         glowMat.opacity = 0.28 + Math.sin(now * 0.011 + phase) * 0.08;
+      }
+    }
+  };
+};
+
+// [EP4 온라인] 밭 물주기 전용 1세기형 테라코타 물항아리/물주전자 소품 (+ 붓는 물줄기 콘)
+window.createMpWateringJarProp = function (scale = 1.0) {
+  const grp = new THREE.Group();
+  const body = createHeroClayMesh(new THREE.CylinderGeometry(0.115, 0.088, 0.22, 8), '#c26d3a', 0, 0, 0, { roughness: 0.80, castShadow: false });
+  const bellyBand = createHeroClayMesh(new THREE.CylinderGeometry(0.122, 0.120, 0.045, 8), '#9a4e26', 0, 0.02, 0, { roughness: 0.84, castShadow: false });
+  const shoulder = createHeroClayMesh(new THREE.CylinderGeometry(0.068, 0.112, 0.08, 8), '#b85d30', 0, 0.145, 0, { roughness: 0.82, castShadow: false });
+  const rim = createHeroClayMesh(new THREE.CylinderGeometry(0.082, 0.070, 0.032, 8), '#d48252', 0, 0.195, 0, { roughness: 0.78, castShadow: false });
+  const waterDisc = createHeroClayMesh(new THREE.CylinderGeometry(0.060, 0.060, 0.012, 8), '#38bdf8', 0, 0.192, 0, { roughness: 0.15, metalness: 0.1, castShadow: false });
+
+  const spout = createHeroClayMesh(new THREE.CylinderGeometry(0.026, 0.048, 0.145, 6), '#c26d3a', 0, 0.155, 0.105, { roughness: 0.80, castShadow: false });
+  spout.rotation.x = 0.88;
+
+  const handle = createHeroClayMesh(new THREE.TorusGeometry(0.068, 0.017, 5, 8), '#9a4e26', 0, 0.065, -0.098, { roughness: 0.84, castShadow: false });
+  handle.rotation.y = Math.PI * 0.5;
+
+  const tipNode = new THREE.Object3D();
+  tipNode.position.set(0, 0.195, 0.165);
+
+  const streamMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.76,
+    depthWrite: false
+  });
+  const streamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.056, 0.42, 6), streamMat);
+  streamMesh.position.set(0, 0.13, 0.34);
+  streamMesh.rotation.x = 1.18;
+  streamMesh.visible = false;
+
+  grp.add(body, bellyBand, shoulder, rim, waterDisc, spout, handle, tipNode, streamMesh);
+  grp.scale.setScalar(scale);
+
+  return {
+    group: grp,
+    streamMesh,
+    tipNode,
+    setPouring(active, now = 0) {
+      const on = Boolean(active);
+      streamMesh.visible = on;
+      if (on) {
+        const wave = 0.90 + Math.sin(now * 0.022) * 0.14;
+        streamMesh.scale.set(wave, 1.0, wave);
+        streamMat.opacity = 0.68 + Math.sin(now * 0.018) * 0.12;
       }
     }
   };
