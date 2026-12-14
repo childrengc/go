@@ -11,14 +11,174 @@
 | `1.2.3` | **Patch (수 버전)** | 오디오 볼륨 미세 조정, 카메라 시점·배경·3D 디테일 보정, 버그 수정, 용어 정비 |
 
 > **버전 업데이트 시 동기화 체크리스트**
-> 1. `index.html`: `window.GAME_VERSION`, `window.GAME_BUILD_DATE`, 13개 `<script src="...?v=X.Y.Z">` (`game_catalog.js`·`ep4_mp_village.js` 포함), `verifyScriptBuildConsistency()`의 `EXPECTED`
-> 2. 전체 13개 JS 파일 상단: `window.__GAME_BUILD_VERSIONS__.<key> = 'X.Y.Z';`
+> 1. `index.html`: `window.GAME_VERSION`, `window.GAME_BUILD_DATE`, 14개 `<script src="...?v=X.Y.Z">` (`game_catalog.js`·`ep1_noah_hidden.js`·`ep4_mp_village.js` 포함), `verifyScriptBuildConsistency()`의 `EXPECTED`
+> 2. 전체 14개 JS 파일 상단: `window.__GAME_BUILD_VERSIONS__.<key> = 'X.Y.Z';`
 > 3. `admin.html`: `<script src="game_catalog.js?v=X.Y.Z">`, `ADMIN_GAME_VERSION` 및 버전 배지 (`#admin-version-badge`, `#admin-login-version-badge`)
 > 4. `index.html` 내 `#changelog-modal` 및 본 `CHANGELOG.md` 릴리즈 노트 추가
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.30.2)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.43.0)
+
+### [v3.43.0] - 2026-12-14 (`Minor` · DEV 전용)
+- **방주 주변 가족 7명 · 노아 공동 건축 액션 구현 (`ep1_noah_hidden.js`)**:
+  - `createFamilyBuildToolMesh()`와 역할별 `buildPos`/`carryA↔carryB` 경로를 추가해 건축(`build_ark`)이 시작되면 큰아들 셈·둘째 함·첫째 며느리가 망치질(나무 조각 효과)을, 막내 야벳이 톱질(톱밥 효과)을, 노아의 아내가 역청 붓질을, 둘째·셋째 며느리가 고페르나무 판자 묶음을 안고 방주 마당을 왕복 운반합니다. 플레이어가 방주를 망치질할 때마다 `hs.familyBoostTimer`로 주변 가족 작업 속도가 호응하며, 노아도 방주 쪽을 바라보며 지휘합니다.
+- **PC 낮은 그래픽 옵션 시 간헐적 화면 깜박임 근본 수정 (`core.js`, `ep1_noah_hidden.js`, `ep4_miracle_assets.js`)**:
+  - PC `WebGLRenderer` 생성 시 `preserveDrawingBuffer: !isMobDevice`를 적용해 30/45 FPS 프레임 스킵·DOM 합성 간 백버퍼 초기화 깜박임을 방지했습니다.
+  - PC에서는 절전/낮음 프리셋에서도 `shadowInterval = 1`을 유지해 3프레임마다 그림자가 점프하는 현상을 없애고, `GamePerfManager.syncShadowBias(dl)`로 512/1024/2048px 해상도에 맞춘 섀도우 `bias`·`normalBias`를 자동 보정해 섀도우 아크네 번쩍임을 제거했습니다.
+  - `applyToRenderer()`에서 실제 크기·해상도 배율 변화(`sizeChanged`) 시에만 `setSize`/`setPixelRatio` 호출 후 즉시 1프레임 리렌더하고, `shadowMap.type` 런타임 변경을 1회 고정으로 막았으며, `shouldRenderFrame()` 프레임 페이싱 및 자동 다운스케일 히스테리시스(`12s`/`25s`)를 안정화했습니다.
+
+### [v3.42.0] - 2026-12-14 (`Minor` · DEV 전용)
+- **숨겨진 스테이지1 상황별 MP3 배경음 3종 제작 (`DEV/assets/music/`)**:
+  - 기존 테마 모티프를 계승한 순수 악기 연주(빗소리 미혼합) 무이음새 루프 3곡(`noah_hidden_01_sunny.mp3`, `noah_hidden_02_solemn.mp3`, `noah_hidden_03_rain_peace.mp3`, 44.1kHz 스테레오 160kbps)을 제작·탑재했습니다.
+- **2초 크로스페이드 MP3 플레이어 & 폴백 연동 (`ep1_noah_hidden.js`, `core.js`)**:
+  - 맑은 건설·전파(`sunny`) → 먹구름·준비·동물 탑승(`solemn`) → 비 시작·가족 탑승·엔딩·자유 탐험(`rain_peace`) 전환 시 2초 크로스페이드, NPC 음성 재생 중 볼륨 덕킹, MP3 로드 실패 시 Web Audio 자동 폴백, 음소거·메뉴 복귀·탭 전환 정지/재개 훅을 연결했습니다.
+
+### [v3.41.0] - 2026-12-14 (`Minor` · DEV 전용)
+- **노아 어르신 동행 반경 확대 (`ep1_noah_hidden.js`)**:
+  - 마을 전파(`warn_village`) 단계의 노아 동행 허용 반경(`NOAH_FOLLOW_RADIUS`)을 `3.0m` → `4.8m`(4~5m)로 넓히고, 노아 발밑 동행 안내 링(`noahFollowRingMesh`) 크기도 `RingGeometry(4.45, 4.80, 48)`로 일치시켰습니다.
+- **마을 주민 대사 노아 직접 화법 변경 (`ep1_noah_hidden.js`)**:
+  - 마을 주민 6명(`v_curious_boy`, `v_farmer`, `v_well_woman`, `v_mocker_loud`, `v_mocker_smithy`, `v_thoughtful_elder`) 모두 노아 할아버지께 직접 말하는 자연스러운 말투로 변경했습니다(`귀 기울이는 할아버지`의 *"내가 살 날이 얼마 남지는 않았어."* 대사 유지).
+  - `updateVillagersFrame()`에서 마을 전파 중 노아가 주민 곁에 다가오면 주민이 노아 어르신 쪽을 바라보도록 보강했습니다.
+- **비가 내리기 시작하면 마을 접근 차단 (`ep1_noah_hidden.js`)**:
+  - 동물 7쌍 탑승 완료 후 비가 내리기 시작하는 시점(`hs.atmosphereStage >= 4`)부터 방주 언덕 경계(`RAIN_VILLAGE_BLOCK_MAX_Z = -7.0`) 아래 마을 방향으로 내려가지 못하도록 차단하고 안내 토스트를 표시합니다(비 시작 시점에 이미 마을 방향에 있었으면 방주 언덕 안전 위치로 복귀).
+- **노아 대사 및 안내 창 내 거리 직접 표현 제거 (`ep1_noah_hidden.js`)**:
+  - 노아 어르신 대화창, 머리 위 말풍선, 미션 안내 창, 좌측 HUD 요약, 토스트 안내에서 `2~3m`, `3m` 등 직접적인 미터 거리 표현을 모두 제거하고 `"내 곁을 가까이"` 등 자연스러운 안내 표현으로 통일했습니다.
+
+### [v3.40.0] - 2026-12-14 (`Minor` · DEV 전용)
+- **시작 시 맵 밝기 과노출 조정 (`ep1_noah_hidden.js`)**:
+  - `ATMOSPHERE_PRESETS[0]`(아침)·`[1]`(오후)의 총 광량을 `1.90`/`1.92`에서 `1.30`/`1.33`으로 낮추고 하늘·안개·태양광 색감을 차분하게 보정했으며, `snapNoahHiddenAtmosphere(0)`로 진입 첫 프레임부터 즉시 안정된 밝기로 시작하도록 수정했습니다.
+- **마을 전파 노아 동행(2~3m) 및 도착 반응 구조 (`ep1_noah_hidden.js`)**:
+  - `NOAH_VILLAGE_TOUR_STOPS`와 `getNoahWalkHeight()`를 추가해 노아가 서쪽·중앙 다리를 건너며 마을 주민 6명에게 순서대로 걸어가도록 개편했습니다.
+  - 노아 발밑 `3.0m` 동행 가이드 링(`noahFollowRingMesh`)을 표시해 플레이어가 반경 2~3m 안을 따라오면 노아가 걷고, 주민 앞에 노아가 도착한 뒤 기준 거리 안에 함께 들어왔을 때 반응 대화창이 열리도록 구현했습니다. 완료 후에는 노아와 함께 북쪽 방주 언덕으로 돌아갑니다.
+- **건설 도구 · 정리 소품 안전 랜덤 스폰 (`ep1_noah_hidden.js`)**:
+  - `isValidRandomItemSpot()` 및 `pickRandomizedSpawnSpots()`를 추가해 방주 건설 도구 3종(후보 15곳)과 마지막 정리 소품 3곳(후보 12곳)이 매 실행 시 콜라이더·개울·NPC와 겹치지 않는 무작위 좌표에 스폰되도록 개선했습니다.
+
+### [v3.39.1] - 2026-12-14 (`Patch` · DEV 전용)
+- **귀 기울이는 할아버지 백발 할아버지 캐릭터 적용 (`ep1_noah_hidden.js`)**:
+  - `createNoahHiddenVillageElderMesh()`를 신설해 `v_thoughtful_elder`(`preset: 'village_elder'`)에 은백색 백발·하얀 눈썹·풍성한 은백색 턱수염·청회색 로브·크림 숄·굽은 나무 지팡이를 적용해 노아 어르신과 구별되는 마을 백발 할아버지 캐릭터로 교체했습니다.
+  - `updateVillagersFrame()`에서 `reaction === 'thoughtful'` 대기 자세 시 지팡이 지지 팔 각도를 자연스럽게 맞췄습니다.
+
+### [v3.39.0] - 2026-12-13 (`Minor` · DEV 전용)
+- **스테이지 진입 시 미션 안내 창 자동 노출 → 「미션 안내」 버튼 수납 (`ep1_noah_hidden.js`)**:
+  - `buildNoahHiddenWorld()` 완료 직후 `MiracleGuideUI` 상태를 초기화하고 `updateStageHUD()`를 호출해 스테이지 진입 시 중앙 미션 안내 말풍선이 먼저 뜬 뒤 우측 상단 `#miracle-guide-btn`(**미션 안내**) 버튼으로 흡수되어 사라지도록 연결했습니다.
+  - `getNoahHiddenGuideMissionText()`로 각 진행 단계별 미션 문구를 동기화했습니다.
+- **목재·도구 전체 수집 후 방주 건설 해금 (`ep1_noah_hidden.js`)**:
+  - `isArkMaterialsReady()`를 도입해 고페르나무 목재 `3/3`과 건설 도구 `3/3`을 모두 모아야 방주 망치질 건설이 가능하도록 변경했습니다.
+- **방주 단계별 높이 건설 — 지상 → 사다리 → 방주 맨 위 (`ep1_noah_hidden.js`)**:
+  - 좌·우 외측 높은 비계(`ark_scaf_l2`, `ark_scaf_r2`)를 방주 갑판 높이(`baseY + 6.45m`)와 맞닿게 높이고 전면 난간 연결구와 2층↔최상단 연결 사다리 2기(`ark_scaf_l12_lad`, `ark_scaf_r12_lad`)를 추가했습니다.
+  - 기존 `stage5`를 `stage5`(지붕 처마·경사 지붕)와 `stage6`(용마루·피니얼·내부 우리·횃불·문짝 완공)로 분리하고, `evaluateArkHammerElevation()`으로 `0~1/6` 지상 → `2~3/6` 사다리·2층 비계 → `4~5/6` 방주 맨 위 갑판 조건을 적용했습니다.
+- **마을 주민 6명 및 비 대피 경로 겹침 완전 해소 (`ep1_noah_hidden.js`)**:
+  - `houseReed4` 기단에 겹쳐 있던 `v_mocker_smithy` 등 4명의 위치를 조정하고, 대피 시 천막·우물·야생화·개울과 겹치지 않도록 우회 `preWaypoint`를 추가했습니다.
+
+### [v3.38.0] - 2026-12-08 (`Minor` · DEV 전용)
+- **코끼리 코 · 꼬리 자연스러운 연속 연결 (`ep1_noah_hidden.js`)**:
+  - 분리되어 보이던 코 상·하 마디를 머리 내부(`(0, -0.04, 0.20)`)에서 시작하는 4단 곡선 테이퍼 체인과 관절 연결 구슬로 재구성하고, 상아와 목/어깨 브리지(`neckBridge`)를 얼굴·몸통에 밀착했습니다.
+  - 엉덩이 뒤로 떠 있던 꼬리를 몸통 안쪽에서 시작해 부드럽게 휘어 내려오는 3단 테이퍼 체인 + 꼬리털 술로 교체했습니다.
+- **기린 크기 확대 & 문틀 고개 숙임 연출 (`ep1_noah_hidden.js`)**:
+  - 기린 스펙을 `scale: 1.42`, `pairSpread: 1.18`, `bodyLength: 3.1`로 확대해 수컷 기준 약 `3.76m` 높이로 키우고 엉덩이 밀착 2단 꼬리를 적용했습니다.
+  - `animateNoahHiddenQuadruped`에 `extraHeadPitch`를 추가해 방주 출입구(`z < ARK_CENTER.z + 7.2`) 통과 시 기린이 자연스럽게 고개를 숙여(`+0.56 rad`) `3.50m` 문틀 아래를 통과하도록 구현했습니다.
+- **월드맵 숨겨진 스테이지 표기 변경 (`core.js`, `ep1_noah_hidden.js`)**:
+  - `HIDDEN_STAGE_META.noah.mapButtonLabel`과 `appendEpisodeHiddenStageButton()`을 정비해 월드맵에서 **`✨ 숨겨진 스테이지: 노아의 마지막 경고`**로 표시됩니다.
+
+### [v3.37.0] - 2026-12-08 (`Minor` · DEV 전용)
+- **마을 전파 등 후속 단계 HUD 진행률 100% 고정 버그 수정 (`ep1_noah_hidden.js`)**:
+  - `updateNoahHiddenHudUI()`가 현재 단계(`warn_village` `/6명`, `final_prep` `/3곳`, `animals_boarding` `/7쌍`)의 실제 진행률(`0~100%`)을 계산해 진행 바와 퍼센트에 반영하도록 수정했습니다.
+- **마을 주민 대사 보완 (`ep1_noah_hidden.js`)**:
+  - 진지하게 생각하는 `귀 기울이는 할아버지(v_thoughtful_elder)` 대사에 *"내가 살 날이 얼마 남지는 않았어."* 문구를 추가했습니다.
+- **개울 인접 주택 재배치 (`ep1_noah_hidden.js`)**:
+  - 개울 물가·제방에 걸쳐 있던 집 8채(`houseReed1~5`, `houseStone1`, `houseStone5`, `houseMud1`)와 인접 `houseMud5`·대장간·나무 2그루를 재배치해 개울 중심에서 최소 `7.20m`(제방 밖 `2.65m` 이상) 여유를 확보하고 건물·나무 간 겹침을 제거했습니다.
+- **자유 탐험 월드맵 이동 메뉴 추가 (`ep1_noah_hidden.js`)**:
+  - 갑판 위 노아 대화에 `[🏔️ 방주 아래로 내려가기]` 옆 `[🌍 월드맵으로 가기]` 버튼을 추가했습니다.
+  - 방주 아래 자유 탐험 상태에서 방주에 다가가면 `🌍 방주 앞 · 월드맵 / 이동 메뉴`가 떠서 월드맵 이동·갑판 다시 오르기·계속 둘러보기를 선택할 수 있습니다.
+- **방주 앞 목수 작업대 소프트 로우 폴리곤 리뉴얼 (`ep1_noah_hidden.js`)**:
+  - `createNoahCarpenterWorkbenchMesh()`로 테이퍼드 다리·하부 선반(예비 각재·역청 단지)·4열 널빤지 상판·목조 바이스·방주 설계 두루마리·손톱·망치·끌을 갖춘 목수 작업대를 구현했습니다.
+- **"1층 갑판" 문구 정비 (`ep1_noah_hidden.js`)**:
+  - HUD·선택지·대화창·토스트에 표시되는 `"1층 갑판"` 문구 5곳을 `"갑판"`으로 통일했습니다.
+- **서쪽 수원지 상류 고지대 연장 (`ep1_noah_hidden.js`)**:
+  - 서쪽 수원지 물줄기와 바위·포말·물결 띠를 `x = -124m (+16.5m)` 고지대까지 연장해 더 위쪽 언덕 바위 샘터에서부터 흘러내리도록 확장했습니다.
+
+### [v3.36.0] - 2026-12-08 (`Minor` · DEV 전용)
+- **수원지 · 동물 이동로 완만한 구릉 확장 및 맵 가장자리 은폐 (`ep1_noah_hidden.js`)**:
+  - 분지 지형을 `280×280 (116×116)` 분할, 홍수 수면을 `286×286`으로 확장하고 서쪽 수원지(`x < -48`)와 동쪽 동물 길(`x > +46`) 모두 외곽 절개 없이 완만한 능선 너머(`±136m`)까지 이어지도록 조형해 맵 끝단이 시야에 드러나지 않게 했습니다.
+  - 동물 출발 지점을 동쪽 구릉 정상 너머(`x = 86.0`)로 옮기고 원경 나무와 안개 거리를 조정했습니다.
+- **개울 수면-제방 틈새 완전 밀착 (`ep1_noah_hidden.js`)**:
+  - 개울 하상 폭(`streamDist < 4.55`)과 수면 리본 반폭(`hw = 4.55 ~ 4.80m`)을 맞춰 수면 양 끝이 경사진 흙 제방 안쪽으로 들어가 교차하도록 수정해 수면 아래 바닥이 들떠 보이던 틈을 제거했습니다. 갈대·돌·다리(`spanHalfZ = 4.60`)도 실제 물가선에 맞춰 정렬했습니다.
+- **동물 이동 시 사람 겹침 차단 & 동물끼리 순서 · 간격 엄수 (`ep1_noah_hidden.js`)**:
+  - `NOAH_CARE_POS`(`[-4.2, -26.8]`)와 가족 7명 `readyPos`를 동쪽 동물 길 및 경사로에서 최소 `4.1m` 이상 이격 배치하고, 이동 중 플레이어-동물 간 부드러운 측면 밀어내기 충돌을 추가했습니다.
+  - 동쪽 구릉 → 방주 내부 홀까지를 단일 누적 호길이(`pathDist`) 폴리라인(`sampleAnimalPathAt`)으로 통합해 매 프레임 `0 → 6`번 순서대로 종별 몸길이 기반 최소 간격(`getAnimalMinGap`)을 강제 적용함으로써 추월·겹침 없이 한 쌍씩 줄 서서 입장하도록 개편했습니다(엔딩 컷신 포함).
+- **코끼리 크기 대폭 확대 (`ep1_noah_hidden.js`)**:
+  - 코끼리 한 쌍의 스케일을 `0.98` → `2.02`(수컷 약 `2.84m`)로 키우고 경사로 폭(`5.1m`)·내부 통로(`±2.68`)와 쌍 간격(`pairSpread = 2.08m`)을 함께 조정해 문틀·난간에 걸리지 않고 웅장하게 입장하도록 맞췄습니다.
+- **방주 갑판 위 조작 이상 원인 제거 & 카메라 보완 (`core.js`, `ep1_noah_hidden.js`)**:
+  - 탑승 컷신 `playerGroup.lookAt()`이 `rotation.x = π, rotation.z = π`를 남겨 갑판 이동 시 앞뒤·좌우 회전이 반전되던 원인을 찾아 모든 캐릭터·NPC·동물을 순수 Y축 회전(`rotation.set(0, yaw, 0)`)으로 전환하고 `core.js`에서도 X/Z 회전을 방어 초기화했습니다.
+  - `epPlugin.getCameraOffsets` 훅을 추가해 방주 1층 갑판 탐험 시 2층 선실 처마 위를 깔끔히 비추고 갑판 보행 범위(`cz + 1.50 .. cz + 4.55`)를 여유 있게 확보했습니다.
+- **방주 주변 정리 물품 3종 구체화 (`ep1_noah_hidden.js`)**:
+  - `clean_scrap`(받침대 위 교차 적재 목재 각재·대팻밥·손톱), `clean_toolbox`(네 모서리 기둥·가로 널빤지 살·철제 보강띠·열린 뚜껑·망치/끌/직각자가 담긴 실제 나무 상자형 공구함), `clean_rope`(3단 삼베 밧줄 코일·말뚝·X자 보강 소형 나무 화물 상자) 전용 빌더 `createNoahCleanupPropMesh()`를 구현했습니다.
+
+### [v3.35.0] - 2026-12-07 (`Minor` · DEV 전용)
+- **방주 위 → 아래 이동 시 방향·시점 일치 수정 (`ep1_noah_hidden.js`, `core.js`)**:
+  - 방주 1층 갑판 위에서 노아와 대화해 아래로 내려올 때(`placePlayerBelowArk({ preserveViewYaw: true })`) 보던 시점(`cameraYaw`)과 캐릭터 정면(`playerFacing = cameraYaw + Math.PI`)을 유지하도록 수정하고, `snapCameraToPlayer()`·사다리 하단 하차·컷신 중 캔버스 드래그 차단을 보강했습니다.
+- **개울 물 표현 복구 & 서쪽 외곽 수원지 구릉 연출 (`ep1_noah_hidden.js`)**:
+  - 분지 지형을 `96×96` 분할로 세밀화하고 개울 수로를 `-1.48m`까지 깊게 파내어 `-0.10m` 수면이 땅에 가려지던 문제를 해결했습니다.
+  - EP4 스타일 4분할 비정형 버텍스 컬러 청록·코발트 수면과 서쪽 외곽 낮은 구릉(`x = -49 ~ -86`) 고개에서 계단식 바위·포말을 넘어 흘러내리는 수원지 여울을 구현했습니다.
+- **하늘 구름 제거 & 방주 외관 등불 제거 (`ep1_noah_hidden.js`)**:
+  - `buildNoahHiddenSkyAndRain()`·`updateNoahHiddenAtmosphere()`의 구름 생성·이동·보간을 제거했고, 방주 외관 등불 6기와 외부 광원 3기를 제거해 내부 홀 조명 1기만 남겼습니다.
+- **비가 내릴 때 주민 집 대피 & 땅 위 서서히 차오르는 홍수 빗물 (`ep1_noah_hidden.js`)**:
+  - 비가 시작(`atmosphereStage >= 4`)되면 마을 주민 6명이 각자 매칭된 가장 가까운 집 출입구 웨이포인트를 따라 뛰어 들어가며, 골짜기 바닥(`-0.55m`)부터 EP4 폭풍 수면 스타일 홍수 빗물(`hiddenFloodWaterMesh`)이 서서히 차올라 아래 자유 탐험 시 침수 한계 안전 보정을 적용합니다.
+- **방주 입구 가로 판자 2줄 제거 & 깊은 내부 공간감 (`ep1_noah_hidden.js`)**:
+  - 입구를 막던 수평 방수 띠 2줄(`wy = 1.95, 3.46`)과 하단 역청 띠(`pitchLower`)를 중앙 출입구 양옆으로 분할 개방하고, 깊은 목조 바닥·4열 아치형 기둥·동물 우리·건초·상자·벽면 횃불 4기와 `passUnderY` 분할 플랫폼을 구성해 경사로를 통해 방주 안쪽 홀까지 직접 걸어 들어갈 수 있게 했습니다(엔딩 문 닫힘 시 충돌벽 자동 활성화).
+- **서쪽 수원지 반대편 동쪽 구릉 & 동물 접근 길 · 원거리 행렬 (`ep1_noah_hidden.js`)**:
+  - 동쪽 외곽에 반대편 낮은 구릉(`x = +49 ~ +96`)과 고개를 넘어 방주 앞까지 이어지는 흙길(`getAnimalTrailZ`)을 조성하고, 동물 7쌍이 동쪽 구릉 너머(`x = 76.0`)에서부터 차례대로 길을 따라 걸어오도록 개편했습니다.
+
+### [v3.34.0] - 2026-12-07 (`Minor` · DEV 전용)
+- **맵 중앙 객체 없는 그림자 버그 수정 (`ep1_noah_hidden.js`, `core.js`)**:
+  - `buildNoahHiddenWorld()`·`GamePerfManager.applyToRenderer()`·`resetCoreSceneLighting()`에서 `coreDirLight.shadow.mapSize` 변경 또는 기존 `shadow.map` 렌더 타겟과의 크기 불일치 시 기존 `shadow.map`을 `dispose()` 후 `null` 초기화해, 이전 씬의 섀도우맵 텍스처에 어긋난 뷰포트로 투영되던 맵 중앙 허공 그림자 현상을 제거했습니다.
+  - `noah_hidden`에도 `GamePerfManager` 그림자 해상도를 일관 적용하고, 그림자 절두체(`d = 68`, `near = 2.0`, `far = 260`)·`ATMOSPHERE_PRESETS` 광원 거리(`~90m`)·구름/비콘/링 `castShadow = false`를 정비했습니다.
+- **골짜기 마을 16채 확장 · 개울/다리 신설 · 첨부 3종 소프트 로우폴리 주택 양식 전면 적용 (`ep1_noah_hidden.js`)**:
+  - **첨부 3종 소프트 로우폴리 주택 빌더 & 기존 주택 전면 리뉴얼**: ① `addSoftLowPolyReedArchHouse` (갈대 아치 볼트·갈대 묶음 늑골·출입구 쌍둥이 갈대 기둥 & 양뿔 쌍소용돌이 볼류트 장식·격자창·항아리/화덕), ② `addSoftLowPolyStoneTimberHouse` (다면체 불규칙 자연석 3단 석축 기단·목조 기둥과 황토 흙벽·돌출 원형 통나무 서까래·평지붕·기댄 나무 사다리·장작/맷돌, L자형·콤팩트형 변주), ③ `addSoftLowPolyMudbrickCourtyardHouse` (부드러운 어도비 본체·돌출 목재 대들보·진입 가능한 트인 중정 담장 & 대문·중정 사각 화덕·사다리·옥상 건초/바구니)를 무광 클레이 + 정적 메쉬 병합(`mergeStaticLowPolyGroupToVertexColor`)으로 구현해 기존 주택을 포함 총 **16채**로 확장했습니다.
+  - **기존 장막 2동·대장간 1동·우물 1기 별도 보존** 및 **맵 횡단 개울·다리 3개 신설 (`buildNoahHiddenStreamAndBridges`)**: 마을 북쪽을 가로지르는 얕은 개울 수로와 물결 하이라이트, 걸어서 건너는 아치형 나무 다리 3개, 강변 갈대숲·돌, 정박한 메소포타미아 갈대 배 2척을 추가하고 갈대 아치형 주택 5채를 개울 주변에 배치했습니다.
+- **넓은 영역 자원 수집 & 온라인 방식 5회 도끼질 벌목 (`ep1_noah_hidden.js`)**:
+  - 언덕·오솔길 전역(`x ∈ [-38, +38], z ∈ [-55, +4]`)의 고페르/올리브/사이프러스 나무 23그루(`hiddenWoodNodes`)를 EP4 온라인 방식과 동일하게 **도끼질 5회 → 목재 1개 획득**(도끼 스윙·나무 흔들림·나무 조각 파티클·충돌체 임시 해제 및 22초 재생성)으로 채집하고, 분산된 도구 3종과 함께 가방에 다중 소지(`bagWood`/`bagTools`)하도록 개편했습니다.
+- **방주 직접 접근 및 공사 사다리 위 망치질 건설 (`ep1_noah_hidden.js`, `core.js`, `ep4_miracle_assets.js`)**:
+  - `isEp4OnlineOpenWorldWithLadders()`에 `noah_hidden`을 연결하고, 방주 전면 1·2단 보행 비계 발판과 등반 사다리 4기를 설치해 지상 방주 외벽·비계 발판 위는 물론 **사다리에 올라탄 상태에서도 한손 망치질(`isLadderHammering` + `createLowPolyWoodHammerMesh`)**로 3회 타격당 1단계씩 방주를 직접 완성할 수 있습니다(노아에게 완공 보고 시 비계·사다리 안전 철거).
+
+### [v3.33.0] - 2026-12-07 (`Minor` · DEV 전용)
+- **EP1 숨겨진 스테이지: EP1 스타일 소프트 로우폴리 정밀 방주 재설계 (`ep1_noah_hidden.js`)**:
+  - EP1 방주(`ep1_noah.js`)의 핵심 디테일을 EP4 무광 클레이 소프트 로우폴리 스타일(비캐시 재질)로 구현했습니다: 곡선 테이퍼드 선수/선미(`createLowPolyArkHullTaper`), 솟아오른 이물·고물 기둥과 금빛 피니얼, 수평 방수 띠 3줄·수직 늑골 6쌍, 덧문·십자 창살 발광 창문 16개(`createLowPolyArkWindow`) 및 "한 규빗" 채광 띠, 미끄럼 방지 가로대 경사로, 내부 복도 격벽 및 흔들리는 횃불, 완공(6/6) 시 공사 비계·충돌체 자동 해제.
+  - 2층 선실을 후면(`z = -1.75`)에 배치하여 앞쪽(`z ∈ [1.10, 5.05]`)에 황금빛 난간으로 둘러싸인 넓은 **1층 전면 전망 갑판**을 확보했습니다.
+- **동물 7쌍 탑승 완료 후 강우 연출 (`ep1_noah_hidden.js`)**:
+  - `ATMOSPHERE_PRESETS`를 `0~4` 5단계로 확장해 마지막 정리 및 동물 탑승 중(`3`)에는 먹구름·방주 등불·창문·횃불만 점등하고 `rainOp: 0`을 유지하다가, 동물 7쌍이 모두 탑승 완료된 시점(`4`)에 천둥 효과음과 함께 빗방울이 내리기 시작합니다(중간 스킵 시에도 남은 동물 탑승 완료 직후 강우 개시).
+  - 빗방울 파티클 상하 범위를 `playerPos.y` 기준으로 추적해 1층 갑판 위에서도 비가 자연스럽게 내립니다.
+- **플레이어 방주 탑승/미탑승 선택 & 갑판 추락 방지 (`ep1_noah_hidden.js`, `index.html`)**:
+  - `openNoahBoardingChoiceDialog()`로 **「방주 1층 갑판 위로 올라가기」**와 **「방주 아래에서 지켜보기」**를 선택하며, 탑승 선택 시 컷신 합류 → 1층 전망 갑판 위 노아 옆 배치 → `currentMapRectBounds`·`platforms`·프레임 클램프 및 `_noWallFade` 적용으로 갑판 밖 추락과 벽면 투과를 방지합니다(갑판 위 노아와 대화해 방주 아래 시점으로 전환 가능).
+
+### [v3.32.0] - 2026-12-07 (`Minor` · DEV 전용)
+- **전 캐릭터 캡슐 이름표 머리 위 여백 보정 (`core.js`, `ep1_noah_hidden.js`, `ep4_miracle_world.js`)**:
+  - `updateWorldLabelPos(lbl, worldVec, visible, yOffset = 1.65, screenLiftPx = 0)`에 개체별 실제 높이·화면 상단 여백 인자를 추가해 기존 EP1~3 호환성을 100% 유지하면서, EP4 오픈월드 NPC와 EP1 숨겨진 스테이지 노아·주민·동물 이름표가 캐릭터 얼굴이나 몸을 가리지 않도록 개선했습니다.
+  - `ep1_noah_hidden.js`에 `THREE.Box3` 실측 기반 `computeEntityLabelYOffset()`을 도입해 노아·성인·어린이·기린·코끼리 등 각 체형 최상단 위에 정확히 배치하고, 엔딩 컷신 중 모든 월드 라벨을 자동 숨김 처리했습니다.
+- **EP1 숨겨진 스테이지: 출발 전 동물 7쌍 암수 한 쌍씩 탑승 & 노아의 돌봄 장면 추가 (`ep1_noah_hidden.js`, `index.html`)**:
+  - **스테이지 1 연상 소프트 로우폴리 동물 7쌍 (`🦁 사자`, `🐑 양`, `🐘 코끼리`, `🦒 기린`, `🐼 판다`, `🐰 토끼`, `🦌 사슴`)**: 복셀이 아닌 EP4 무광 클레이 소프트 로우폴리 다관절 리깅과 각 종별 암수 외형 특징(수사자 갈기·숫양 뿔·큰 상아·수사슴 뿔 등)을 구현해 좌우 나란히 발맞춰(토끼는 깡총) 경사로에 오릅니다.
+  - **방주 밖 노아의 돌봄·배웅 연출**: 방주 주변 정리(3곳) 완료 후 노아가 경사로 입구(`NOAH_CARE_POS`)에서 한 쌍씩 맞이하며 손짓과 격려 대사·하트 빛입자로 챙기고, 작업대 위치 및 가족 7명 대기 위치를 경사로 양측으로 정돈했습니다.
+  - **확장 엔딩 컷신 & HUD 배지**: 좌측 HUD에 `🐾 0~7쌍` 동물 탑승 아이콘 체크 배지를 추가했고, 7쌍 탑승 후 가족 7명·흰 비둘기 한 쌍·마지막 노아 탑승 및 방주 쌍여닫이 문 닫힘 연출 뒤 성구·어린이 메시지 엔딩 카드를 표시합니다.
+
+### [v3.31.1] - 2026-12-07 (`Patch` · 개발 폴더 일괄 안정화 및 유지보수 픽스 이식)
+- **에피소드 2 스테이지 1 광야 모래/바위 협곡 복셀 리뉴얼 이식 (`ep2_exodus.js`)**:
+  - `makeExodusTileVoxelMat`, `makeExodusSquareSandMat` 및 15×15 복셀 모듈 기반 광야·바위 협곡(`buildExodusStage1World`)으로 교체해 시각 완성도와 충돌 일관성을 높였습니다.
+- **관리자 대시보드 보안 강화 및 EP4 스테이지 진행 버그 수정 (`admin.html`, `core.js`)**:
+  - **Admin 보안**: Apps Script `ADMIN_PASSWORD_FALLBACK` + 6시간 서버 세션 토큰(`ADMIN_TOKEN_TTL_SEC = 21600`, 5회 오입력 10분 잠금), `doGet` 토큰 검증 가드, 클라이언트 `AdminAuth.isVerified()`/`apiPost()` 분리를 적용하면서 `✨ 숨겨진` 버튼과 `마을 일지(12종)`·`0 / 37` 지표를 보존했습니다.
+  - **EP4 ST3→4 오판 제거**: `mergeProfilesUnion_`·`isMiracleProgressTrulyCompleted`·`normalizeEpisodeProgressEntry`에서 `'3412'` 레거시 보정을 제거해 스테이지 3만 클리어해도 EP4 전체 완주(`completed`)로 잘못 처리되던 문제를 수정했습니다 (`hiddenCleared` 유지).
+- **에피소드 4 싱글·온라인 통합 버그 수정 및 DEV 밤/낮·니고데모 시스템 100% 보존 (`core.js`, `index.html`, `ep4_miracle_assets.js`, `ep4_miracle_base.js`, `ep4_miracle_stages.js`, `ep4_miracle_world.js`, `ep4_mp_village.js`)**:
+  - **오픈월드 NPC 길찾기 & 진동 방지**: `computeMiracleNpcAStarPath`(`CELL=1.5`, `maxIter=3600`, `pad=0.48` 2차 폴백, `escapePt`)와 `stepMiracleNpcTowardTarget` 좌우 히스테리시스·순변위 정체 탈출 루틴, `ev_well` 다시하기 안전 실외 스폰을 적용했습니다.
+  - **로그인/오프닝 프리뷰 태양 위치 보정**: `positionMiracleSunVisualAndLight`(`visDist = 420`)와 `updateMiracleDynamicSun(..., opts)`로 프리뷰 화면에서 해/달이 마을 한가운데(`0,0,0`)에 뜨지 않도록 수정하면서 `MiracleDayNight` 주/야간 순환과 그림자를 유지했습니다.
+  - **방식 A 실내 천장 점프 차단 (싱글 & 온라인 공통)**: `core.js` `PLAYER_HEAD_HEIGHT = 2.02` + `getOverheadCeilingY`를 추가하고 여리고 여관·마가의 다락방 2층·반석 위의 집 1/2층·헤롯 성전 주랑(`ceilingBottomY`/`ceilingBounds`)에 적용했습니다.
+  - **컷신 음성·자막 동기화 및 스테이지/UI 안정화**: `speakText` `__ttsSpeakToken` 및 `stopMiracleStage1TTS` 토큰 가드, `ev_zacchaeus`/`ev_paralytic`/스테이지 1 `peter04`/엔딩 사도행전 1:11 음성 완료 대기 후 퀴즈·전환 실행, 마리아 스테이지 3 클리어 전 숨김(`showStage4Mary`), `rumor_storm` 실외 이동(`(-44.5, -66.0)`, `mir_storm`은 DEV 밤 폭풍 전용 유지), `syncGlobalCameraViewButtonUI`, `isAnyOverlayModalBlockingControls`, `consumeMissionGuideBubbleIfBlocking`, 스테이지 4 붉은 시야 콘 및 `(0,0,40.0)` 리스폰, 개인별 씨 뿌리기/모닥불 `localStorage` 키 분리를 반영했습니다.
+  - **DEV 전용 기능 보존**: `MiracleDayNight` 낮/밤 시스템, 야간 전용 갈릴리 밤바다 풍랑(`main1_storm_night`), `ev_nicodemus`/`mir_nicodemus`(미션 22종/수첩 37종), 낮/밤 듀얼 OGG BGM, `#miracle-time-anchor`, `ep1_noah_hidden.js`, 온라인 밤 화로/등불/양 우리 및 12종 발자취는 그대로 유지했습니다.
+
+### [v3.31.0] - 2026-12-04 (`Minor` · 개발 폴더)
+- **에피소드 1 숨겨진 스테이지 「노아 — 마지막 경고」 오픈월드 신설 (`ep1_noah_hidden.js`, `core.js`, `index.html`, `admin.html`)**:
+  - **캐릭터 설계**: 플레이어는 에피소드 4 탐험 소년(`createMiracleHeroMesh` + `ep4CharacterAnimator`)을 유지하고, 노아 어르신(`createNoahHiddenElderMesh`)은 에피소드 1 노아(`core.js:5005-5061`)의 복색(고동갈색 로브·크림 속튜닉·다크브라운 망토·황갈색 허리띠/머리띠·황금 버클·은백색 머리와 수염·호박금빛 장식 지팡이)을 소프트 로우 폴리 다관절 클레이로 재해석했습니다.
+  - **고대 노아 시대 건축양식 5종 자체 구현**: 에피소드 4 유대 석조 건물을 재사용하지 않고, 창세기 4~6장 및 초기 메소포타미아 양식을 추정해 **벌집형 진흙 돔 가옥(*Tholoi*)**, **갈대 아치 집회소(*Mudhif*)**, **야발의 목축 장막**, **두발가인의 청동·철 대장간**, **다진 흙(*Pisé*) 가옥·원뿔 곡물 사일로·고대 돌우물**을 구현했습니다.
+  - **5단계 미션 & 스토리 연동 하늘 변화**: 방주 건설 현장(자재 3·도구 3 운반 및 0%→100% 동적 방주 완성) → 골짜기 마을 6인(4가지 반응: 믿기 어려움·궁금함·비웃음·진지함, 설득 성패 없음) 소식 전파 → 노아 보고(*"사람들이 내 말을 믿지 않더라도, 우리는 하나님께서 말씀하신 일을 계속 준비해야 한단다."*) → 먹구름·첫 빗방울·등불 속 마지막 준비(3곳 정리) 및 7가족 방주 탑승 → 방주 배경 근거 성구(창 6:22 · 창 7:5 · 벧후 2:5) & 어린이 메시지 엔딩, 클리어 기록(`hiddenCleared`) 및 관리자 직행(`✨ 숨겨진`)을 연동했습니다.
 
 ### [v3.30.2] - 2026-12-04 (`Patch` · 개발 폴더)
 - **EP4 온라인 가로모드 낚시 UI 캐릭터 가림 해결 (`index.html`, `ep4_mp_village.js`)**:

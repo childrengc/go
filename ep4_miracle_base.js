@@ -4,7 +4,7 @@
 // - 확장된 오픈월드 지형 고도 계산기(넓어진 골고다 언덕 포함) 및 소프트 로우 폴리곤 자연물 팩토리
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_base = '3.30.2';
+window.__GAME_BUILD_VERSIONS__.ep4_base = '3.43.0';
 window.EP4_VOICE_VOLUME = 0.75;
 window.EP4_VOICE_CONFIG = window.EP4_VOICE_CONFIG || {
   mode: 'auto', // 'auto' | 'manifest'
@@ -283,18 +283,19 @@ function loadMiracleNotebookProgress() {
   if (typeof playerProgressData !== 'undefined' && playerProgressData.miracle) {
     const mp = playerProgressData.miracle;
     const mc = mp.maxClearedStage || 0;
+    const hasCert = Boolean(typeof adventureCertsData !== 'undefined' && adventureCertsData && adventureCertsData.miracle && adventureCertsData.miracle.code);
+    const isTrulyCompleted = Boolean(mp.certIssued || hasCert || (mp.completed && mc >= 4));
     if (mc >= 1) miracleMainStagesCleared[1] = true;
     if (mc >= 2) miracleMainStagesCleared[2] = true;
     if (mc >= 3) miracleMainStagesCleared[3] = true;
-    if (mc >= 4) miracleMainStagesCleared[4] = true;
-    if (mp.completed || mp.certIssued) {
+    if (mc >= 4 || isTrulyCompleted) {
       miracleMainStagesCleared[1] = true;
       miracleMainStagesCleared[2] = true;
       miracleMainStagesCleared[3] = true;
       miracleMainStagesCleared[4] = true;
       miracleIsPostResurrection = true;
-      miracleAscensionSeen = true;
     }
+    if (isTrulyCompleted) miracleAscensionSeen = true;
   }
   // 기존 기록 하위 호환 백필 (소문 NPC와 겹치는 ev_palm 제외)
   [1, 2, 3, 4].forEach(n => {
@@ -496,10 +497,17 @@ let _currentBgmType = null;
 
 function canPlayMiracleOpenWorldOgg() {
   if (typeof document !== 'undefined' && document.hidden) return false;
+  if (window.__isBuildingOpeningPreview) return false;
   if (window.__ep4OpeningVideoActive || window.__ep4EndingVideoActive) return false;
   if (typeof currentEpisode !== 'undefined' && currentEpisode !== 'miracle') return false;
   if (miracleSubMode !== 'openworld') return false;
-  if (typeof isPlaying !== 'undefined' && !isPlaying) return false;
+  const tutorialPausedInGame = Boolean(
+    window.isUiTutorialActive &&
+    typeof UiTutorialState !== 'undefined' &&
+    UiTutorialState &&
+    UiTutorialState.prevPlaying
+  );
+  if (typeof isPlaying !== 'undefined' && !isPlaying && !tutorialPausedInGame) return false;
   if (typeof isMenuBgmActive !== 'undefined' && isMenuBgmActive) return false;
   if (typeof bgmEnabled !== 'undefined' && !bgmEnabled) return false;
   return true;
@@ -3759,14 +3767,15 @@ function addWalkableJerichoInn(cx, cz) {
     { minX: cx + doorHalfW - 0.05, maxX: cx + w * 0.5 + 0.15, minZ: cz + d * 0.5 - t - 0.12, maxZ: cz + d * 0.5 + 0.15 }  // 남우벽
   );
 
-  // 지붕 플랫폼: passUnderY 지정으로 실내 바닥에서 걸어 들어갈 수 있음!
+  // 지붕 플랫폼: passUnderY 지정으로 실내 바닥에서 걸어 들어갈 수 있으며, ceilingBottomY로 실내 점프 관통 차단!
   platforms.push({
     minX: cx - w * 0.5,
     maxX: cx + w * 0.5,
     minZ: cz - d * 0.5,
     maxZ: cz + d * 0.5,
     topY: by + h + 0.25,
-    passUnderY: by + h - 0.65
+    passUnderY: by + h - 0.65,
+    ceilingBottomY: by + h - 0.10
   });
   // 실내 병상(환자 포함)·간호 탁자·북벽 화덕 충돌 보강 (지붕 passUnderY 아래로 통행 및 상호작용 공간 유지)
   platforms.push(
@@ -4050,14 +4059,15 @@ function addWalkableUpperRoomHouse(cx, cz) {
     { minX: rMaxX - rT, maxX: rMaxX + 0.1, minZ: cz + doorHalfZ, maxZ: rMaxZ, topY: wTop, wallOnly: true, passUnderY: wPass }  // 2F 동남벽
   );
 
-  // 2층 다락방 지붕 (2층 실내에서는 머리 위로 통과 가능!)
+  // 2층 다락방 지붕 (2층 실내에서는 머리 위로 통과 가능 · 점프 시 지붕 관통 차단!)
   platforms.push({
     minX: rMinX,
     maxX: rMaxX,
     minZ: rMinZ,
     maxZ: rMaxZ,
     topY: by + y2 + rH + 0.22,
-    passUnderY: by + y2 + rH - 0.65
+    passUnderY: by + y2 + rH - 0.65,
+    ceilingBottomY: by + y2 + rH - 0.08
   });
 
   if (Array.isArray(window.miracleBuildingBounds)) {
@@ -4723,6 +4733,7 @@ function createIrregularLowPolyWaterMesh(width, depth, segsX = 36, segsZ = 54, s
     })
   );
   mesh.receiveShadow = true;
+  mesh.renderOrder = -10;
   mesh.userData = {
     waterStyle: 'irregular_soft_lowpoly',
     width,
@@ -5974,6 +5985,43 @@ window.markEp4OpeningVideoWatched = function () {
 
 // (정중앙 타이핑 말풍선 안내 및 우측 상단 발광 [미션 안내] 버튼 제어는 전체 에피소드 공통으로 core.js로 통합되었습니다.)
 
+function bindEp4VideoAutoplayFallback(video, playFallbackBtn, skipBtn, labels, finishOnce) {
+  const showSkipFallback = () => {
+    if (skipBtn) skipBtn.classList.remove('hidden');
+    if (!playFallbackBtn) return;
+    playFallbackBtn.textContent = labels.skipText;
+    playFallbackBtn.classList.remove('hidden');
+    playFallbackBtn.onclick = () => finishOnce(true);
+  };
+  const showPlayRetry = () => {
+    if (!playFallbackBtn) {
+      showSkipFallback();
+      return;
+    }
+    playFallbackBtn.textContent = labels.playText;
+    playFallbackBtn.classList.remove('hidden');
+    playFallbackBtn.onclick = () => {
+      playFallbackBtn.classList.add('hidden');
+      try {
+        const p2 = video.play();
+        if (p2 && typeof p2.catch === 'function') {
+          p2.catch(() => showSkipFallback());
+        }
+      } catch (e2) {
+        showSkipFallback();
+      }
+    };
+  };
+  try {
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => showPlayRetry());
+    }
+  } catch (e) {
+    showPlayRetry();
+  }
+}
+
 window.playEp4OpeningVideoThen = function (onComplete) {
   ensureMiracleCustomUI();
   const url = String(window.EP4_OPENING_VIDEO_URL || '').trim();
@@ -6013,6 +6061,8 @@ window.playEp4OpeningVideoThen = function (onComplete) {
   window.__ep4OpeningVideoActive = true;
   if (typeof setInGameHudControlsVisible === 'function') setInGameHudControlsVisible(false);
   if (typeof stopStageBgm === 'function') stopStageBgm();
+  if (typeof hideMissionGuideBubbleImmediately === 'function') hideMissionGuideBubbleImmediately();
+  if (typeof MiracleGuideUI !== 'undefined' && MiracleGuideUI) MiracleGuideUI.suppressedDuringIntro = true;
 
   const watchedCount = window.getEp4OpeningVideoWatchCount();
   const canSkipNow = watchedCount >= 1; // 1회차: 건너뛰기 숨김 · 2회차부터 건너뛰기 버튼 표시!
@@ -6020,6 +6070,7 @@ window.playEp4OpeningVideoThen = function (onComplete) {
   const finishOnce = (markWatched = true) => {
     if (finished) return;
     finished = true;
+    if (typeof MiracleGuideUI !== 'undefined' && MiracleGuideUI) MiracleGuideUI.suppressedDuringIntro = false;
     if (markWatched) window.markEp4OpeningVideoWatched();
     done();
   };
@@ -6072,21 +6123,13 @@ window.playEp4OpeningVideoThen = function (onComplete) {
     };
     slot.appendChild(video);
 
-    try {
-      const p = video.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (playFallbackBtn) {
-            playFallbackBtn.textContent = '▶ 오프닝 영상 재생하기';
-            playFallbackBtn.classList.remove('hidden');
-            playFallbackBtn.onclick = () => {
-              playFallbackBtn.classList.add('hidden');
-              try { video.play(); } catch (e) {}
-            };
-          }
-        });
-      }
-    } catch (e) {}
+    bindEp4VideoAutoplayFallback(
+      video,
+      playFallbackBtn,
+      skipBtn,
+      { playText: '▶ 오프닝 영상 재생하기', skipText: '🎬 탐험 바로 시작하기 ▶' },
+      finishOnce
+    );
   }
 
   modal.classList.remove('hidden');
@@ -6158,9 +6201,12 @@ window.playEp4EndingVideoThen = function (onComplete, opts = null) {
   modal.style.zIndex = '2147483647';
 
   window.__ep4EndingVideoActive = true;
+  if (typeof window.stopAllEp4VoiceAudio === 'function') window.stopAllEp4VoiceAudio();
   if (typeof setInGameHudControlsVisible === 'function') setInGameHudControlsVisible(false);
   if (typeof stopStageBgm === 'function') stopStageBgm();
   if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(false);
+  if (typeof hideMissionGuideBubbleImmediately === 'function') hideMissionGuideBubbleImmediately();
+  if (typeof MiracleGuideUI !== 'undefined' && MiracleGuideUI) MiracleGuideUI.suppressedDuringIntro = true;
 
   const watchedCount = window.getEp4EndingVideoWatchCount();
   const canSkipNow = (opts && typeof opts.canSkip === 'boolean') ? opts.canSkip : (watchedCount >= 1); // 1회차: 건너뛰기 숨김 · 2회차부터 건너뛰기 버튼 표시!
@@ -6168,6 +6214,7 @@ window.playEp4EndingVideoThen = function (onComplete, opts = null) {
   const finishOnce = (markWatched = true) => {
     if (finished) return;
     finished = true;
+    if (typeof MiracleGuideUI !== 'undefined' && MiracleGuideUI) MiracleGuideUI.suppressedDuringIntro = false;
     if (markWatched) window.markEp4EndingVideoWatched();
     done();
   };
@@ -6215,25 +6262,17 @@ window.playEp4EndingVideoThen = function (onComplete, opts = null) {
         statusTxt.textContent = '✨ 엔딩 여정을 마치고 오픈월드로 돌아갑니다...';
         statusTxt.classList.remove('hidden');
       }
-      setTimeout(() => finishOnce(false), 900);
+      setTimeout(() => finishOnce(true), 900);
     };
     slot.appendChild(video);
 
-    try {
-      const p = video.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (playFallbackBtn) {
-            playFallbackBtn.textContent = '▶ 엔딩 영상 재생하기';
-            playFallbackBtn.classList.remove('hidden');
-            playFallbackBtn.onclick = () => {
-              playFallbackBtn.classList.add('hidden');
-              try { video.play(); } catch (e) {}
-            };
-          }
-        });
-      }
-    } catch (e) {}
+    bindEp4VideoAutoplayFallback(
+      video,
+      playFallbackBtn,
+      skipBtn,
+      { playText: '▶ 엔딩 영상 재생하기', skipText: '🎬 엔딩 영상 넘기고 계속하기 ▶' },
+      finishOnce
+    );
   }
 
   modal.classList.remove('hidden');
@@ -6243,6 +6282,9 @@ window.playEp4EndingVideoThen = function (onComplete, opts = null) {
 window.runEp4OpeningSequence = function () {
   MiracleGuideUI.suppressedDuringIntro = true;
   MiracleGuideUI.lastAutoKey = '';
+  const hadWatchedOpeningBefore = (typeof window.getEp4OpeningVideoWatchCount === 'function')
+    ? window.getEp4OpeningVideoWatchCount() >= 1
+    : false;
   if (typeof setInGameHudControlsVisible === 'function') setInGameHudControlsVisible(false);
 
   const onEnterPlayableOpenWorld = () => {
@@ -6276,7 +6318,7 @@ window.runEp4OpeningSequence = function () {
     else if (typeof startStageBgm === 'function') startStageBgm(1);
 
     if (typeof window.startMiracleOpenWorldTopViewFlyover === 'function') {
-      window.startMiracleOpenWorldTopViewFlyover(onEnterPlayableOpenWorld);
+      window.startMiracleOpenWorldTopViewFlyover(onEnterPlayableOpenWorld, { canSkip: hadWatchedOpeningBefore });
     } else {
       onEnterPlayableOpenWorld();
     }
@@ -6662,6 +6704,17 @@ window.updateMiracleMissionStatusUI = function (info) {
     return;
   }
 
+  if (
+    window.__ep4OpeningVideoActive ||
+    window.__ep4EndingVideoActive ||
+    MiracleGuideUI.suppressedDuringIntro ||
+    (typeof isAnyGlobalIntroOrCutsceneBlockingGuide === 'function' && isAnyGlobalIntroOrCutsceneBlockingGuide())
+  ) {
+    MiracleGuideUI.activeFieldInfo = info;
+    updateMiracleGuideButtonVisibility();
+    return;
+  }
+
   const prevKey = MiracleGuideUI.activeFieldInfo
     ? `${MiracleGuideUI.activeFieldInfo.title || ''}|${MiracleGuideUI.activeFieldInfo.goal || ''}`
     : '';
@@ -6808,6 +6861,8 @@ window.closeMiracleNotebookModal = function () {
 
 window.stopAllEp4VoiceAudio = function () {
   window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
+  window.__ep4VoiceStopGen = (window.__ep4VoiceStopGen || 0) + 1;
+  window.__ttsSpeakToken = (window.__ttsSpeakToken || 0) + 1;
   ['__activeNpcAudio', '__activeVerseAudio', '__activeEndingAudio'].forEach(key => {
     if (window[key]) {
       try {
@@ -6818,6 +6873,13 @@ window.stopAllEp4VoiceAudio = function () {
       window[key] = null;
     }
   });
+  if (window.__activeUtterance) {
+    try {
+      window.__activeUtterance.onend = null;
+      window.__activeUtterance.onerror = null;
+    } catch (e) {}
+    window.__activeUtterance = null;
+  }
   if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
@@ -6828,11 +6890,13 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
   const onEnd = (opts && typeof opts.onEnd === 'function') ? opts.onEnd : null;
   const allowTtsFallback = !(opts && opts.allowTtsFallback === false);
   const cfg = window.EP4_VOICE_CONFIG || {};
+  window.__ep4VoiceSlotTokens = window.__ep4VoiceSlotTokens || {};
 
   if (!opts || opts.stopAll !== false) {
     window.stopAllEp4VoiceAudio();
   } else {
     window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
+    window.__ttsSpeakToken = (window.__ttsSpeakToken || 0) + 1;
     if (window[slot]) {
       try {
         window[slot].onended = null;
@@ -6841,12 +6905,27 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
       } catch (e) {}
       window[slot] = null;
     }
+    if (window.__activeUtterance) {
+      try {
+        window.__activeUtterance.onend = null;
+        window.__activeUtterance.onerror = null;
+      } catch (e) {}
+      window.__activeUtterance = null;
+    }
     if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
       try { window.speechSynthesis.cancel(); } catch (e) {}
     }
   }
 
+  window.__ep4VoiceSlotTokens[slot] = (window.__ep4VoiceSlotTokens[slot] || 0) + 1;
+  const myStopGen = window.__ep4VoiceStopGen || 0;
+  const mySlotToken = window.__ep4VoiceSlotTokens[slot];
   const myToken = window.__ep4VoicePlayToken;
+  const isTokenValid = () => (
+    myStopGen === (window.__ep4VoiceStopGen || 0) &&
+    mySlotToken === (window.__ep4VoiceSlotTokens && window.__ep4VoiceSlotTokens[slot])
+  );
+
   const rawKey = voiceKeyOrUrl ? String(voiceKeyOrUrl).trim() : '';
   const url = (typeof window.resolveEp4VoiceUrl === 'function') ? window.resolveEp4VoiceUrl(rawKey) : null;
   const isExplicitUrl = Boolean(rawKey && (rawKey.includes('/') || /\.(mp3|ogg|wav|m4a)(\?.*)?$/i.test(rawKey)));
@@ -6854,9 +6933,9 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
   const isKnownMissing = Boolean(url && cfg.missingUrls && cfg.missingUrls.has(url));
 
   const runTtsOrEnd = () => {
-    if (myToken !== window.__ep4VoicePlayToken) return;
+    if (!isTokenValid()) return;
     if (allowTtsFallback && fallbackText && typeof speakText === 'function') {
-      speakText(fallbackText, onEnd ? { onEnd } : undefined);
+      speakText(fallbackText, onEnd ? { onEnd: () => { if (isTokenValid()) { try { onEnd(); } catch (e) {} } } } : undefined);
     } else if (onEnd) {
       try { onEnd(); } catch (e) {}
     }
@@ -6870,7 +6949,8 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
     window[slot] = aud;
 
     const invokeFallback = (errOrEvent, markMissing) => {
-      if (fellBack || finished || myToken !== window.__ep4VoicePlayToken) return;
+      if (fellBack || finished || !isTokenValid()) return;
+      const errName = errOrEvent && errOrEvent.name;
       fellBack = true;
       try {
         aud.onended = null;
@@ -6878,9 +6958,9 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
         aud.pause();
       } catch (e) {}
       if (window[slot] === aud) window[slot] = null;
+      if (errName === 'AbortError') return;
 
-      const errName = errOrEvent && errOrEvent.name;
-      if (markMissing && cfg.missingUrls && errName !== 'NotAllowedError' && errName !== 'AbortError') {
+      if (markMissing && cfg.missingUrls && errName !== 'NotAllowedError') {
         cfg.missingUrls.add(url);
       }
       runTtsOrEnd();
@@ -6890,7 +6970,7 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
       if (finished || fellBack) return;
       finished = true;
       if (window[slot] === aud) window[slot] = null;
-      if (myToken === window.__ep4VoicePlayToken && onEnd) {
+      if (isTokenValid() && onEnd) {
         try { onEnd(); } catch (e) {}
       }
     };
@@ -6910,11 +6990,11 @@ window.playEp4Voice = function (voiceKeyOrUrl, fallbackText, opts = {}) {
       const isPolicy = Boolean(e && (e.name === 'NotAllowedError' || e.name === 'AbortError'));
       invokeFallback(e, !isPolicy);
     }
-    return { token: myToken, audio: aud, url };
+    return { token: myToken, stopGen: myStopGen, slotToken: mySlotToken, audio: aud, url };
   }
 
   runTtsOrEnd();
-  return { token: myToken, audio: null, url: null };
+  return { token: myToken, stopGen: myStopGen, slotToken: mySlotToken, audio: null, url: null };
 };
 
 function _hideMiracleDialogOverlay() {
@@ -6927,6 +7007,9 @@ function _hideMiracleDialogOverlay() {
   if (modal) modal.classList.add('hidden');
   // 대화창이 닫히면 대기 중이던 404 폴백 포함 재생 중인 NPC 음성 및 TTS 즉시 중지
   window.__ep4VoicePlayToken = (window.__ep4VoicePlayToken || 0) + 1;
+  window.__ep4VoiceSlotTokens = window.__ep4VoiceSlotTokens || {};
+  window.__ep4VoiceSlotTokens.__activeNpcAudio = (window.__ep4VoiceSlotTokens.__activeNpcAudio || 0) + 1;
+  window.__ttsSpeakToken = (window.__ttsSpeakToken || 0) + 1;
   if (window.__activeNpcAudio) {
     try {
       window.__activeNpcAudio.onended = null;
@@ -6935,11 +7018,19 @@ function _hideMiracleDialogOverlay() {
     } catch (e) {}
     window.__activeNpcAudio = null;
   }
+  if (window.__activeUtterance) {
+    try {
+      window.__activeUtterance.onend = null;
+      window.__activeUtterance.onerror = null;
+    } catch (e) {}
+    window.__activeUtterance = null;
+  }
   if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
   if (typeof window.syncOverlayModalBodyClass === 'function') window.syncOverlayModalBodyClass();
 }
+window.closeMiracleDialogOverlay = _hideMiracleDialogOverlay;
 
 function openMiracleDialog(options) {
   ensureMiracleCustomUI();
@@ -6982,6 +7073,14 @@ function openMiracleDialog(options) {
   miracleDialogState.onCancel = options.onCancel || null;
   miracleDialogState.onReplay = options.onReplay || null;
 
+  if (Array.isArray(options.extraNotebookIds)) {
+    const primaryWillToast = Boolean(options.notebookId && !miracleCollectedIds.has(options.notebookId));
+    options.extraNotebookIds.forEach(eid => {
+      if (eid && !miracleCollectedIds.has(eid)) {
+        unlockMiracleNotebookEntry(eid, primaryWillToast);
+      }
+    });
+  }
   if (options.notebookId) {
     unlockMiracleNotebookEntry(options.notebookId, false);
   }
@@ -7028,15 +7127,27 @@ function openMiracleDialog(options) {
       ? shuffleQuizOptions(options.quiz.opts, options.quiz.ans)
       : options.quiz.opts.map((text, i) => ({ text, isCorrect: i === options.quiz.ans }));
 
+    const quizButtons = [];
+    let quizSolved = false;
     shuffledList.forEach((item, idx) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'mc-btn w-full py-1.5 px-3 rounded-xl bg-amber-100 hover:bg-amber-200 text-slate-900 font-bold text-xs text-left';
       b.textContent = `${idx + 1}. ${item.text}`;
       b.onclick = () => {
+        if (quizSolved) return;
         if (item.isCorrect) {
+          quizSolved = true;
           playSfx('rescue');
-          b.className = 'mc-btn w-full py-1.5 px-3 rounded-xl bg-emerald-500 text-white font-bold text-xs text-left';
+          quizButtons.forEach((btn) => {
+            btn.disabled = true;
+            btn.classList.add('pointer-events-none');
+            if (btn === b) {
+              btn.className = 'mc-btn w-full py-1.5 px-3 rounded-xl bg-emerald-500 text-white font-bold text-xs text-left pointer-events-none';
+            } else {
+              btn.classList.add('opacity-60');
+            }
+          });
           confirmBtn.classList.remove('hidden');
           showToast('⭕ 정답이에요! 복음의 의미를 정확히 깨달았어요!');
         } else {
@@ -7044,6 +7155,7 @@ function openMiracleDialog(options) {
           showToast('❌ 다시 한 번 생각해 볼까요?');
         }
       };
+      quizButtons.push(b);
       quizBox.appendChild(b);
     });
   } else {
@@ -7115,6 +7227,15 @@ function hideAllMiracleCustomUI() {
   MiracleGuideUI.activeFieldInfo = null;
   window.__ep4OpeningVideoActive = false;
   window.__ep4EndingVideoActive = false;
+  if (window.miracleOpenWorldIntroFlyover) {
+    window.miracleOpenWorldIntroFlyover.active = false;
+    window.miracleOpenWorldIntroFlyover.timer = 0;
+    window.miracleOpenWorldIntroFlyover.doneCallback = null;
+  }
+  const wf = document.getElementById('white-fade');
+  const bf = document.getElementById('black-fade');
+  if (wf) wf.style.opacity = '0';
+  if (bf) bf.style.opacity = '0';
 
   if (typeof hideMissionGuideBubbleImmediately === 'function') {
     hideMissionGuideBubbleImmediately();

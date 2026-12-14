@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.30.2';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.43.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {
@@ -920,6 +920,7 @@ function setupMiracleDynamicSunAndShadows() {
     dirLight = new THREE.DirectionalLight(0xfff8dc, 0.88);
     scene.add(dirLight);
   }
+  if (!window.coreDirLight) window.coreDirLight = dirLight;
 
   dirLight.color.setHex(0xfff8dc);
   dirLight.intensity = 0.88;
@@ -944,6 +945,9 @@ function setupMiracleDynamicSunAndShadows() {
   dirLight.shadow.bias = -0.00035;
   if (dirLight.shadow.normalBias !== undefined) {
     dirLight.shadow.normalBias = 0.025;
+  }
+  if (typeof window !== 'undefined' && window.GamePerfManager && typeof window.GamePerfManager.syncShadowBias === 'function') {
+    window.GamePerfManager.syncShadowBias(dirLight);
   }
   dirLight.shadow.camera.updateProjectionMatrix();
 
@@ -1095,7 +1099,50 @@ function setupMiracleDynamicSunAndShadows() {
       MiracleDayNight.pointLightPool.push(pl);
     }
   }
+
+  // 생성 직후 0프레임·오프닝 조망 화면에서도 태양이 원점(0,0,0)이 아닌 원거리 하늘에 배치되도록 즉시 갱신
+  positionMiracleSunVisualAndLight(0, 0, 0);
 }
+
+function positionMiracleSunVisualAndLight(focusX = 0, focusY = 0, focusZ = 0) {
+  const azim = Math.sin(miracleSunSystem.angle) * 1.18;
+  const elev = 0.44 + Math.cos(miracleSunSystem.angle * 2.0) * 0.08;
+
+  _sunDirVec.set(
+    Math.sin(azim) * Math.cos(elev),
+    Math.sin(elev),
+    -Math.cos(azim) * Math.cos(elev)
+  ).normalize();
+  miracleSunSystem.lastSunDir.copy(_sunDirVec);
+  miracleSunSystem.lastLightDir.copy(_sunDirVec);
+
+  const sunDist = 85.0;
+  if (miracleSunSystem.light) {
+    miracleSunSystem.light.position.set(
+      focusX + _sunDirVec.x * sunDist,
+      focusY + _sunDirVec.y * sunDist,
+      focusZ + _sunDirVec.z * sunDist
+    );
+  }
+  if (miracleSunSystem.lightTarget) {
+    miracleSunSystem.lightTarget.position.set(focusX, focusY, focusZ);
+    if (typeof miracleSunSystem.lightTarget.updateMatrixWorld === 'function') {
+      miracleSunSystem.lightTarget.updateMatrixWorld();
+    }
+  }
+  if (miracleSunSystem.sunVisualGroup) {
+    const visDist = 420.0;
+    miracleSunSystem.sunVisualGroup.position.set(
+      focusX + _sunDirVec.x * visDist,
+      focusY + _sunDirVec.y * visDist,
+      focusZ + _sunDirVec.z * visDist
+    );
+    if (typeof camera !== 'undefined' && camera && typeof miracleSunSystem.sunVisualGroup.lookAt === 'function') {
+      miracleSunSystem.sunVisualGroup.lookAt(camera.position);
+    }
+  }
+}
+window.positionMiracleSunVisualAndLight = positionMiracleSunVisualAndLight;
 
 function updateMiraclePooledNightLights(focusX, focusZ, nightFactor, now) {
   const pool = MiracleDayNight.pointLightPool;
@@ -1357,7 +1404,7 @@ function tintMiracleCloudCollection(list, targetCol, isRawMeshList = false, nigh
   return res;
 }
 
-function updateMiracleDynamicSun(rawDt, now) {
+function updateMiracleDynamicSun(rawDt, now, opts = {}) {
   if (!miracleSunSystem.light) {
     setupMiracleDynamicSunAndShadows();
   }
@@ -1365,9 +1412,12 @@ function updateMiracleDynamicSun(rawDt, now) {
   if (!light) return;
 
   const dt = Math.min(Math.max(rawDt || 0, 0), 0.05);
-  const focusX = playerPos ? playerPos.x : 0;
-  const focusY = playerPos ? playerPos.y : 0;
-  const focusZ = playerPos ? playerPos.z : 0;
+  const fp = (opts && opts.focusPos) ? opts.focusPos : playerPos;
+  const focusX = fp ? (fp.x || 0) : 0;
+  const focusY = fp ? (fp.y || 0) : 0;
+  const focusZ = fp ? (fp.z || 0) : 0;
+  const skipTimeAdvance = Boolean(opts && opts.skipTimeAdvance);
+  const skipShadowCulling = Boolean(opts && opts.skipShadowCulling);
 
   const sub = (typeof miracleSubMode !== 'undefined') ? miracleSubMode : '';
   const isEp4 = (typeof currentEpisode !== 'undefined' && currentEpisode === 'miracle') || Boolean(sub);
@@ -1386,39 +1436,12 @@ function updateMiracleDynamicSun(rawDt, now) {
     if (miracleSunSystem.sunVisualGroup) miracleSunSystem.sunVisualGroup.visible = true;
     updateMiraclePooledNightLights(focusX, focusZ, 0, now);
 
-    miracleSunSystem.angle += dt * miracleSunSystem.angularSpeed;
-    const azim = Math.sin(miracleSunSystem.angle) * 1.18;
-    const elev = 0.44 + Math.cos(miracleSunSystem.angle * 2.0) * 0.08;
-
-    _sunDirVec.set(
-      Math.sin(azim) * Math.cos(elev),
-      Math.sin(elev),
-      -Math.cos(azim) * Math.cos(elev)
-    ).normalize();
-    miracleSunSystem.lastSunDir.copy(_sunDirVec);
-    miracleSunSystem.lastLightDir.copy(_sunDirVec);
-
-    const sunDist = 85.0;
+    if (!skipTimeAdvance) {
+      miracleSunSystem.angle += dt * miracleSunSystem.angularSpeed;
+    }
     light.color.setHex(0xfff8dc);
     light.intensity = 0.88;
-    light.position.set(
-      focusX + _sunDirVec.x * sunDist,
-      focusY + _sunDirVec.y * sunDist,
-      focusZ + _sunDirVec.z * sunDist
-    );
-    if (miracleSunSystem.lightTarget) {
-      miracleSunSystem.lightTarget.position.set(focusX, focusY, focusZ);
-      miracleSunSystem.lightTarget.updateMatrixWorld();
-    }
-    if (miracleSunSystem.sunVisualGroup) {
-      const visDist = 420.0;
-      miracleSunSystem.sunVisualGroup.position.set(
-        focusX + _sunDirVec.x * visDist,
-        focusY + _sunDirVec.y * visDist,
-        focusZ + _sunDirVec.z * visDist
-      );
-      if (camera) miracleSunSystem.sunVisualGroup.lookAt(camera.position);
-    }
+    positionMiracleSunVisualAndLight(focusX, focusY, focusZ);
   } else {
     // 30분(1,800초) 에피소드 4 전역 낮/일몰/밤/일출 순환 (20 : 2 : 6 : 2)
     const stMini = (typeof miracleActiveMiniState !== 'undefined') ? miracleActiveMiniState : null;
@@ -1430,7 +1453,7 @@ function updateMiracleDynamicSun(rawDt, now) {
       MiracleDayNight.mpCycleRatio = mpSync.rawRatio;
       MiracleDayNight.speedMultiplier = 1;
       MiracleDayNight.paused = false;
-    } else if (!MiracleDayNight.paused && !freezeTime && !isScriptedSunset && MiracleDayNight.speedMultiplier > 0 && dt > 0) {
+    } else if (!skipTimeAdvance && !MiracleDayNight.paused && !freezeTime && !isScriptedSunset && MiracleDayNight.speedMultiplier > 0 && dt > 0) {
       MiracleDayNight.time = (MiracleDayNight.time + (dt * MiracleDayNight.speedMultiplier) / EP4_DAY_NIGHT_CONFIG.FULL_DAY_SECONDS) % 1.0;
     }
 
@@ -1773,13 +1796,15 @@ function updateMiracleDynamicSun(rawDt, now) {
   }
 
   const curNf = isDayNightActive ? MiracleDayNight.nightFactor : 0;
-  if (!miracleSunSystem.cullBuilt) {
-    updateMiracleShadowDistanceCulling(focusX, focusZ, curNf);
-  } else {
-    miracleSunSystem.cullTimer += dt;
-    if (miracleSunSystem.cullTimer >= 0.25) {
-      miracleSunSystem.cullTimer = 0;
+  if (!skipShadowCulling) {
+    if (!miracleSunSystem.cullBuilt) {
       updateMiracleShadowDistanceCulling(focusX, focusZ, curNf);
+    } else {
+      miracleSunSystem.cullTimer += dt;
+      if (miracleSunSystem.cullTimer >= 0.25) {
+        miracleSunSystem.cullTimer = 0;
+        updateMiracleShadowDistanceCulling(focusX, focusZ, curNf);
+      }
     }
   }
 }
@@ -9993,6 +10018,7 @@ function getWovenStrawMatMaterial() {
     emissive: '#c8a66e',
     emissiveIntensity: 0.14
   });
+  _wovenStrawMatMaterial.userData = Object.assign({}, _wovenStrawMatMaterial.userData, { _cached: true });
   return _wovenStrawMatMaterial;
 }
 
@@ -10176,7 +10202,7 @@ class CharacterAnimator {
   }
 
   reset() {
-    this.weights = { idle: 1, walk: 0, jump: 0, land: 0, chop: 0, climb: 0 };
+    this.weights = { idle: 1, walk: 0, jump: 0, land: 0, chop: 0, climb: 0, ladderHammer: 0 };
     this.idlePhase = 0;
     this.walkPhase = 0;
     this.climbPhase = 0;
@@ -10227,6 +10253,7 @@ class CharacterAnimator {
     const isClimbing = Boolean(state.isClimbing);
     const climbVel = Number(state.climbVel) || 0;
     const isChopping = Boolean(state.isChopping && !isClimbing);
+    const isLadderHammering = Boolean(state.isLadderHammering && isClimbing);
     const hasLongSash = Boolean(limbs.hasLongSash);
 
     // 1) 착지 반동, 감정표현 타이머 & 선회 각속도 추적
@@ -10273,6 +10300,7 @@ class CharacterAnimator {
     this.weights.walk = THREE.MathUtils.damp(this.weights.walk, targetWalk, targetWalk > this.weights.walk ? 13 : 11, dt);
     this.weights.idle = THREE.MathUtils.damp(this.weights.idle, targetIdle, 10, dt);
     this.weights.chop = THREE.MathUtils.damp(this.weights.chop, targetChop, isChopping ? 22 : 12, dt);
+    this.weights.ladderHammer = THREE.MathUtils.damp(this.weights.ladderHammer || 0, isLadderHammering ? 1 : 0, isLadderHammering ? 24 : 14, dt);
 
     const wSum = (this.weights.idle + this.weights.walk + this.weights.jump + this.weights.land + this.weights.climb) || 1;
     const wIdle = this.weights.idle / wSum;
@@ -10281,6 +10309,7 @@ class CharacterAnimator {
     const wLand = this.weights.land / wSum;
     const wClimb = this.weights.climb / wSum;
     const wChop = this.weights.chop;
+    const wLadderHammer = this.weights.ladderHammer || 0;
 
     // 4) 위상 진행 (Idle 호흡 & 속도 연동 보폭 & 사다리 수직 이동 위상)
     this.idlePhase += dt * 2.3;
@@ -10477,6 +10506,37 @@ class CharacterAnimator {
       target.torsoPitch = THREE.MathUtils.lerp(target.torsoPitch, chTorsoPitch, wChop);
       target.lKneeX = THREE.MathUtils.lerp(target.lKneeX, 0.24, wChop * 0.7);
       target.rKneeX = THREE.MathUtils.lerp(target.rKneeX, 0.24, wChop * 0.7);
+    } else if (wLadderHammer > 0.02) {
+      // [Ladder Hammer] 사다리에서 오른손과 양발을 고정한 채 왼손으로 방주 벽면을 두드리는 한손 망치질
+      const chopDur = Math.max(0.1, Number(state.chopDuration) || 0.35);
+      const chopProg = (typeof state.chopTimer === 'number')
+        ? THREE.MathUtils.clamp(1 - (state.chopTimer / chopDur), 0, 1)
+        : (Math.sin(tSec * 16.0) * 0.5 + 0.5);
+      let lhArmX, lhElbowX, lhWristX, lhTorsoYaw;
+      if (chopProg < 0.28) {
+        const u = chopProg / 0.28;
+        lhArmX = THREE.MathUtils.lerp(-1.15, -2.35, u);
+        lhElbowX = THREE.MathUtils.lerp(-0.45, -1.05, u);
+        lhWristX = THREE.MathUtils.lerp(0.0, -0.35, u);
+        lhTorsoYaw = THREE.MathUtils.lerp(0.0, 0.14, u);
+      } else if (chopProg < 0.64) {
+        const u = (chopProg - 0.28) / 0.36;
+        lhArmX = THREE.MathUtils.lerp(-2.35, -0.78, u);
+        lhElbowX = THREE.MathUtils.lerp(-1.05, -0.22, u);
+        lhWristX = THREE.MathUtils.lerp(-0.35, 0.42, u);
+        lhTorsoYaw = THREE.MathUtils.lerp(0.14, -0.14, u);
+      } else {
+        const u = (chopProg - 0.64) / 0.36;
+        lhArmX = THREE.MathUtils.lerp(-0.78, -1.35, u);
+        lhElbowX = THREE.MathUtils.lerp(-0.22, -0.55, u);
+        lhWristX = THREE.MathUtils.lerp(0.42, 0.0, u);
+        lhTorsoYaw = THREE.MathUtils.lerp(-0.14, 0.0, u);
+      }
+      target.lArmX = THREE.MathUtils.lerp(target.lArmX, lhArmX, wLadderHammer);
+      target.lArmZ = THREE.MathUtils.lerp(target.lArmZ, -0.22, wLadderHammer);
+      target.lElbowX = THREE.MathUtils.lerp(target.lElbowX, lhElbowX, wLadderHammer);
+      target.lWristX = THREE.MathUtils.lerp(target.lWristX, lhWristX, wLadderHammer);
+      target.torsoYaw = THREE.MathUtils.lerp(target.torsoYaw, lhTorsoYaw, wLadderHammer);
     } else if (this.emoteTimer > 0 && this.emoteKind && !state.skipArms) {
       // [Emote] 멀티플레이 5종 감정표현 전신 제스처 블렌딩
       const fade = Math.min(1, this.emoteTimer * 2.5, (this.emoteDuration - this.emoteTimer) * 4.0);
@@ -11407,6 +11467,18 @@ function getRomanCaligaSandalGeo() {
   return finalGeo;
 }
 
+let _romanPterugesStripGeo = null;
+function getRomanPterugesStripGeo() {
+  if (_romanPterugesStripGeo) return _romanPterugesStripGeo;
+  const stripGeo = new THREE.CylinderGeometry(0.032, 0.024, 0.25, 5);
+  stripGeo.scale(1.1, 1.0, 0.42);
+  const nonIdx = stripGeo.toNonIndexed();
+  if (nonIdx !== stripGeo && typeof stripGeo.dispose === 'function') stripGeo.dispose();
+  if (typeof nonIdx.computeVertexNormals === 'function') nonIdx.computeVertexNormals();
+  _romanPterugesStripGeo = markCachedGeo(nonIdx);
+  return _romanPterugesStripGeo;
+}
+
 const ROMAN_SOLDIER_VARIANTS = [
   {
     skin: '#efcaa6', hair: '#2e1d12', brow: '#2e1d12',
@@ -11479,10 +11551,7 @@ window.createRomanSoldierMesh = function (variantIdx = 0) {
   buckle.scale.set(1.15, 0.88, 0.45);
 
   const pterugesGrp = new THREE.Group();
-  const stripGeo = new THREE.CylinderGeometry(0.032, 0.024, 0.25, 5);
-  stripGeo.scale(1.1, 1.0, 0.42);
-  const stripNonIdx = markCachedGeo(stripGeo.toNonIndexed());
-  stripNonIdx.computeVertexNormals();
+  const stripNonIdx = getRomanPterugesStripGeo();
   for (let i = 0; i < 8; i++) {
     const phi = -Math.PI * 0.82 + (i / 7) * Math.PI * 1.64;
     const sx = Math.sin(phi) * 0.265;

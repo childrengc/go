@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.30.2';
+window.__GAME_BUILD_VERSIONS__.core = '3.43.0';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -60,11 +60,16 @@ const EPISODE_MASTER_ADMIN_LOCK = {
 
 const EPISODE_ORDER = ['noah', 'exodus', 'david', 'miracle'];
 const EPISODE_META_INFO = {
-  noah:    { num: 1, title: '노아의 방주', icon: '🛶' },
-  exodus:  { num: 2, title: '출애굽과 시내산', icon: '🌊' },
-  david:   { num: 3, title: '다윗과 골리앗', icon: '🪨' },
-  miracle: { num: 4, title: '예수님의 기적', icon: '🍞' }
+  noah:        { num: 1, title: '노아의 방주', icon: '🛶' },
+  noah_hidden: { num: 1, title: '노아의 마지막 경고', icon: '✨', parentEp: 'noah', isHidden: true },
+  exodus:      { num: 2, title: '출애굽과 시내산', icon: '🌊' },
+  david:       { num: 3, title: '다윗과 골리앗', icon: '🪨' },
+  miracle:     { num: 4, title: '예수님의 기적', icon: '🍞' }
 };
+
+function isSoftLowPolyOpenWorldEpisode() {
+  return currentEpisode === 'miracle' || currentEpisode === 'noah_hidden';
+}
 
 // [신규 에피소드 3·4 전용 플러그인 등록 슬롯]
 function REGISTER_EPISODE(epKey, config) {
@@ -509,6 +514,9 @@ function startMenuAdventureBgm() {
   if (typeof window.stopMiracleOpenWorldOgg === 'function') {
     window.stopMiracleOpenWorldOgg(true);
   }
+  if (typeof window.stopNoahHiddenBgmAudio === 'function') {
+    window.stopNoahHiddenBgmAudio(true);
+  }
   if (!bgmEnabled) return;
   bgmStep = 0;
   scheduleNextBgmBeat();
@@ -529,6 +537,9 @@ function stopStageBgm() {
   if (typeof window.stopMiracleOpenWorldOgg === 'function' && (!isPlaying || isMenuBgmActive || !bgmEnabled || ep4VideoPlaying)) {
     window.stopMiracleOpenWorldOgg(isMenuBgmActive || !isPlaying || ep4VideoPlaying);
   }
+  if (typeof window.stopNoahHiddenBgmAudio === 'function' && (!isPlaying || isMenuBgmActive || !bgmEnabled || currentEpisode !== 'noah_hidden')) {
+    window.stopNoahHiddenBgmAudio(isMenuBgmActive || currentEpisode !== 'noah_hidden');
+  }
 }
 
 let _coreBgmVisibilityBound = false;
@@ -547,6 +558,9 @@ function bindCoreBgmVisibilityHandlers() {
     }
     if (audioCtx && audioCtx.state === 'running' && typeof audioCtx.suspend === 'function') {
       try { audioCtx.suspend().catch(() => {}); } catch (e) {}
+    }
+    if (typeof window.pauseNoahHiddenBgmForBackground === 'function') {
+      window.pauseNoahHiddenBgmForBackground();
     }
     if (typeof window.stopAllEp4VoiceAudio === 'function') {
       window.stopAllEp4VoiceAudio();
@@ -573,6 +587,9 @@ function bindCoreBgmVisibilityHandlers() {
     }
     if ((isPlaying || isMenuBgmActive) && !bgmTimeout && !window.__ep4OpeningVideoActive && !window.__ep4EndingVideoActive) {
       scheduleNextBgmBeat();
+    }
+    if (typeof window.resumeNoahHiddenBgmFromBackground === 'function') {
+      window.resumeNoahHiddenBgmFromBackground();
     }
   };
 
@@ -656,6 +673,10 @@ const GamePerfManager = {
   avgWorkMs: 0,
   _renderer: null,
   _lastRenderNow: 0,
+  _lastSizeW: 0,
+  _lastSizeH: 0,
+  _lastPixelRatio: 0,
+  _shadowTypeInitialized: false,
   _shadowFrameCounter: 0,
   _forceShadowUpdate: true,
   _sampleWinStart: 0,
@@ -799,13 +820,13 @@ const GamePerfManager = {
       targetFps = 30;
       pixelRatioCap = isMob ? 0.85 : 1.0;
       shadowRes = 512;
-      shadowInterval = 3;
+      shadowInterval = isMob ? 3 : 1;
       pointShadowCount = 0;
     } else if (preset === 'balanced') {
       targetFps = isMob ? 45 : 60;
       pixelRatioCap = isMob ? 1.0 : 1.35;
       shadowRes = isMob ? 768 : 1024;
-      shadowInterval = 2;
+      shadowInterval = isMob ? 2 : 1;
       pointShadowCount = isMob ? 0 : 1;
     } else if (preset === 'high') {
       targetFps = 60;
@@ -840,7 +861,7 @@ const GamePerfManager = {
           targetFps = 45;
           pixelRatioCap = 1.0;
           shadowRes = 512;
-          shadowInterval = 2;
+          shadowInterval = 1;
           pointShadowCount = 0;
         } else if (dev.tier === 'high') {
           targetFps = 60;
@@ -859,14 +880,14 @@ const GamePerfManager = {
 
       if (this.dynamicDownscaleLevel >= 1) {
         pixelRatioCap = Math.max(0.80, +(pixelRatioCap - 0.15).toFixed(2));
-        shadowInterval = Math.min(3, shadowInterval + 1);
+        if (isMob) shadowInterval = Math.min(3, shadowInterval + 1);
         pointShadowCount = 0;
       }
       if (this.dynamicDownscaleLevel >= 2) {
         targetFps = Math.min(targetFps, 30);
         pixelRatioCap = Math.min(pixelRatioCap, 0.85);
         shadowRes = 512;
-        shadowInterval = 3;
+        if (isMob) shadowInterval = 3;
       }
     }
 
@@ -882,9 +903,9 @@ const GamePerfManager = {
     }
     if (this.settings.shadowQuality !== 'auto') {
       if (this.settings.shadowQuality === 'low') {
-        shadowRes = 512; shadowInterval = 3; pointShadowCount = 0;
+        shadowRes = 512; shadowInterval = isMob ? 3 : 1; pointShadowCount = 0;
       } else if (this.settings.shadowQuality === 'mid') {
-        shadowRes = isMob ? 768 : 1024; shadowInterval = 2; pointShadowCount = isMob ? 0 : 1;
+        shadowRes = isMob ? 768 : 1024; shadowInterval = isMob ? 2 : 1; pointShadowCount = isMob ? 0 : 1;
       } else if (this.settings.shadowQuality === 'high') {
         shadowRes = isMob ? 1024 : 2048; shadowInterval = 1; pointShadowCount = isMob ? 1 : 2;
       }
@@ -903,25 +924,54 @@ const GamePerfManager = {
     };
   },
 
+  syncShadowBias(dl) {
+    if (!dl || !dl.shadow || !dl.shadow.camera || !dl.shadow.mapSize) return;
+    const span = Math.abs((dl.shadow.camera.right || 0) - (dl.shadow.camera.left || 0));
+    if (span < 40) return;
+    const mapW = dl.shadow.mapSize.width || 1024;
+    if (mapW <= 512) {
+      dl.shadow.bias = -0.0012;
+      if (dl.shadow.normalBias !== undefined) dl.shadow.normalBias = 0.085;
+    } else if (mapW <= 1024) {
+      dl.shadow.bias = -0.00055;
+      if (dl.shadow.normalBias !== undefined) dl.shadow.normalBias = 0.045;
+    } else {
+      dl.shadow.bias = -0.00035;
+      if (dl.shadow.normalBias !== undefined) dl.shadow.normalBias = 0.025;
+    }
+  },
+
   applyToRenderer(targetRenderer = null) {
     const r = targetRenderer || this._renderer || (typeof renderer !== 'undefined' ? renderer : null);
     const prof = this.getActiveProfile();
+    let sizeChanged = false;
     if (r) {
       this._renderer = r;
       const dprNow = (typeof window !== 'undefined' && window.devicePixelRatio) ? window.devicePixelRatio : 1;
       const desiredRatio = Math.min(dprNow, prof.pixelRatioCap);
-      if (typeof r.setPixelRatio === 'function') {
-        r.setPixelRatio(desiredRatio);
-      }
-      if (typeof r.setSize === 'function' && typeof window !== 'undefined') {
-        r.setSize(window.innerWidth || 1280, window.innerHeight || 720);
+      const w = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1280;
+      const h = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 720;
+      sizeChanged = (
+        w !== this._lastSizeW ||
+        h !== this._lastSizeH ||
+        Math.abs(desiredRatio - this._lastPixelRatio) > 0.001
+      );
+      if (sizeChanged) {
+        if (typeof r.setPixelRatio === 'function') {
+          r.setPixelRatio(desiredRatio);
+        }
+        if (typeof r.setSize === 'function') {
+          r.setSize(w, h);
+        }
+        this._lastSizeW = w;
+        this._lastSizeH = h;
+        this._lastPixelRatio = desiredRatio;
       }
       if (r.shadowMap) {
         r.shadowMap.enabled = true;
-        if (typeof THREE !== 'undefined' && THREE.PCFShadowMap !== undefined && THREE.PCFSoftShadowMap !== undefined) {
-          r.shadowMap.type = (!prof.isMobile && prof.shadowRes >= 1024 && prof.shadowInterval <= 1)
-            ? THREE.PCFSoftShadowMap
-            : THREE.PCFShadowMap;
+        if (!this._shadowTypeInitialized && typeof THREE !== 'undefined' && THREE.PCFShadowMap !== undefined && THREE.PCFSoftShadowMap !== undefined) {
+          r.shadowMap.type = prof.isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+          this._shadowTypeInitialized = true;
         }
         r.shadowMap.autoUpdate = (prof.shadowInterval <= 1);
         r.shadowMap.needsUpdate = true;
@@ -930,9 +980,13 @@ const GamePerfManager = {
 
     const dl = (typeof window !== 'undefined' && window.coreDirLight) ? window.coreDirLight : null;
     if (dl && dl.shadow && dl.shadow.mapSize) {
-      const isMiracleActive = (typeof currentEpisode !== 'undefined' && currentEpisode === 'miracle');
+      const isMiracleActive = (typeof currentEpisode !== 'undefined' && (currentEpisode === 'miracle' || currentEpisode === 'noah_hidden'));
       const targetShadowSize = isMiracleActive ? prof.shadowRes : Math.min(prof.shadowRes, 1024);
-      if (dl.shadow.mapSize.width !== targetShadowSize || dl.shadow.mapSize.height !== targetShadowSize) {
+      if (
+        dl.shadow.mapSize.width !== targetShadowSize ||
+        dl.shadow.mapSize.height !== targetShadowSize ||
+        (dl.shadow.map && (dl.shadow.map.width !== targetShadowSize || dl.shadow.map.height !== targetShadowSize))
+      ) {
         if (dl.shadow.map && typeof dl.shadow.map.dispose === 'function') {
           try { dl.shadow.map.dispose(); } catch (e) {}
           dl.shadow.map = null;
@@ -940,9 +994,19 @@ const GamePerfManager = {
         dl.shadow.mapSize.width = targetShadowSize;
         dl.shadow.mapSize.height = targetShadowSize;
       }
+      this.syncShadowBias(dl);
     }
     this._forceShadowUpdate = true;
     this.syncPerfMenuUI();
+    if (
+      r && sizeChanged &&
+      typeof scene !== 'undefined' && scene &&
+      typeof camera !== 'undefined' && camera &&
+      !(typeof webglContextLostFlag !== 'undefined' && webglContextLostFlag)
+    ) {
+      if (r.shadowMap) r.shadowMap.needsUpdate = true;
+      try { r.render(scene, camera); } catch (e) {}
+    }
     return prof;
   },
 
@@ -956,14 +1020,15 @@ const GamePerfManager = {
 
     if (this._lastRenderNow > 0) {
       const elapsed = now - this._lastRenderNow;
-      if (elapsed < (interval - 1.5)) {
+      if (elapsed < (interval - 1.0)) {
         return { render: false, dt: 0, effectiveFps };
       }
       const clampedDt = Math.min(Math.max(elapsed / 1000, 0.001), 0.05);
-      // 120Hz(8.33ms) 틱에서 30/45/60fps 페이싱이 어긋나지 않도록 초과분 드리프트 보정
+      // 30/45/60fps 페이싱이 60Hz/120Hz 틱과 어긋나 16ms↔33ms 엇박자 떨림이 생기지 않도록 보정
+      const rem = elapsed % interval;
       this._lastRenderNow = (elapsed > interval * 2.5)
         ? now
-        : (now - Math.min(interval * 0.45, Math.max(0, elapsed - interval)));
+        : (now - (rem < interval * 0.35 ? rem : 0));
       return { render: true, dt: clampedDt, effectiveFps };
     }
 
@@ -1025,7 +1090,7 @@ const GamePerfManager = {
     if (isSlow) {
       this._slowStreak += 1;
       this._fastStreak = 0;
-      if (this._slowStreak >= 2 && this.dynamicDownscaleLevel < 2 && (now - this._lastScaleChangeAt > 8000)) {
+      if (this._slowStreak >= 2 && this.dynamicDownscaleLevel < 2 && (now - this._lastScaleChangeAt > 12000)) {
         this.dynamicDownscaleLevel += 1;
         this._slowStreak = 0;
         this._lastScaleChangeAt = now;
@@ -1034,7 +1099,7 @@ const GamePerfManager = {
     } else if (hasHeadroom && this.dynamicDownscaleLevel > 0) {
       this._fastStreak += 1;
       this._slowStreak = 0;
-      if (this._fastStreak >= 3 && (now - this._lastScaleChangeAt > 18000)) {
+      if (this._fastStreak >= 3 && (now - this._lastScaleChangeAt > 25000)) {
         this.dynamicDownscaleLevel -= 1;
         this._fastStreak = 0;
         this._lastScaleChangeAt = now;
@@ -1158,7 +1223,8 @@ function syncOverlayModalBodyClass() {
     'game-exit-confirm-modal',
     'game-closed-screen',
     'mp-craft-shop-modal',
-    'mp-grain-shop-modal'
+    'mp-grain-shop-modal',
+    'noah-hidden-ending-modal'
   ];
   let anyOpen = fullModalIds.some(id => {
     const el = document.getElementById(id);
@@ -1307,6 +1373,7 @@ function confirmExitBibleAdventureGame() {
   try {
     if (typeof stopStageBgm === 'function') stopStageBgm();
     if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(true);
+    if (typeof window.stopNoahHiddenBgmAudio === 'function') window.stopNoahHiddenBgmAudio(true);
     if (typeof window.stopAllEp4VoiceAudio === 'function') {
       window.stopAllEp4VoiceAudio();
     } else {
@@ -1368,6 +1435,9 @@ function toggleBgm() {
     stopStageBgm();
     if (typeof window.stopMiracleOpenWorldOgg === 'function') {
       window.stopMiracleOpenWorldOgg(false);
+    }
+    if (typeof window.stopNoahHiddenBgmAudio === 'function') {
+      window.stopNoahHiddenBgmAudio(false);
     }
   }
 }
@@ -1447,6 +1517,17 @@ window.isMissionGuideBubbleBlockingAction = function () {
   return true;
 };
 
+window.consumeMissionGuideBubbleIfBlocking = function (minElapsedMs = 260) {
+  if (typeof window.isMissionGuideBubbleBlockingAction !== 'function' || !window.isMissionGuideBubbleBlockingAction()) {
+    return false;
+  }
+  const openedAt = (typeof MiracleGuideUI !== 'undefined' && MiracleGuideUI && MiracleGuideUI.openedAt) || 0;
+  if ((performance.now() - openedAt) >= minElapsedMs && typeof window.dismissMiracleGuideBubbleToButton === 'function') {
+    window.dismissMiracleGuideBubbleToButton();
+  }
+  return true;
+};
+
 window.runAfterMissionGuideBubble = function (cb) {
   if (typeof cb !== 'function') return;
   if (!window.isMissionGuideBubbleBlockingAction()) {
@@ -1477,7 +1558,7 @@ function setInGameHudControlsVisible(visible) {
     if (joy) joy.style.display = 'none';
     if (camBar) camBar.style.display = 'none';
     if (actZone) actZone.style.display = 'none';
-    ['miracle-hud-left', 'miracle-time-anchor', 'miracle-mini-nav', 'miracle-guide-btn', 'miracle-return-openworld-btn', 'david-st1-panel', 'david-st3-quest-tracker'].forEach(id => {
+    ['miracle-hud-left', 'miracle-time-anchor', 'miracle-mini-nav', 'miracle-guide-btn', 'miracle-return-openworld-btn', 'david-st1-panel', 'david-st3-quest-tracker', 'noah-hidden-ark-hud'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -1499,6 +1580,9 @@ function setInGameHudControlsVisible(visible) {
     if (currentEpisode === 'david') {
       if (currentStage === 1 && typeof updateDavidStage1UI === 'function') updateDavidStage1UI();
       if (currentStage === 3 && typeof updateDavidStage3QuestTrackerUI === 'function') updateDavidStage3QuestTrackerUI();
+    } else if (currentEpisode === 'noah_hidden') {
+      const epPlug = getActiveEpisodePlugin();
+      if (epPlug && typeof epPlug.updateHUD === 'function') epPlug.updateHUD();
     }
   }
 }
@@ -1525,7 +1609,8 @@ function isAnyGlobalIntroOrCutsceneBlockingGuide() {
   if (currentEpisode === 'miracle' && typeof window.__ep4EndingVideoActive !== 'undefined' && window.__ep4EndingVideoActive) return true;
   if (currentEpisode === 'miracle' && typeof miracleAscensionState !== 'undefined' && miracleAscensionState && miracleAscensionState.active) return true;
   if (currentEpisode === 'miracle' && window.miracleOpenWorldIntroFlyover && window.miracleOpenWorldIntroFlyover.active) return true;
-  if (currentEpisode === 'miracle' && typeof miracleDialogState !== 'undefined' && miracleDialogState && miracleDialogState.active) return true;
+  if (isSoftLowPolyOpenWorldEpisode() && typeof miracleDialogState !== 'undefined' && miracleDialogState && miracleDialogState.active) return true;
+  if (currentEpisode === 'noah_hidden' && window.noahHiddenCutsceneActive) return true;
   if (
     currentEpisode === 'miracle' &&
     typeof miracleSubMode !== 'undefined' && miracleSubMode === 'main1_galilee' &&
@@ -2480,11 +2565,19 @@ function speakText(text, onEndOrOpts) {
     ? onEndOrOpts
     : (onEndOrOpts && typeof onEndOrOpts.onEnd === 'function' ? onEndOrOpts.onEnd : null);
   const onStart = (onEndOrOpts && typeof onEndOrOpts.onStart === 'function') ? onEndOrOpts.onStart : null;
+  window.__ttsSpeakToken = (window.__ttsSpeakToken || 0) + 1;
+  const myTtsToken = window.__ttsSpeakToken;
+  let currentUtterance = null;
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
-    if (window.__activeUtterance) window.__activeUtterance = null;
+    if (currentUtterance && window.__activeUtterance === currentUtterance) {
+      window.__activeUtterance = null;
+    } else if (!currentUtterance) {
+      window.__activeUtterance = null;
+    }
+    if (myTtsToken !== window.__ttsSpeakToken) return;
     if (onEnd) {
       try { onEnd(); } catch (e) {}
     }
@@ -2497,13 +2590,34 @@ function speakText(text, onEndOrOpts) {
   let ttsWorked = false;
   if ('speechSynthesis' in window) {
     try {
+      if (window.__activeUtterance) {
+        try {
+          window.__activeUtterance.onend = null;
+          window.__activeUtterance.onerror = null;
+        } catch (e) {}
+        window.__activeUtterance = null;
+      }
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(cleanText);
+      currentUtterance = u;
       u.lang = 'ko-KR'; u.rate = 0.95; u.pitch = 1.08;
       u.volume = 0.22;
-      if (onStart) u.onstart = () => { try { onStart(); } catch (e) {} };
-      u.onend = finish;
-      u.onerror = finish;
+      if (onStart) u.onstart = () => { if (myTtsToken === window.__ttsSpeakToken) { try { onStart(); } catch (e) {} } };
+      u.onend = () => {
+        if (myTtsToken !== window.__ttsSpeakToken) {
+          if (window.__activeUtterance === u) window.__activeUtterance = null;
+          return;
+        }
+        finish();
+      };
+      u.onerror = (ev) => {
+        const errCode = ev && ev.error;
+        if (window.__activeUtterance === u) window.__activeUtterance = null;
+        if (errCode === 'canceled' || errCode === 'interrupted' || myTtsToken !== window.__ttsSpeakToken) {
+          return;
+        }
+        finish();
+      };
       // 모바일/크롬에서 Utterance가 GC되어 onend가 누락되는 현상 방지
       window.__activeUtterance = u;
       window.speechSynthesis.speak(u);
@@ -2515,6 +2629,11 @@ function speakText(text, onEndOrOpts) {
     const scale = [440, 493.8, 523.2, 587.3, 659.2, 784];
     const totalNotes = Math.min(cleanText.length, 16);
     melodyTimer = setInterval(() => {
+      if (myTtsToken !== window.__ttsSpeakToken) {
+        clearInterval(melodyTimer);
+        melodyTimer = null;
+        return;
+      }
       if (idx >= totalNotes) {
         clearInterval(melodyTimer);
         melodyTimer = null;
@@ -3131,36 +3250,66 @@ function getLocalProgressStorageKey(uniquePlayerId) {
   return 'bible_progress_v2_' + (uniquePlayerId || 'guest');
 }
 
+function isMiracleProgressTrulyCompleted(prog, hasCert = false) {
+  if (hasCert) return true;
+  if (!prog || typeof prog !== 'object') return false;
+  if (prog.certIssued) return true;
+  const mc = Math.max(0, parseInt(prog.maxClearedStage || 0, 10) || 0);
+  return Boolean(prog.completed && mc >= 4);
+}
+
+function normalizeEpisodeProgressEntry(epKey, rawProg, hasCert = false) {
+  const src = (rawProg && typeof rawProg === 'object') ? rawProg : {};
+  const isMiracle = (epKey === 'miracle');
+  const rawMc = Math.max(0, parseInt(src.maxClearedStage || 0, 10) || 0);
+  const mc = isMiracle ? Math.min(4, rawMc) : rawMc;
+  const attempts = Math.max(0, parseInt(src.attempts || 0, 10) || 0);
+  const hiddenCleared = Boolean(src.hiddenCleared);
+  if (isMiracle) {
+    const certIssued = Boolean(src.certIssued || hasCert || rawMc >= 5);
+    const completed = Boolean(certIssued || (src.completed && mc >= 4));
+    return {
+      maxClearedStage: certIssued ? Math.max(4, mc) : mc,
+      completed,
+      certIssued,
+      hiddenCleared,
+      attempts
+    };
+  }
+  const certIssued = Boolean(src.certIssued || hasCert || mc >= 4);
+  const completed = Boolean(src.completed || certIssued || mc >= 3);
+  return {
+    maxClearedStage: mc,
+    completed,
+    certIssued,
+    hiddenCleared,
+    attempts
+  };
+}
+
 function loadLocalPlayerProgress(uniquePlayerId) {
   playerProgressData = {
-    noah:    { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-    exodus:  { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-    david:   { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-    miracle: { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 }
+    noah:    { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+    exodus:  { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+    david:   { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+    miracle: { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 }
   };
-  try {
-    const raw = localStorage.getItem(getLocalProgressStorageKey(uniquePlayerId));
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      EPISODE_ORDER.forEach(ep => {
-        if (parsed[ep]) {
-          const isMiracle = (ep === 'miracle');
-          playerProgressData[ep].maxClearedStage = Math.max(0, parseInt(parsed[ep].maxClearedStage || 0, 10));
-          playerProgressData[ep].completed = isMiracle
-            ? Boolean(parsed[ep].completed || parsed[ep].certIssued)
-            : Boolean(parsed[ep].completed || playerProgressData[ep].maxClearedStage >= 3);
-          playerProgressData[ep].certIssued = isMiracle
-            ? Boolean(parsed[ep].certIssued)
-            : Boolean(parsed[ep].certIssued || playerProgressData[ep].maxClearedStage >= 4);
-          playerProgressData[ep].attempts = Math.max(0, parseInt(parsed[ep].attempts || 0, 10));
-        }
-      });
-    }
-  } catch (e) {}
   const prevSuppress = Boolean(window.__suppressProfileSheetSync);
   window.__suppressProfileSheetSync = true;
   try {
     loadAdventureCerts(uniquePlayerId);
+    try {
+      const raw = localStorage.getItem(getLocalProgressStorageKey(uniquePlayerId));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        EPISODE_ORDER.forEach(ep => {
+          if (parsed[ep]) {
+            const hasCert = Boolean(adventureCertsData && adventureCertsData[ep] && adventureCertsData[ep].code);
+            playerProgressData[ep] = normalizeEpisodeProgressEntry(ep, parsed[ep], hasCert);
+          }
+        });
+      }
+    } catch (e) {}
     if (typeof loadMiracleNotebookProgress === 'function') {
       loadMiracleNotebookProgress();
     }
@@ -3180,13 +3329,15 @@ function recordPlayerStageClear(epKey, stageNum, opts = {}) {
     playerProgressData[epKey] = { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 };
   }
   const wasCompleted = Boolean(playerProgressData[epKey].completed);
-  if (stageNum > playerProgressData[epKey].maxClearedStage) {
-    playerProgressData[epKey].maxClearedStage = stageNum;
+  const normalizedStage = (epKey === 'miracle') ? Math.min(4, Math.max(0, parseInt(stageNum || 0, 10) || 0)) : stageNum;
+  if (normalizedStage > playerProgressData[epKey].maxClearedStage) {
+    playerProgressData[epKey].maxClearedStage = normalizedStage;
   }
   if (epKey === 'miracle' && opts && opts.fromStageClearModal) {
     // 에피소드 4는 메인 스테이지 4 이후 감람산 승천 완료 시에만 완주·인증서 발급 처리
   } else if (epKey === 'miracle') {
-    if (stageNum >= 4) {
+    if (stageNum >= 5 || (opts && (opts.markCompleted || opts.issueCert))) {
+      playerProgressData[epKey].maxClearedStage = Math.max(4, playerProgressData[epKey].maxClearedStage || 0);
       playerProgressData[epKey].completed = true;
       playerProgressData[epKey].certIssued = true;
       upsertEpisodeAdventureCert(epKey, currentMode);
@@ -3217,6 +3368,21 @@ function recordPlayerStageClear(epKey, stageNum, opts = {}) {
     schedulePlayerProfileSheetSync('stage_clear', true);
   }
 }
+
+window.recordHiddenStageClear = function (parentEpKey = 'noah') {
+  if (!playerProgressData[parentEpKey]) {
+    playerProgressData[parentEpKey] = { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 };
+  }
+  playerProgressData[parentEpKey].hiddenCleared = true;
+  saveLocalPlayerProgress(explorerName);
+  updateWorldMapEpisodePinsUI();
+  if (!window.__suppressProfileSheetSync && typeof schedulePlayerProfileSheetSync === 'function') {
+    schedulePlayerProfileSheetSync('hidden_clear', true);
+  }
+  if (typeof sendGameLogToSheet === 'function') {
+    sendGameLogToSheet('✨ 숨겨진스테이지 완주', 5, '-');
+  }
+};
 
 // 현재 플레이에서 인증서 출력이 허용되는지 확인
 // (월드맵의 엔딩 세상 직접 재진입만 제외하고, 최초 완주 또는 미보유 새 레벨 클리어 시 발급·갱신 허용)
@@ -3468,22 +3634,17 @@ function applyServerPlayerProfile(serverProfile) {
   try {
     if (isAdminOverwrite) {
       playerProgressData = {
-        noah:    { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-        exodus:  { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-        david:   { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 },
-        miracle: { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 }
+        noah:    { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+        exodus:  { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+        david:   { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 },
+        miracle: { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 }
       };
       _collectOrderedKeys(EPISODE_ORDER, sProg).forEach(ep => {
         const sp = sProg[ep];
         if (sp) {
-          const isMiracle = (ep === 'miracle');
-          const mc = Math.max(0, parseInt(sp.maxClearedStage || 0, 10) || 0);
-          playerProgressData[ep] = {
-            maxClearedStage: mc,
-            completed: isMiracle ? Boolean(sp.completed || sp.certIssued) : Boolean(sp.completed || mc >= 3),
-            certIssued: isMiracle ? Boolean(sp.certIssued) : Boolean(sp.certIssued || mc >= 4),
-            attempts: Math.max(0, parseInt(sp.attempts || 0, 10) || 0)
-          };
+          const sc = sCerts[ep];
+          const hasCert = Boolean(sc && sc.code);
+          playerProgressData[ep] = normalizeEpisodeProgressEntry(ep, sp, hasCert);
         }
       });
 
@@ -3533,28 +3694,29 @@ function applyServerPlayerProfile(serverProfile) {
     } else {
       // 기기 간 일반 접속: 합집합(Union) 병합
       _collectOrderedKeys(EPISODE_ORDER, playerProgressData, sProg, adventureCertsData, sCerts).forEach(ep => {
-        const lp = playerProgressData[ep] || { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 };
-        const sp = sProg[ep] || { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 };
-        const lMax = Math.max(0, parseInt(lp.maxClearedStage || 0, 10) || 0);
-        const sMax = Math.max(0, parseInt(sp.maxClearedStage || 0, 10) || 0);
-        if (lMax > sMax || (lp.completed && !sp.completed) || (lp.certIssued && !sp.certIssued)) {
+        const lc = adventureCertsData[ep];
+        const sc = sCerts[ep];
+        const hasCert = Boolean((lc && lc.code) || (sc && sc.code));
+        const lp = normalizeEpisodeProgressEntry(ep, playerProgressData[ep], hasCert);
+        const sp = normalizeEpisodeProgressEntry(ep, sProg[ep], hasCert);
+        const lMax = lp.maxClearedStage;
+        const sMax = sp.maxClearedStage;
+        if (lMax > sMax || (lp.completed && !sp.completed) || (lp.certIssued && !sp.certIssued) || (lp.hiddenCleared && !sp.hiddenCleared)) {
           localHadExtra = true;
         }
         const isMiracle = (ep === 'miracle');
         const mergedMax = Math.max(lMax, sMax);
+        const mergedCertIssued = Boolean(lp.certIssued || sp.certIssued || (!isMiracle && mergedMax >= 4));
+        const mergedCompleted = isMiracle
+          ? Boolean(mergedCertIssued || ((lp.completed || sp.completed) && mergedMax >= 4))
+          : Boolean(lp.completed || sp.completed || mergedMax >= 3);
         playerProgressData[ep] = {
-          maxClearedStage: mergedMax,
-          completed: isMiracle
-            ? Boolean(lp.completed || sp.completed || lp.certIssued || sp.certIssued)
-            : Boolean(lp.completed || sp.completed || mergedMax >= 3),
-          certIssued: isMiracle
-            ? Boolean(lp.certIssued || sp.certIssued)
-            : Boolean(lp.certIssued || sp.certIssued || mergedMax >= 4),
-          attempts: Math.max(parseInt(lp.attempts || 0, 10) || 0, parseInt(sp.attempts || 0, 10) || 0)
+          maxClearedStage: mergedCertIssued && isMiracle ? Math.max(4, mergedMax) : mergedMax,
+          completed: mergedCompleted,
+          certIssued: mergedCertIssued,
+          hiddenCleared: Boolean(lp.hiddenCleared || sp.hiddenCleared),
+          attempts: Math.max(lp.attempts || 0, sp.attempts || 0)
         };
-
-        const lc = adventureCertsData[ep];
-        const sc = sCerts[ep];
         if (lc && !sc) localHadExtra = true;
         if (sc && sc.code) {
           const lModes = lc ? normalizeClearedModesList(lc.clearedModes) : [];
@@ -3813,9 +3975,12 @@ async function syncPlayerProgressFromSheet() {
 
         if (updated) {
           saveLocalPlayerProgress(explorerName);
+          if (typeof loadMiracleNotebookProgress === 'function') {
+            loadMiracleNotebookProgress();
+          }
           updateWorldMapEpisodePinsUI();
         }
-        if (playerProgressData.miracle && (playerProgressData.miracle.completed || playerProgressData.miracle.certIssued)) {
+        if (isMiracleProgressTrulyCompleted(playerProgressData.miracle, Boolean(adventureCertsData.miracle && adventureCertsData.miracle.code))) {
           if (typeof markEp4EndingCompletedForLogo === 'function') {
             markEp4EndingCompletedForLogo(explorerName);
           }
@@ -3836,8 +4001,11 @@ function isEpisodeClearedForUnlock(epKey) {
   const cert = adventureCertsData && adventureCertsData[epKey];
   if (cert && cert.code) return true;
   if (!prog) return false;
+  if (epKey === 'miracle') {
+    return isMiracleProgressTrulyCompleted(prog, false);
+  }
   if (prog.completed || prog.certIssued) return true;
-  return epKey !== 'miracle' && (prog.maxClearedStage || 0) >= 3;
+  return (prog.maxClearedStage || 0) >= 3;
 }
 
 function getEpisodeLockState(epKey) {
@@ -3939,13 +4107,26 @@ function openEpisodeHiddenStage(epKey) {
 }
 function appendEpisodeHiddenStageButton(btnsEl, epKey) {
   if (!btnsEl || !isAllEpisodesThroughEp4Completed()) return;
+  const hasLauncher = Boolean(window.HIDDEN_STAGE_LAUNCHERS && typeof window.HIDDEN_STAGE_LAUNCHERS[epKey] === 'function');
+  const hMeta = (window.HIDDEN_STAGE_META && window.HIDDEN_STAGE_META[epKey]) || null;
+  const isHiddenCleared = Boolean(playerProgressData && playerProgressData[epKey] && playerProgressData[epKey].hiddenCleared);
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'stage-select-hidden-btn mc-btn w-full py-2.5 px-4 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 text-white border border-amber-300/60 font-jua text-sm flex items-center justify-between';
-  btn.innerHTML = `
-    <span>✨ 숨겨진 스테이지</span>
-    <span class="text-xs px-2 py-0.5 rounded-full bg-amber-300 text-slate-950">🚧 준비 중</span>
-  `;
+  if (hasLauncher) {
+    const labelTxt = (hMeta && hMeta.mapButtonLabel)
+      ? `✨ ${hMeta.mapButtonLabel}`
+      : ((hMeta && hMeta.shortLabel) ? `✨ 숨겨진 스테이지: ${hMeta.shortLabel}` : '✨ 숨겨진 스테이지');
+    btn.innerHTML = `
+      <span>${labelTxt}</span>
+      <span class="text-xs px-2 py-0.5 rounded-full ${isHiddenCleared ? 'bg-white/25 text-white' : 'bg-amber-300 text-slate-950'}">${isHiddenCleared ? '✅ 클리어' : '🔓 도전하기'}</span>
+    `;
+  } else {
+    btn.innerHTML = `
+      <span>✨ 숨겨진 스테이지</span>
+      <span class="text-xs px-2 py-0.5 rounded-full bg-amber-300 text-slate-950">🚧 준비 중</span>
+    `;
+  }
   btn.onclick = () => openEpisodeHiddenStage(epKey);
   btnsEl.appendChild(btn);
 }
@@ -3966,8 +4147,10 @@ function openEpisodeStageSelectModal(epKey) {
   const meta = EPISODE_META_INFO[epKey] || { num: 1, title: '성경 탐험', icon: '🛶' };
   const prog = playerProgressData[epKey] || { maxClearedStage: 0, completed: false };
   const allMiracleUnlocked = Boolean(
-    epKey === 'miracle' &&
-    (prog.completed || prog.certIssued || (typeof miracleAscensionSeen !== 'undefined' && miracleAscensionSeen))
+    epKey === 'miracle' && (
+      isMiracleProgressTrulyCompleted(prog, Boolean(adventureCertsData && adventureCertsData.miracle && adventureCertsData.miracle.code)) ||
+      (typeof miracleAscensionSeen !== 'undefined' && miracleAscensionSeen)
+    )
   );
   const maxSelectableStage = (prog.completed || prog.certIssued)
     ? 4
@@ -4137,10 +4320,13 @@ function openWorldMapFromGame() {
       (typeof davidStage2Cutscene !== 'undefined' && davidStage2Cutscene && davidStage2Cutscene.active) ||
       (typeof davidStage3Cutscene !== 'undefined' && davidStage3Cutscene && davidStage3Cutscene.active)
     )) ||
+    (currentEpisode === 'noah_hidden' && Boolean(window.noahHiddenCutsceneActive)) ||
     (currentEpisode === 'miracle' && (
       (typeof miracleStageCutscene !== 'undefined' && miracleStageCutscene && miracleStageCutscene.active) ||
       window.__ep4OpeningVideoActive ||
-      (window.miracleOpenWorldIntroFlyover && window.miracleOpenWorldIntroFlyover.active)
+      window.__ep4EndingVideoActive ||
+      (window.miracleOpenWorldIntroFlyover && window.miracleOpenWorldIntroFlyover.active) ||
+      (typeof miracleAscensionState !== 'undefined' && miracleAscensionState && miracleAscensionState.active)
     ))
   );
 
@@ -4148,6 +4334,12 @@ function openWorldMapFromGame() {
   if (!inGameHudVisible || hasBlockingCutscene) {
     openScreen('screen-map');
     return;
+  }
+
+  if (typeof window.stopAllEp4VoiceAudio === 'function') {
+    window.stopAllEp4VoiceAudio();
+  } else if (typeof window.speechSynthesis !== 'undefined' && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
   }
 
   // 열려 있던 인게임 팝업/대화창/조준창은 안전하게 닫고 상태 보존
@@ -4198,7 +4390,8 @@ function openWorldMapFromGame() {
       davidSt3Tracker: isElVisible('david-st3-quest-tracker'),
       mpOnlineBadge: isElVisible('mp-online-badge'),
       mpHud: isElVisible('miracle-mp-hud'),
-      mpHarvest: isElVisible('mp-harvest-btn-wrap')
+      mpHarvest: isElVisible('mp-harvest-btn-wrap'),
+      noahHiddenHud: isElVisible('noah-hidden-ark-hud')
     }
   };
   window.pausedGameSession = pausedGameSession;
@@ -4210,6 +4403,9 @@ function openWorldMapFromGame() {
 
   if (typeof window.stopMiracleOpenWorldOgg === 'function') {
     window.stopMiracleOpenWorldOgg(false);
+  }
+  if (typeof window.stopNoahHiddenBgmAudio === 'function') {
+    window.stopNoahHiddenBgmAudio(false);
   }
   stopStageBgm();
 
@@ -4225,7 +4421,8 @@ function openWorldMapFromGame() {
     'miracle-hud-left', 'miracle-time-anchor', 'miracle-s1-ui', 'miracle-sower-btn-wrap', 'miracle-breakfast-ui',
     'miracle-zacchaeus-ui', 'miracle-zac-drag-layer',
     'david-st1-panel', 'david-st3-quest-tracker',
-    'mp-online-badge', 'miracle-mp-hud', 'mp-harvest-btn-wrap', 'mp-local-bubble'
+    'mp-online-badge', 'miracle-mp-hud', 'mp-harvest-btn-wrap', 'mp-local-bubble',
+    'noah-hidden-ark-hud'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
@@ -4291,7 +4488,7 @@ function resumeGameFromWorldMap() {
   isTimeAttackActive = snap.wasTimeAttackActive;
   if (playerGroup) {
     playerGroup.position.copy(playerPos);
-    playerGroup.rotation.y = (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing;
+    playerGroup.rotation.set(0, (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing, 0);
   }
   snapCameraToPlayer();
 
@@ -4349,6 +4546,9 @@ function resumeGameFromWorldMap() {
   } else {
     const retBtn = document.getElementById('miracle-return-openworld-btn');
     if (retBtn) retBtn.classList.add('hidden');
+    if (snap.episode === 'noah_hidden') {
+      restoreVis('noah-hidden-ark-hud', v.noahHiddenHud);
+    }
   }
 
   syncHudMenuInfo();
@@ -4435,6 +4635,10 @@ function openScreen(screenId) {
     document.getElementById('action-zone').style.display = 'none';
     document.getElementById('ending-modal').classList.add('hidden');
     document.getElementById('ending-modal').classList.remove('flex');
+    const noahHiddenEndModal = document.getElementById('noah-hidden-ending-modal');
+    if (noahHiddenEndModal) { noahHiddenEndModal.classList.add('hidden'); noahHiddenEndModal.classList.remove('flex'); }
+    const noahHiddenHud = document.getElementById('noah-hidden-ark-hud');
+    if (noahHiddenHud) noahHiddenHud.classList.add('hidden');
     document.getElementById('retry-modal').classList.add('hidden');
     document.getElementById('retry-modal').classList.remove('flex');
 
@@ -4483,7 +4687,8 @@ function selectClassAndShowMap(mode) {
 function isEpisode4CompletedForMultiplayer() {
   if (playerProgressData && playerProgressData.miracle) {
     const mp = playerProgressData.miracle;
-    if (mp.completed || mp.certIssued || (mp.maxClearedStage || 0) >= 4) return true;
+    const hasCert = Boolean(adventureCertsData && adventureCertsData.miracle && adventureCertsData.miracle.code);
+    if (isMiracleProgressTrulyCompleted(mp, hasCert)) return true;
   }
   if (typeof miracleAscensionSeen !== 'undefined' && miracleAscensionSeen) return true;
   if (typeof isMiracleAllStagesUnlocked === 'function' && isMiracleAllStagesUnlocked()) return true;
@@ -4513,7 +4718,7 @@ function hasStoredEp4CompletionForPlayer(playerId) {
     if (progRaw) {
       const parsed = JSON.parse(progRaw);
       const mp = parsed && parsed.miracle;
-      if (mp && (mp.completed || mp.certIssued || (parseInt(mp.maxClearedStage || 0, 10) >= 4))) return true;
+      if (isMiracleProgressTrulyCompleted(mp, false)) return true;
     }
     const certRaw = localStorage.getItem(getAdventureCertsStorageKey(id));
     if (certRaw) {
@@ -4540,7 +4745,7 @@ function hasAnyDeviceEp4Completion() {
       if (k.startsWith('bible_progress_v2_')) {
         const parsed = JSON.parse(localStorage.getItem(k) || 'null');
         const mp = parsed && parsed.miracle;
-        if (mp && (mp.completed || mp.certIssued || (parseInt(mp.maxClearedStage || 0, 10) >= 4))) return true;
+        if (isMiracleProgressTrulyCompleted(mp, false)) return true;
       } else if (k.startsWith('bible_adventure_certs_v1_')) {
         const certs = JSON.parse(localStorage.getItem(k) || 'null');
         if (certs && certs.miracle && certs.miracle.code) return true;
@@ -5741,6 +5946,16 @@ function resetCoreSceneLighting() {
       dl.target = window.coreDirLightDefaultTarget;
     }
     if (dl.shadow) {
+      if (
+        dl.shadow.map &&
+        dl.shadow.mapSize &&
+        (dl.shadow.map.width !== dl.shadow.mapSize.width || dl.shadow.map.height !== dl.shadow.mapSize.height)
+      ) {
+        if (typeof dl.shadow.map.dispose === 'function') {
+          try { dl.shadow.map.dispose(); } catch (e) {}
+        }
+        dl.shadow.map = null;
+      }
       if (dl.shadow.camera) {
         dl.shadow.camera.left = -5;
         dl.shadow.camera.right = 5;
@@ -5792,6 +6007,9 @@ function clearWorld() {
   summitSparkles = [];
   hammerAnimTimer = 0; hammerTargetPos = null;
   playerSpeedBoostTimer = 0; playerChopAnimTimer = 0;
+  window.__ep4SwingToolKind = 'axe';
+  window.__ep4LadderState = null;
+  window.__ep4LadderCooldown = 0;
   lastGroundedY = 0;
   stage2CountdownActive = false;
   if (stage2CountdownTimer) { clearInterval(stage2CountdownTimer); stage2CountdownTimer = null; }
@@ -6147,6 +6365,22 @@ function setPlayerMeshVisibilityForCamera(isFpsMode) {
 }
 window.setPlayerMeshVisibilityForCamera = setPlayerMeshVisibilityForCamera;
 
+window.syncGlobalCameraViewButtonUI = function (mode = window.globalCameraViewMode) {
+  const valid = (mode === 'default' || mode === 'topdown' || mode === 'fps' || mode === 'lookup') ? mode : 'default';
+  const btn = ensureGlobalCameraViewToggleUI();
+  if (!btn) return null;
+  if (valid === 'default') {
+    btn.innerHTML = '<span class="text-sm leading-none">🎥</span><span id="global-camera-view-label" class="text-[9px] text-sky-200 mt-0.5 leading-none">기본</span>';
+  } else if (valid === 'topdown') {
+    btn.innerHTML = '<span class="text-sm leading-none">🚁</span><span id="global-camera-view-label" class="text-[9px] text-indigo-300 mt-0.5 leading-none">내려봄</span>';
+  } else if (valid === 'fps') {
+    btn.innerHTML = '<span class="text-sm leading-none">👀</span><span id="global-camera-view-label" class="text-[9px] text-emerald-300 mt-0.5 leading-none">1인칭</span>';
+  } else {
+    btn.innerHTML = '<span class="text-sm leading-none">🌤️</span><span id="global-camera-view-label" class="text-[9px] text-amber-300 mt-0.5 leading-none">올려봄</span>';
+  }
+  return btn;
+};
+
 window.setGlobalCameraViewMode = function (mode = 'default') {
   const isFishingActive = Boolean(
     window.MiracleMpVillage &&
@@ -6157,18 +6391,7 @@ window.setGlobalCameraViewMode = function (mode = 'default') {
     ? 'default'
     : ((mode === 'default' || mode === 'topdown' || mode === 'fps' || mode === 'lookup') ? mode : 'default');
   window.globalCameraViewMode = valid;
-  const btn = ensureGlobalCameraViewToggleUI();
-  if (btn) {
-    if (valid === 'default') {
-      btn.innerHTML = '<span class="text-sm leading-none">🎥</span><span id="global-camera-view-label" class="text-[9px] text-sky-200 mt-0.5 leading-none">기본</span>';
-    } else if (valid === 'topdown') {
-      btn.innerHTML = '<span class="text-sm leading-none">🚁</span><span id="global-camera-view-label" class="text-[9px] text-indigo-300 mt-0.5 leading-none">내려봄</span>';
-    } else if (valid === 'fps') {
-      btn.innerHTML = '<span class="text-sm leading-none">👀</span><span id="global-camera-view-label" class="text-[9px] text-emerald-300 mt-0.5 leading-none">1인칭</span>';
-    } else {
-      btn.innerHTML = '<span class="text-sm leading-none">🌤️</span><span id="global-camera-view-label" class="text-[9px] text-amber-300 mt-0.5 leading-none">올려봄</span>';
-    }
-  }
+  window.syncGlobalCameraViewButtonUI(valid);
   setPlayerMeshVisibilityForCamera(valid === 'fps');
 };
 
@@ -6185,11 +6408,7 @@ window.cycleGlobalCameraViewMode = function () {
   );
   if (isMiracleLockedDefaultCam) {
     window.globalCameraViewMode = 'default';
-    const btnLocked = ensureGlobalCameraViewToggleUI();
-    if (btnLocked) {
-      btnLocked.innerHTML =
-        '<span class="text-sm leading-none">🎥</span><span id="global-camera-view-label" class="text-[9px] text-sky-200 mt-0.5 leading-none">기본</span>';
-    }
+    window.syncGlobalCameraViewButtonUI('default');
     setPlayerMeshVisibilityForCamera(false);
     showToast('🎥 이 스테이지에서는 기본 시점 카메라로 고정돼요!');
     snapCameraToPlayer();
@@ -6206,21 +6425,17 @@ window.cycleGlobalCameraViewMode = function () {
     window.globalCameraViewMode = 'default';
   }
 
-  const btn = ensureGlobalCameraViewToggleUI();
+  window.syncGlobalCameraViewButtonUI(window.globalCameraViewMode);
   if (window.globalCameraViewMode === 'default') {
-    btn.innerHTML = '<span class="text-sm leading-none">🎥</span><span id="global-camera-view-label" class="text-[9px] text-sky-200 mt-0.5 leading-none">기본</span>';
     setPlayerMeshVisibilityForCamera(false);
     showToast('🎥 카메라: [기본 시점]');
   } else if (window.globalCameraViewMode === 'topdown') {
-    btn.innerHTML = '<span class="text-sm leading-none">🚁</span><span id="global-camera-view-label" class="text-[9px] text-indigo-300 mt-0.5 leading-none">내려봄</span>';
     setPlayerMeshVisibilityForCamera(false);
     showToast('🚁 카메라: [내려봄 시점]');
   } else if (window.globalCameraViewMode === 'fps') {
-    btn.innerHTML = '<span class="text-sm leading-none">👀</span><span id="global-camera-view-label" class="text-[9px] text-emerald-300 mt-0.5 leading-none">1인칭</span>';
     setPlayerMeshVisibilityForCamera(true);
     showToast('👀 카메라: [1인칭 시점]');
   } else {
-    btn.innerHTML = '<span class="text-sm leading-none">🌤️</span><span id="global-camera-view-label" class="text-[9px] text-amber-300 mt-0.5 leading-none">올려봄</span>';
     setPlayerMeshVisibilityForCamera(false);
     showToast('🌤️ 카메라: [올려봄 시점]');
   }
@@ -6478,7 +6693,7 @@ function applyCoreCameraByMode() {
     const camH = (currentStage === 1 || currentStage === 4) ? 8.5 : (currentEpisode === 'exodus' ? 8.0 : 7.0);
     const topX = playerPos.x + sinY * camDist;
     const topZ = playerPos.z + cosY * camDist;
-    const isTopIndoor = (currentStage === 2 || currentStage === 3) && currentEpisode !== 'miracle';
+    const isTopIndoor = (currentStage === 2 || currentStage === 3) && !isSoftLowPolyOpenWorldEpisode();
     let topY = playerPos.y + camH;
     if (!isTopIndoor) {
       topY = computeTerrainSafeCamY(playerPos.y + 1.5, topX, topZ, topY).safeY;
@@ -6492,11 +6707,11 @@ function applyCoreCameraByMode() {
 
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const isPortrait = aspect < 1.0;
-    const isIndoor = (currentStage === 2 || currentStage === 3) && currentEpisode !== 'miracle';
+    const isIndoor = (currentStage === 2 || currentStage === 3) && !isSoftLowPolyOpenWorldEpisode();
 
-    // 에피소드 4는 스테이지에 상관없이 통합된 11.5 / 8.5 기준 거리를 사용하도록 수정
-    const baseDist = (currentEpisode === 'miracle') ? 11.5 : ((currentStage === 1 || currentStage === 4) ? 11.5 : (currentEpisode === 'exodus' ? 11.2 : 8.4));
-    const baseH = (currentEpisode === 'miracle') ? 8.5 : ((currentStage === 1 || currentStage === 4) ? 8.5 : (currentEpisode === 'exodus' ? 8.0 : 7.0));
+    // 에피소드 4 및 숨겨진 오픈월드는 스테이지에 상관없이 통합된 11.5 / 8.5 기준 거리를 사용
+    const baseDist = isSoftLowPolyOpenWorldEpisode() ? 11.5 : ((currentStage === 1 || currentStage === 4) ? 11.5 : (currentEpisode === 'exodus' ? 11.2 : 8.4));
+    const baseH = isSoftLowPolyOpenWorldEpisode() ? 8.5 : ((currentStage === 1 || currentStage === 4) ? 8.5 : (currentEpisode === 'exodus' ? 8.0 : 7.0));
 
     let distMult = 1.0, hMult = 1.0;
 
@@ -6507,8 +6722,14 @@ function applyCoreCameraByMode() {
       distMult = 0.85; hMult = 0.45;
     }
 
-    const finalDist = baseDist * distMult;
-    const finalH = baseH * hMult;
+    let finalDist = baseDist * distMult;
+    let finalH = baseH * hMult;
+    const camEpPlugin = getActiveEpisodePlugin();
+    if (camEpPlugin && typeof camEpPlugin.getCameraOffsets === 'function') {
+      const ov = camEpPlugin.getCameraOffsets(currentStage, finalDist, finalH, isPortrait);
+      if (ov && typeof ov.dist === 'number') finalDist = ov.dist;
+      if (ov && typeof ov.height === 'number') finalH = ov.height;
+    }
 
     const lookTarget = new THREE.Vector3(playerPos.x, playerPos.y + 2.4, playerPos.z);
     const idealCamPos = new THREE.Vector3(
@@ -6587,6 +6808,8 @@ function snapCameraToPlayer() {
   window._smoothDefaultCamLift = null;
   ensureGlobalCameraViewToggleUI();
   playerGroup.position.copy(playerPos);
+  playerGroup.rotation.set(0, (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing, 0);
+  if (window.ep4CharacterAnimator) window.ep4CharacterAnimator.prevFacingYaw = playerFacing;
   applyCoreCameraByMode();
 }
 
@@ -6602,6 +6825,10 @@ function startVoxelGame(mode, targetStage = 1, fromMapSelect = false) {
   if (miniNavEl) miniNavEl.classList.add('hidden');
   const retOwBtn = document.getElementById('miracle-return-openworld-btn');
   if (retOwBtn) retOwBtn.classList.add('hidden');
+  const noahHiddenHudEl = document.getElementById('noah-hidden-ark-hud');
+  if (noahHiddenHudEl) noahHiddenHudEl.classList.add('hidden');
+  const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
+  if (noahHiddenEndEl) { noahHiddenEndEl.classList.add('hidden'); noahHiddenEndEl.classList.remove('flex'); }
 
   isMenuBgmActive = false;
   currentMode = mode; currentStage = targetStage; isPlaying = true;
@@ -6619,10 +6846,11 @@ function startVoxelGame(mode, targetStage = 1, fromMapSelect = false) {
   closeEndingWorldMapChoiceModal();
   syncOverlayModalBodyClass();
 
-  if (!playerProgressData[currentEpisode]) {
-    playerProgressData[currentEpisode] = { maxClearedStage: 0, completed: false, certIssued: false, attempts: 0 };
+  const progKey = (EPISODE_META_INFO[currentEpisode] && EPISODE_META_INFO[currentEpisode].parentEp) || currentEpisode;
+  if (!playerProgressData[progKey]) {
+    playerProgressData[progKey] = { maxClearedStage: 0, completed: false, certIssued: false, hiddenCleared: false, attempts: 0 };
   }
-  const epProg = playerProgressData[currentEpisode];
+  const epProg = playerProgressData[progKey];
   enteredFromMapStageSelect = Boolean(fromMapSelect || targetStage === 4);
   enteredEndingDirectlyFromMap = Boolean(targetStage === 4);
 
@@ -6639,13 +6867,15 @@ function startVoxelGame(mode, targetStage = 1, fromMapSelect = false) {
   // 정상 플레이(재도전·새로고침·스테이지 1~3 이어하기/새 레벨 도전 포함)는 인증서 발급·갱신 허용!
   currentRunCanIssueCert = !enteredEndingDirectlyFromMap;
 
-  epProg.attempts = (epProg.attempts || 0) + 1;
-  saveLocalPlayerProgress(explorerName);
+  if (progKey === currentEpisode) {
+    epProg.attempts = (epProg.attempts || 0) + 1;
+    saveLocalPlayerProgress(explorerName);
+  }
 
   rebuildPlayerAppearance();
   
-  // 에피소드 4 전체 및 에피소드 3 스테이지 3은 '기본', 그 외 에피소드 1~3은 '내려봄' 시점으로 자동 설정
-  const initialCamMode = (currentEpisode === 'miracle' || (currentEpisode === 'david' && targetStage === 3)) ? 'default' : 'topdown';
+  // 에피소드 4 전체 및 숨겨진 오픈월드, 에피소드 3 스테이지 3은 '기본', 그 외 에피소드 1~3은 '내려봄' 시점으로 자동 설정
+  const initialCamMode = (isSoftLowPolyOpenWorldEpisode() || (currentEpisode === 'david' && targetStage === 3)) ? 'default' : 'topdown';
   window.setGlobalCameraViewMode(initialCamMode);
 
   const runEp4Opening = (
@@ -6663,7 +6893,7 @@ function startVoxelGame(mode, targetStage = 1, fromMapSelect = false) {
 
   const epPlugin = getActiveEpisodePlugin();
   const timerBox = document.getElementById('hud-timer-box');
-  const useTimeAttackTimer = (mode === 'timeattack' && targetStage <= 3 && currentEpisode !== 'miracle');
+  const useTimeAttackTimer = (mode === 'timeattack' && targetStage <= 3 && !isSoftLowPolyOpenWorldEpisode());
   if (useTimeAttackTimer) {
     if (epPlugin && typeof epPlugin.getInitialTime === 'function') {
       timeRemaining = epPlugin.getInitialTime(targetStage);
@@ -6805,9 +7035,9 @@ function retryCurrentStage() {
   const pauseAtStart = epPlugin && typeof epPlugin.pauseTimerAtStart === 'function'
     ? epPlugin.pauseTimerAtStart(currentStage)
     : (currentEpisode === 'exodus' && currentStage === 2);
-  isTimeAttackActive = (currentMode === 'timeattack' && currentEpisode !== 'miracle' && !pauseAtStart);
+  isTimeAttackActive = (currentMode === 'timeattack' && !isSoftLowPolyOpenWorldEpisode() && !pauseAtStart);
   const timerBox = document.getElementById('hud-timer-box');
-  if (timerBox && currentEpisode === 'miracle') {
+  if (timerBox && isSoftLowPolyOpenWorldEpisode()) {
     timerBox.classList.add('hidden');
     timerBox.classList.remove('flex');
   }
@@ -6822,6 +7052,14 @@ function retryCurrentStage() {
     else if (sub === 'main4_tomb' && typeof buildMiracleMainStage4Tomb === 'function') buildMiracleMainStage4Tomb();
     else if (sub === 'ascension' && typeof buildMiracleEndingWorld === 'function') buildMiracleEndingWorld();
     else if (typeof buildMiracleOpenWorld === 'function') buildMiracleOpenWorld(false);
+
+    const hudTopEl = document.getElementById('hud-top');
+    if (hudTopEl) hudTopEl.classList.remove('hidden');
+    if (sub === 'main1_galilee' || sub === 'main1_boat' || sub === 'main1_storm_night') {
+      if (typeof syncMiracleStage1HudControlsVisibility === 'function') syncMiracleStage1HudControlsVisibility();
+    } else if (sub !== 'main2_loaves' && typeof setInGameHudControlsVisible === 'function') {
+      setInGameHudControlsVisible(true);
+    }
   } else if (epPlugin && typeof epPlugin.buildStage === 'function') {
     epPlugin.buildStage(currentStage);
   } else if (currentEpisode === 'david') {
@@ -8628,7 +8866,7 @@ function showEndingCertificate(opts = {}) {
   // 에피소드당 1장의 인증서를 발급·보존하고, 이번 클리어 레벨을 누적 추가!
   const upsertResult = upsertEpisodeAdventureCert(epKey, currentMode);
   const cert = upsertResult ? upsertResult.cert : adventureCertsData[epKey];
-  recordPlayerStageClear(epKey, 4);
+  recordPlayerStageClear(epKey, epKey === 'miracle' ? 5 : 4, { markCompleted: true, issueCert: true });
 
   const meta = getEpisodeCardMeta(epKey);
   const certNameEl = document.getElementById('cert-name-display');
@@ -9317,6 +9555,32 @@ function closeEndingToReturnMiracleOpenWorld() {
   }, 320);
 }
 
+const OVERLAY_MODAL_CONTROL_BLOCK_IDS = [
+  'miracle-notebook-modal',
+  'stage-modal',
+  'retry-modal',
+  'ending-modal',
+  'adventure-badges-modal',
+  'ending-map-choice-modal',
+  'episode-stage-select-modal',
+  'graphics-perf-modal',
+  'game-exit-confirm-modal',
+  'game-closed-screen',
+  'ui-tutorial-overlay',
+  'ep4-opening-video-modal'
+];
+
+function isAnyOverlayModalBlockingControls() {
+  if (typeof document !== 'undefined' && document.body && document.body.classList.contains('overlay-modal-open')) {
+    return true;
+  }
+  return OVERLAY_MODAL_CONTROL_BLOCK_IDS.some(id => {
+    const el = (typeof document !== 'undefined') ? document.getElementById(id) : null;
+    return Boolean(el && !el.classList.contains('hidden'));
+  });
+}
+window.isAnyOverlayModalBlockingControls = isAnyOverlayModalBlockingControls;
+
 let joyX = 0, joyY = 0, keys = {};
 function setupControls() {
   const zone = document.getElementById('joystick-zone'), knob = document.getElementById('joystick-knob');
@@ -9327,7 +9591,6 @@ function setupControls() {
   const actionZone = document.getElementById('action-zone');
   if (actionZone) {
     actionZone.addEventListener('pointerdown', e => {
-      if (e.target === actionZone) return;
       e.stopPropagation();
     });
   }
@@ -9361,8 +9624,10 @@ function setupControls() {
       }
       return;
     }
-    if (!isPlaying || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active) return;
+    if (!isPlaying || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active || window.noahHiddenCutsceneActive) return;
     if (typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive) return;
+    const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
+    if (noahHiddenEndEl && !noahHiddenEndEl.classList.contains('hidden')) return;
     if (e.pointerId === joyPointerId) return;
     camPointerId = e.pointerId; lastCamX = e.clientX;
   });
@@ -9370,7 +9635,9 @@ function setupControls() {
   window.addEventListener('pointermove', e => {
     if (e.pointerId === joyPointerId) {
       handleJoyMove(e.clientX, e.clientY);
-    } else if (e.pointerId === camPointerId && isPlaying && !doveCutscene.active && !pillarCutscene.active && !seaPartingCutscene.active && !sinaiCutscene.active && !(typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive)) {
+    } else if (e.pointerId === camPointerId && isPlaying && !doveCutscene.active && !pillarCutscene.active && !seaPartingCutscene.active && !sinaiCutscene.active && !window.noahHiddenCutsceneActive && !(typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive)) {
+      const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
+      if (noahHiddenEndEl && !noahHiddenEndEl.classList.contains('hidden')) return;
       const dx = e.clientX - lastCamX; lastCamX = e.clientX;
       cameraTargetYaw -= dx * 0.0075;
     }
@@ -9384,6 +9651,10 @@ function setupControls() {
   window.addEventListener('pointercancel', endPointer);
   window.addEventListener('keydown', e => {
     const activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
+    if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && isAnyOverlayModalBlockingControls()) {
+      keys[e.code] = false;
+      return;
+    }
     if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && typeof window.isMissionGuideBubbleBlockingAction === 'function' && window.isMissionGuideBubbleBlockingAction()) {
       const elapsed = performance.now() - (MiracleGuideUI.openedAt || 0);
       if (e.code === 'Escape') {
@@ -9416,9 +9687,10 @@ function setupControls() {
 
 function isEp4OnlineOpenWorldWithLadders() {
   return Boolean(
-    currentEpisode === 'miracle' &&
-    typeof miracleSubMode !== 'undefined' &&
-    miracleSubMode === 'openworld' &&
+    (
+      (currentEpisode === 'miracle' && typeof miracleSubMode !== 'undefined' && miracleSubMode === 'openworld') ||
+      currentEpisode === 'noah_hidden'
+    ) &&
     Array.isArray(window.miracleClimbableLadders) &&
     window.miracleClimbableLadders.length > 0
   );
@@ -9633,6 +9905,13 @@ function updateEp4LadderClimbing(dt, rawX, rawZ, inputMag, locked) {
     playerVelY = 0;
     isGrounded = true;
     lastGroundedY = l.bottomY;
+    const camFwd = cameraYaw + Math.PI;
+    const camFacesAway = (Math.sin(camFwd) * l.normalX + Math.cos(camFwd) * l.normalZ) > 0.15;
+    playerFacing = camFacesAway ? camFwd : Math.atan2(l.normalX, l.normalZ);
+    if (typeof playerGroup !== 'undefined' && playerGroup) {
+      playerGroup.rotation.set(0, (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing, 0);
+    }
+    if (window.ep4CharacterAnimator) window.ep4CharacterAnimator.prevFacingYaw = playerFacing;
     window.__ep4LadderState = null;
     window.__ep4LadderCooldown = 0.38;
     return false;
@@ -9643,6 +9922,7 @@ function updateEp4LadderClimbing(dt, rawX, rawZ, inputMag, locked) {
 }
 
 function playerJump() {
+  if (isAnyOverlayModalBlockingControls()) return;
   if (typeof window.isMissionGuideBubbleBlockingAction === 'function' && window.isMissionGuideBubbleBlockingAction()) return;
   if (!isPlaying || stage2CountdownActive || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active) return;
   if (typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked()) return;
@@ -9662,6 +9942,24 @@ function playerJump() {
     isGrounded = false; playSfx('jump');
   }
 }
+
+const PLAYER_HEAD_HEIGHT = 2.02;
+
+function getOverheadCeilingY(x, z, refY) {
+  let minCeil = Infinity;
+  for (let i = 0; i < platforms.length; i++) {
+    const p = platforms[i];
+    if (!p || p.topY < -100 || p.wallOnly || p.ceilingBottomY === undefined) continue;
+    const cb = p.ceilingBounds || p;
+    if (x < cb.minX || x > cb.maxX || z < cb.minZ || z > cb.maxZ) continue;
+    const underThreshold = (p.passUnderY !== undefined) ? p.passUnderY : p.ceilingBottomY;
+    if (refY < underThreshold && p.ceilingBottomY < minCeil) {
+      minCeil = p.ceilingBottomY;
+    }
+  }
+  return minCeil;
+}
+window.getOverheadCeilingY = getOverheadCeilingY;
 
 // [핵심 물리 업데이트] p.passUnderY 속성이 지정된 상부 갑판·지붕 플랫폼은 플레이어가 그 아래 층(curY < p.passUnderY)에 있을 때
 // 벽으로 가로막지 않고 그대로 아래로 통과하여 방주 안 미로를 자유롭게 걸어다닐 수 있게 처리!
@@ -9692,6 +9990,18 @@ function canMoveTo(nx, nz, curY, isPlayer = false) {
 
   for (const p of platforms) {
     if (p.topY < -100) continue;
+    if (isPlayer && p.ceilingBottomY !== undefined) {
+      const cb = p.ceilingBounds || p;
+      const underThreshold = (p.passUnderY !== undefined) ? p.passUnderY : p.ceilingBottomY;
+      if (
+        lastGroundedY < underThreshold &&
+        curY < p.topY - 0.15 &&
+        curY + PLAYER_HEAD_HEIGHT > p.ceilingBottomY &&
+        nx >= cb.minX && nx <= cb.maxX && nz >= cb.minZ && nz <= cb.maxZ
+      ) {
+        return false;
+      }
+    }
     if (p.passUnderY !== undefined && curY < p.passUnderY) continue;
     if (nx > p.minX - wallPad && nx < p.maxX + wallPad && nz > p.minZ - wallPad && nz < p.maxZ + wallPad) {
       if (p.wallOnly) {
@@ -9721,6 +10031,10 @@ function getSupportHeight(x, z, curY) {
   for (const p of platforms) {
     if (p.topY < -100) continue;
     if (p.wallOnly) continue; // 옥상 테두리(난간) 차단벽은 착지 발판으로 사용하지 않음 (공중 정지 원천 해결!)
+    if (p.ceilingBottomY !== undefined) {
+      const underThreshold = (p.passUnderY !== undefined) ? p.passUnderY : p.ceilingBottomY;
+      if (lastGroundedY < underThreshold && curY < p.topY - 0.15) continue;
+    }
     if (p.passUnderY !== undefined && curY < p.passUnderY) continue;
     if (x >= p.minX - supportPad && x <= p.maxX + supportPad && z >= p.minZ - supportPad && z <= p.maxZ + supportPad && curY + topTolerance >= p.topY && p.topY > h) {
       if (isSinaiStage && p.topY - lastGroundedY > 1.35) continue;
@@ -9731,13 +10045,13 @@ function getSupportHeight(x, z, curY) {
   return h;
 }
 
-function updateWorldLabelPos(lbl, worldVec, visible = true) {
+function updateWorldLabelPos(lbl, worldVec, visible = true, yOffset = 1.65, screenLiftPx = 0) {
   if (!lbl) return;
   if (!visible) { lbl.style.opacity = '0'; return; }
-  const v = worldVec.clone(); v.y += 1.65; v.project(camera);
+  const v = worldVec.clone(); v.y += yOffset; v.project(camera);
   if (v.z > 1) { lbl.style.opacity = '0'; return; }
   lbl.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth}px`;
-  lbl.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  lbl.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight - screenLiftPx}px`;
   lbl.style.opacity = '1';
 }
 
@@ -9835,6 +10149,7 @@ function buildRandomOpeningPreviewWorld(forcedId = null) {
     showToast = function () {};
     speakText = function () {};
     if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(true);
+    if (typeof window.stopNoahHiddenBgmAudio === 'function') window.stopNoahHiddenBgmAudio(true);
     window.playMiracleOpenWorldOgg = function () {};
 
     currentEpisode = picked.ep;
@@ -9875,6 +10190,9 @@ function buildRandomOpeningPreviewWorld(forcedId = null) {
     rad: picked.rad,
     camY: picked.camY
   };
+  if (picked.ep === 'miracle' && typeof window.positionMiracleSunVisualAndLight === 'function') {
+    window.positionMiracleSunVisualAndLight(picked.cx, picked.cy, picked.cz);
+  }
   return window.openingPreviewMeta;
 }
 window.buildRandomOpeningPreviewWorld = buildRandomOpeningPreviewWorld;
@@ -9888,7 +10206,8 @@ function initEngine(skipInitialPreview = false) {
   renderer = new THREE.WebGLRenderer({
     antialias: true, // 모바일 안티앨리어싱 테스트 가동
     powerPreference: isMobDevice ? 'default' : 'high-performance',
-    alpha: false
+    alpha: false,
+    preserveDrawingBuffer: !isMobDevice
   });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
@@ -9951,8 +10270,12 @@ function initEngine(skipInitialPreview = false) {
   const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.72);
   dirLight.position.set(25, 45, 25); dirLight.castShadow = true;
   scene.add(dirLight);
+  if (dirLight.target && !dirLight.target.parent) {
+    scene.add(dirLight.target);
+  }
   window.coreDirLight = dirLight;
   window.coreDirLightDefaultTarget = dirLight.target;
+  GamePerfManager.applyToRenderer(renderer);
 
   rebuildPlayerAppearance();
   if (!skipInitialPreview) {
@@ -10008,6 +10331,9 @@ function initEngine(skipInitialPreview = false) {
       const pm = window.openingPreviewMeta || { cx: 0, cy: 3, cz: -10, rad: 28, camY: 14 };
       camera.position.set(pm.cx + Math.sin(ang) * pm.rad, pm.camY, pm.cz + Math.cos(ang) * pm.rad);
       camera.lookAt(pm.cx, pm.cy, pm.cz);
+      if (pm.ep === 'miracle' && typeof window.positionMiracleSunVisualAndLight === 'function') {
+        window.positionMiracleSunVisualAndLight(pm.cx, pm.cy, pm.cz);
+      }
       renderCoreFrame(true);
       return;
     }
@@ -10099,9 +10425,13 @@ function initEngine(skipInitialPreview = false) {
       // 잠금 전 원본 방향 입력(조이스틱·키보드)을 보관 → 스테이지 3 넘어짐 후 방향기로 일어나기에 활용
       window.lastRawMoveInput = { x: rawX, z: rawZ, mag: Math.min(1, Math.hypot(rawX, rawZ)) };
 
-      const movementLocked = Boolean(typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked());
+      const movementLocked = Boolean(
+        isAnyOverlayModalBlockingControls() ||
+        (typeof window.isPlayerMovementLocked === 'function' && window.isPlayerMovementLocked())
+      );
       if (movementLocked) {
         rawX = 0; rawZ = 0;
+        for (const k in keys) keys[k] = false;
       }
       if (keys['Space'] && (isGrounded || window.__ep4LadderState)) playerJump();
 
@@ -10131,6 +10461,14 @@ function initEngine(skipInitialPreview = false) {
         const prevY = playerPos.y;
         playerVelY -= 24 * dt;
         playerPos.y += playerVelY * dt;
+        const overheadCeilY = getOverheadCeilingY(playerPos.x, playerPos.z, prevY);
+        if (overheadCeilY < Infinity) {
+          const maxFeetY = overheadCeilY - PLAYER_HEAD_HEIGHT;
+          if (playerPos.y > maxFeetY) {
+            playerPos.y = Math.max(prevY, maxFeetY);
+            if (playerVelY > 0) playerVelY = 0;
+          }
+        }
         const floorY = getSupportHeight(playerPos.x, playerPos.z, (playerVelY <= 0) ? Math.max(playerPos.y, prevY) : playerPos.y);
         if (playerPos.y <= floorY) {
           playerPos.y = floorY;
@@ -10165,13 +10503,13 @@ function initEngine(skipInitialPreview = false) {
 
           playerFacing = lerpAngle(playerFacing, Math.atan2(worldDirX, worldDirZ), dt * 14);
           walkCycle += dt * (currentMoveSpeed * 1.45);
-          if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
+          if (!(isSoftLowPolyOpenWorldEpisode() && window.ep4CharacterAnimator)) {
             playerLimbs.lLeg.rotation.x = Math.sin(walkCycle) * 0.65; playerLimbs.rLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
             playerLimbs.lArm.rotation.x = -Math.sin(walkCycle) * 0.58; playerLimbs.rArm.rotation.x = Math.sin(walkCycle) * 0.58;
           }
         } else {
           currentMoveSpeed = 0;
-          if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
+          if (!(isSoftLowPolyOpenWorldEpisode() && window.ep4CharacterAnimator)) {
             if (forcedWalkSpd > 0.1) {
               walkCycle += dt * (forcedWalkSpd * 1.45);
               playerLimbs.lLeg.rotation.x = Math.sin(walkCycle) * 0.65; playerLimbs.rLeg.rotation.x = -Math.sin(walkCycle) * 0.65;
@@ -10187,10 +10525,10 @@ function initEngine(skipInitialPreview = false) {
         currentMoveSpeed = 0;
       }
 
-      if (currentEpisode === 'miracle' && window.ep4CharacterAnimator) {
+      if (isSoftLowPolyOpenWorldEpisode() && window.ep4CharacterAnimator) {
         const sub = (typeof miracleSubMode !== 'undefined') ? miracleSubMode : '';
         const stMini = (typeof miracleActiveMiniState !== 'undefined') ? miracleActiveMiniState : null;
-        const skipWaterScale = (sub === 'main3_waterwalk' && stMini && stMini.phase && stMini.phase !== 'run' && stMini.phase !== 'walk');
+        const skipWaterScale = (currentEpisode === 'miracle' && sub === 'main3_waterwalk' && stMini && stMini.phase && stMini.phase !== 'run' && stMini.phase !== 'walk');
         const effectiveMoveSpeed = ladderHandled ? 0 : (forcedWalkSpd > 0.1 ? forcedWalkSpd : currentMoveSpeed);
         const effectiveIsMoving = ladderHandled ? false : ((forcedWalkSpd > 0.1) || (inputMag > 0.08 && currentMoveSpeed > 0.15));
         window.ep4CharacterAnimator.update(dt, now, {
@@ -10209,6 +10547,7 @@ function initEngine(skipInitialPreview = false) {
           skipArms: Boolean(window.__ep4SkipArmAnimThisFrame),
           skipBodyScale: Boolean(window.__ep4SkipBodyScaleThisFrame || skipWaterScale),
           isChopping: !ladderHandled && playerChopAnimTimer > 0,
+          isLadderHammering: Boolean(ladderHandled && playerChopAnimTimer > 0 && window.__ep4SwingToolKind === 'hammer'),
           chopTimer: playerChopAnimTimer,
           chopDuration: 0.35
         });
@@ -10217,19 +10556,23 @@ function initEngine(skipInitialPreview = false) {
       }
       window.__ep4ForcedWalkSpeed = 0;
 
+      const useHammerVisual = Boolean(window.__ep4SwingToolKind === 'hammer' && playerLimbs.hammerTool);
       if (playerLimbs.axeTool) {
-        if (playerChopAnimTimer > 0) {
+        if (playerChopAnimTimer > 0 && !useHammerVisual) {
           playerLimbs.axeTool.visible = true;
-          if (!(currentEpisode === 'miracle' && window.ep4CharacterAnimator)) {
+          if (!(isSoftLowPolyOpenWorldEpisode() && window.ep4CharacterAnimator)) {
             playerLimbs.lArm.rotation.x = -1.7 + Math.sin(now * 0.05) * 1.1;
           }
         } else {
           playerLimbs.axeTool.visible = false;
         }
       }
+      if (playerLimbs.hammerTool) {
+        playerLimbs.hammerTool.visible = Boolean(playerChopAnimTimer > 0 && useHammerVisual);
+      }
 
       playerGroup.position.copy(playerPos);
-      playerGroup.rotation.y = (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing;
+      playerGroup.rotation.set(0, (window.globalCameraViewMode === 'fps') ? (cameraYaw + Math.PI) : playerFacing, 0);
 
       if (epPlugin && typeof epPlugin.updateStageFrame === 'function') {
         epPlugin.updateStageFrame(dt, now, currentStage);
@@ -10284,7 +10627,7 @@ function initEngine(skipInitialPreview = false) {
 function parseAdminDirectJumpParams() {
   const validEps = new Set(['noah', 'exodus', 'david', 'miracle']);
   const validModes = new Set(['kinder', 'junior', 'senior', 'timeattack']);
-  const validMiracleSubs = new Set(['openworld', 'main1_galilee', 'main1_boat', 'main1_storm_night', 'main2_loaves', 'main3_cross', 'main4_tomb', 'ascension']);
+  const validMiracleSubs = new Set(['openworld', 'main1_galilee', 'main1_boat', 'main1_storm_night', 'main2_loaves', 'main3_cross', 'main4_tomb', 'ascension', 'hidden']);
 
   const tryExtract = (searchStr) => {
     if (!searchStr) return null;
@@ -10305,7 +10648,7 @@ function parseAdminDirectJumpParams() {
     const subRaw = (p.get('sub') || '').trim().toLowerCase();
     const sub = validMiracleSubs.has(subRaw) ? subRaw : '';
     const name = (p.get('name') || '관리자').trim() || '관리자';
-    if (validEps.has(ep) && validModes.has(mode) && stage >= 1 && stage <= 4) {
+    if (validEps.has(ep) && validModes.has(mode) && stage >= 1 && stage <= 5) {
       return { ep, mode, stage, sub, name };
     }
     return null;
@@ -10338,7 +10681,7 @@ function parseAdminDirectJumpParams() {
           const subRaw = String(saved.sub || '').trim().toLowerCase();
           const sub = validMiracleSubs.has(subRaw) ? subRaw : '';
           const name = String(saved.name || '관리자').trim() || '관리자';
-          if (validEps.has(ep) && validModes.has(mode) && stage >= 1 && stage <= 4) {
+          if (validEps.has(ep) && validModes.has(mode) && stage >= 1 && stage <= 5) {
             jump = { ep, mode, stage, sub, name };
           }
         }
@@ -10365,6 +10708,10 @@ function applyAdminDirectJump(jump) {
     }
   }
   openScreen(null);
+  if ((jump.stage === 5 || jump.sub === 'hidden') && window.HIDDEN_STAGE_LAUNCHERS && typeof window.HIDDEN_STAGE_LAUNCHERS[jump.ep] === 'function') {
+    window.HIDDEN_STAGE_LAUNCHERS[jump.ep]();
+    return;
+  }
   if (jump.ep === 'miracle' && jump.sub) {
     if (jump.sub === 'openworld') {
       startVoxelGame(jump.mode, 1, false);
