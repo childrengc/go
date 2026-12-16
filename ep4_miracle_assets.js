@@ -6,7 +6,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.43.0';
+window.__GAME_BUILD_VERSIONS__.ep4_assets = '3.46.0';
 
 const _miracleDoubleSideMatCache = {};
 function matLowPolyDouble(hexColor) {

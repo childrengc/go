@@ -4,7 +4,7 @@
 // - 스테이지 3(십자가 사건): 넓어진 골고다 언덕 정상 고원과 세 십자가 등장 연출 적용
 // =========================================================================
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.ep4_stages = '3.43.0';
+window.__GAME_BUILD_VERSIONS__.ep4_stages = '3.46.0';
 
 // 스테이지 1 완만한 곡선 해안선 X 계산기 (중앙 선착장 x≈20에서 북/남 양쪽으로 갈수록 뒤쪽(+X)으로 부드럽게 만곡)
 function getGalileeStage1ShoreX(wz) {
@@ -9054,7 +9054,10 @@ if (typeof window.playMiracleOpenWorldOgg !== 'function') {
   window.playMiracleOpenWorldOgg = function () {
     if (miracleSubMode !== 'openworld') return;
     if (!_fallbackOgg) {
-      _fallbackOgg = new Audio('assets/music/miracle01.ogg');
+      const fallbackSrc = (typeof window.pickOptimalBgmSources === 'function')
+        ? window.pickOptimalBgmSources('assets/music/miracle01')[0]
+        : 'assets/music/miracle01.ogg';
+      _fallbackOgg = new Audio(fallbackSrc);
       _fallbackOgg.loop = true;
       _fallbackOgg.volume = 0.6;
     }

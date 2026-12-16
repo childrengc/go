@@ -18,7 +18,34 @@
 
 ---
 
-## 🚀 최신 업데이트 (v3.9.0 ~ v3.43.0)
+## 🚀 최신 업데이트 (v3.9.0 ~ v3.46.0)
+
+### [v3.46.0] - 2026-12-16 (`Minor` · DEV 전용)
+- **월드맵 신규 오케스트라 모험 테마 BGM 적용 (`core.js`, `DEV/assets/music/worldmap_bgm.ogg`, `worldmap_bgm.mp3`)**:
+  - 기존 반 선택·월드맵 Web Audio 신스 대신 신규 창작 4/4박자 128 BPM 오케스트라 행진곡 **「출발! 약속의 대륙으로!」**(127.5초 무이음새 순환 루프)를 적용했습니다.
+  - 0.9초 페이드인, 반 선택→월드맵 끊김 없는 연속 재생, 제스처 자동재생 잠금 해제, 음소거(`toggleBgm`), 백그라운드 탭 전환 일시정지/재개, 에피소드·멀티플레이 진입/복귀 시 이중 재생 방지 정지 훅(`stopMenuAdventureBgmAudio`) 및 전곡 로드 실패 시 기존 `MENU_ADVENTURE_SUITE` Web Audio 자동 폴백을 연동했습니다.
+- **기적 오픈월드 낮/밤 MP3 변환 · 노아 히든 스테이지 OGG 변환 & 공용 디바이스별 OGG/MP3 자동 분기 적용 (`core.js`, `ep4_miracle_base.js`, `ep4_miracle_stages.js`, `ep1_noah_hidden.js`)**:
+  - 기존 `miracle01.ogg`·`miracle02.ogg`를 원음 음량 그대로 `miracle01.mp3`·`miracle02.mp3`(44.1kHz Stereo 192kbps)로 변환·탑재해 iOS/iPadOS/Safari 호환성을 확보했습니다.
+  - 노아 히든 스테이지 배경음 3종(`noah_hidden_01_sunny`, `noah_hidden_02_solemn`, `noah_hidden_03_rain_peace`)도 원음 음량 그대로 `.ogg`(44.1kHz Stereo, libvorbis `-q:a 5`)로 변환·탑재하고, `ep1_noah_hidden.js`에 2단계 포맷 폴백(`.ogg ↔ .mp3` → Web Audio) 및 월드맵 BGM 중복 정지 훅을 연동했습니다.
+  - `window.pickOptimalBgmSources()` 공용 분기 함수를 신설해 안드로이드(`window.Android` WebView 포함)·PC에서는 저용량·무이음새 루프에 유리한 `.ogg`를 우선 로드하고, iPhone/iPad·Safari에서는 처음부터 `.mp3`를 우선 로드하도록 월드맵·기적 오픈월드(낮/밤)·노아 히든 스테이지 BGM 모두에 적용했습니다.
+  - `ep4_miracle_base.js`에 중복 선언되어 있던 `playMiracleOpenWorldOgg()`를 단일 정상본으로 정리해 비동기 `play()` 시 볼륨 0 고정 위험을 제거했습니다.
+
+### [v3.45.0] - 2026-12-15 (`Patch` · DEV 전용)
+- **숨겨진 스테이지1 4단계 진행 문구 정비 (`ep1_noah_hidden.js`)**:
+  - `report_noah` 단계에서 노아와 함께 북쪽 언덕으로 돌아가는 중에는 `4단계 · 방주로 돌아가기`, 노아가 방주 앞에 도착한 뒤에는 `4단계 · 노아와 이야기 나누기`로 표시되도록 변경해 실제 스토리 흐름과 맞췄습니다(기존 `'노아에게 보고'` 문구 제거).
+- **전 구간 왼쪽 HUD 게이지 바(`%`) 및 카운터 1:1 실시간 연동 보완 (`ep1_noah_hidden.js`)**:
+  - **1단계 재료 수집**: 목재·도구 수집 중에는 게이지가 `0%→100%`(`(bagWood+bagTools)/6`)로 차오르며, 단계 배지가 `1단계 · 방주 재료 모으기`, 우측 카운터가 `0/6~6/6`으로 표시됩니다.
+  - **1단계 방주 건설**: 매 망치질 타격(`arkHammerHits`)마다 `updateNoahHiddenHudUI()`를 호출하고 18타 기준(`(totalDeliv*needHits + arkHammerHits) / (6*needHits)`)으로 게이지가 부드럽게 상승합니다.
+  - **4단계 방주 복귀**: `computeNoahReturnProgressPct()`를 추가해 노아의 남쪽 마을→북쪽 언덕 웨이포인트 이동 거리에 맞춰 게이지가 `0%→100%` 실시간 증가하며, 도착 즉시 `100%` 및 `방주 도착`으로 전환됩니다.
+  - **5단계 가족 탑승**: 우측 카운터가 `탑승 선택`으로 명확히 표기됩니다.
+
+### [v3.44.0] - 2026-12-15 (`Minor` · DEV 전용)
+- **공용 소프트 애니멀리즈 + 동기화 타이핑 엔진 추가 (`ep4_miracle_base.js`, `core.js`)**:
+  - `window.MiracleAnimaleseTyper`를 구현해 한글 음절 분해 기반의 부드러운 2-오실레이터 포먼트 애니멀리즈 발성과 글자 타이핑(문장부호 휴지·`?`/`!` 끝음 억양·대화문 터치 즉시 완성)을 1:1 동기화했습니다.
+  - `openMiracleDialog()`에서 `options.useAnimalese === true`일 때만 동작하도록 격리해 기존 EP4 성우 MP3/TTS 대화창 동작은 그대로 유지되며, 창 닫기·전환·백그라운드 진입 시 타이머가 즉시 정리됩니다.
+- **숨겨진 스테이지1 전 대사(유치·유년·소년 전 반 & 엔딩 포함) 애니멀리즈·타이핑 전환 (`ep1_noah_hidden.js`, `index.html`)**:
+  - `NOAH_HIDDEN_ANIMALESE_PROFILES`(9종: 노아 어르신·백발 할아버지·호기심 많은 소년·우물가 아주머니·농부·시장 큰소리꾼·장터 구경꾼·방주 안내·엔딩 메시지)를 추가해 화자마다 음역·속도·음색을 차등 적용했습니다.
+  - `#noah-hidden-ending-msg`를 통해 엔딩 모달의 최종 신앙 메시지까지 동일한 소프트 애니멀리즈와 타이핑 연출로 통일했습니다.
 
 ### [v3.43.0] - 2026-12-14 (`Minor` · DEV 전용)
 - **방주 주변 가족 7명 · 노아 공동 건축 액션 구현 (`ep1_noah_hidden.js`)**:
