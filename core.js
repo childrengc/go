@@ -5,7 +5,7 @@
 // =========================================================================
 
 window.__GAME_BUILD_VERSIONS__ = window.__GAME_BUILD_VERSIONS__ || {};
-window.__GAME_BUILD_VERSIONS__.core = '3.46.0';
+window.__GAME_BUILD_VERSIONS__.core = '3.55.1';
 
 function installEp4MattePhongSpecGuard() {
   if (typeof THREE !== 'undefined' && THREE.ShaderChunk && THREE.ShaderChunk.lights_phong_pars_fragment) {
@@ -60,15 +60,16 @@ const EPISODE_MASTER_ADMIN_LOCK = {
 
 const EPISODE_ORDER = ['noah', 'exodus', 'david', 'miracle'];
 const EPISODE_META_INFO = {
-  noah:        { num: 1, title: '노아의 방주', icon: '🛶' },
-  noah_hidden: { num: 1, title: '노아의 마지막 경고', icon: '✨', parentEp: 'noah', isHidden: true },
-  exodus:      { num: 2, title: '출애굽과 시내산', icon: '🌊' },
-  david:       { num: 3, title: '다윗과 골리앗', icon: '🪨' },
-  miracle:     { num: 4, title: '예수님의 기적', icon: '🍞' }
+  noah:          { num: 1, title: '노아의 방주', icon: '🛶' },
+  noah_hidden:   { num: 1, title: '노아의 마지막 경고', icon: '✨', parentEp: 'noah', isHidden: true },
+  exodus:        { num: 2, title: '출애굽과 시내산', icon: '🌊' },
+  exodus_hidden: { num: 2, title: '모세, 부르심을 받다', icon: '🔥', parentEp: 'exodus', isHidden: true },
+  david:         { num: 3, title: '다윗과 골리앗', icon: '🪨' },
+  miracle:       { num: 4, title: '예수님의 기적', icon: '🍞' }
 };
 
 function isSoftLowPolyOpenWorldEpisode() {
-  return currentEpisode === 'miracle' || currentEpisode === 'noah_hidden';
+  return currentEpisode === 'miracle' || currentEpisode === 'noah_hidden' || currentEpisode === 'exodus_hidden';
 }
 
 // [신규 에피소드 3·4 전용 플러그인 등록 슬롯]
@@ -126,6 +127,104 @@ function playSfx(type) {
     playTone(1318.5, 0.28, 0.22, 'sine', 0.12);
     playTone(1568.0, 0.36, 0.26, 'sine', 0.12);
     playTone(2093.0, 0.45, 0.36, 'sine', 0.14);
+    return;
+  }
+
+  // [목수 톱질 효과음] 왕복 2스트로크 나무 톱질 소리
+  if (type === 'saw') {
+    const dur = 0.28;
+    const bufLen = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      const tNorm = i / bufLen;
+      const strokeEnv = Math.abs(Math.sin(tNorm * Math.PI * 2.0));
+      ch[i] = (Math.random() * 2 - 1) * (0.32 + strokeEnv * 0.68);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(920, now);
+    bp.frequency.linearRampToValueAtTime(1480, now + dur * 0.45);
+    bp.frequency.linearRampToValueAtTime(960, now + dur);
+    bp.Q.setValueAtTime(1.6, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.20, now + 0.03);
+    g.gain.setValueAtTime(0.18, now + dur * 0.72);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start(now); src.stop(now + dur + 0.02);
+
+    const buzz = ctx.createOscillator(), bg = ctx.createGain();
+    buzz.type = 'sawtooth';
+    buzz.frequency.setValueAtTime(135, now);
+    buzz.frequency.linearRampToValueAtTime(175, now + dur * 0.5);
+    buzz.frequency.linearRampToValueAtTime(130, now + dur);
+    bg.gain.setValueAtTime(0.045, now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    buzz.connect(bg); bg.connect(ctx.destination);
+    buzz.start(now); buzz.stop(now + dur + 0.02);
+    return;
+  }
+
+  // [미장·칠하기 효과음] 흙손으로 회벽을 부드럽게 쓸어 바르는 소리
+  if (type === 'plaster') {
+    const dur = 0.24;
+    const bufLen = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) {
+      ch[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(620, now);
+    bp.frequency.exponentialRampToValueAtTime(1240, now + dur);
+    bp.Q.setValueAtTime(1.1, now);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.16, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start(now); src.stop(now + dur + 0.02);
+
+    const tone = ctx.createOscillator(), tg = ctx.createGain();
+    tone.type = 'sine';
+    tone.frequency.setValueAtTime(340, now);
+    tone.frequency.exponentialRampToValueAtTime(510, now + dur);
+    tg.gain.setValueAtTime(0.05, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    tone.connect(tg); tg.connect(ctx.destination);
+    tone.start(now); tone.stop(now + dur + 0.02);
+    return;
+  }
+
+  // [건축 단계 완성 빛무리 화음 효과음] 1→2→3→4단계 상승 음계 + 반짝임
+  if (type === 'build_stage_1' || type === 'build_stage_2' || type === 'build_stage_3' || type === 'build_stage_4') {
+    const stageNum = Number(type.slice(-1)) || 1;
+    const chordMap = {
+      1: [523.25, 659.25, 783.99, 1046.5],
+      2: [587.33, 739.99, 880.00, 1174.66],
+      3: [659.25, 830.61, 987.77, 1318.51],
+      4: [523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98, 2093.0]
+    };
+    const freqs = chordMap[stageNum] || chordMap[1];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator(), g = ctx.createGain();
+      const st = now + idx * (stageNum === 4 ? 0.055 : 0.065);
+      const dur = (stageNum === 4) ? 0.42 : 0.28;
+      osc.type = idx >= freqs.length - 2 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f, st);
+      g.gain.setValueAtTime(0.001, st);
+      g.gain.linearRampToValueAtTime(idx >= freqs.length - 2 ? 0.14 : 0.16, st + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, st + dur);
+      osc.connect(g); g.connect(ctx.destination);
+      osc.start(st); osc.stop(st + dur + 0.02);
+    });
     return;
   }
 
@@ -690,6 +789,7 @@ function startMenuAdventureBgm() {
   if (isMenuBgmActive && (menuAudioPlaying || bgmTimeout)) {
     if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(true);
     if (typeof window.stopNoahHiddenBgmAudio === 'function') window.stopNoahHiddenBgmAudio(true);
+    if (typeof window.stopExodusHiddenBgmAudio === 'function') window.stopExodusHiddenBgmAudio(true);
     return;
   }
   stopStageBgm();
@@ -699,6 +799,9 @@ function startMenuAdventureBgm() {
   }
   if (typeof window.stopNoahHiddenBgmAudio === 'function') {
     window.stopNoahHiddenBgmAudio(true);
+  }
+  if (typeof window.stopExodusHiddenBgmAudio === 'function') {
+    window.stopExodusHiddenBgmAudio(true);
   }
   if (!bgmEnabled) return;
   if (_menuBgmAudioState.failedAll) {
@@ -731,6 +834,9 @@ function stopStageBgm() {
   if (typeof window.stopNoahHiddenBgmAudio === 'function' && (!isPlaying || isMenuBgmActive || !bgmEnabled || currentEpisode !== 'noah_hidden')) {
     window.stopNoahHiddenBgmAudio(isMenuBgmActive || currentEpisode !== 'noah_hidden');
   }
+  if (typeof window.stopExodusHiddenBgmAudio === 'function' && (!isPlaying || isMenuBgmActive || !bgmEnabled || currentEpisode !== 'exodus_hidden')) {
+    window.stopExodusHiddenBgmAudio(isMenuBgmActive || currentEpisode !== 'exodus_hidden');
+  }
 }
 
 let _coreBgmVisibilityBound = false;
@@ -756,6 +862,9 @@ function bindCoreBgmVisibilityHandlers() {
     }
     if (typeof window.pauseNoahHiddenBgmForBackground === 'function') {
       window.pauseNoahHiddenBgmForBackground();
+    }
+    if (typeof window.pauseExodusHiddenBgmForBackground === 'function') {
+      window.pauseExodusHiddenBgmForBackground();
     }
     if (window.MiracleAnimaleseTyper && typeof window.MiracleAnimaleseTyper.stop === 'function') {
       window.MiracleAnimaleseTyper.stop();
@@ -791,6 +900,9 @@ function bindCoreBgmVisibilityHandlers() {
     }
     if (typeof window.resumeNoahHiddenBgmFromBackground === 'function') {
       window.resumeNoahHiddenBgmFromBackground();
+    }
+    if (typeof window.resumeExodusHiddenBgmFromBackground === 'function') {
+      window.resumeExodusHiddenBgmFromBackground();
     }
   };
 
@@ -1181,7 +1293,7 @@ const GamePerfManager = {
 
     const dl = (typeof window !== 'undefined' && window.coreDirLight) ? window.coreDirLight : null;
     if (dl && dl.shadow && dl.shadow.mapSize) {
-      const isMiracleActive = (typeof currentEpisode !== 'undefined' && (currentEpisode === 'miracle' || currentEpisode === 'noah_hidden'));
+      const isMiracleActive = (typeof currentEpisode !== 'undefined' && (currentEpisode === 'miracle' || currentEpisode === 'noah_hidden' || currentEpisode === 'exodus_hidden'));
       const targetShadowSize = isMiracleActive ? prof.shadowRes : Math.min(prof.shadowRes, 1024);
       if (
         dl.shadow.mapSize.width !== targetShadowSize ||
@@ -1425,7 +1537,8 @@ function syncOverlayModalBodyClass() {
     'game-closed-screen',
     'mp-craft-shop-modal',
     'mp-grain-shop-modal',
-    'noah-hidden-ending-modal'
+    'noah-hidden-ending-modal',
+    'exodus-hidden-ending-modal'
   ];
   let anyOpen = fullModalIds.some(id => {
     const el = document.getElementById(id);
@@ -1455,7 +1568,7 @@ function syncHudMenuInfo() {
   if (badgesCountEl && typeof getCollectedAdventureCertCount === 'function') {
     const epCnt = getCollectedAdventureCertCount();
     const fpCnt = typeof getCollectedFootstepsCertCount === 'function' ? getCollectedFootstepsCertCount() : 0;
-    const fpTotal = typeof FOOTSTEPS_CARD_ORDER !== 'undefined' ? FOOTSTEPS_CARD_ORDER.length : 5;
+    const fpTotal = typeof FOOTSTEPS_CARD_ORDER !== 'undefined' ? FOOTSTEPS_CARD_ORDER.length : 7;
     badgesCountEl.textContent = `${epCnt + fpCnt} / ${EPISODE_ORDER.length + fpTotal}`;
   }
   const bgmBtn = document.getElementById('bgm-btn');
@@ -1575,6 +1688,7 @@ function confirmExitBibleAdventureGame() {
     if (typeof stopStageBgm === 'function') stopStageBgm();
     if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(true);
     if (typeof window.stopNoahHiddenBgmAudio === 'function') window.stopNoahHiddenBgmAudio(true);
+    if (typeof window.stopExodusHiddenBgmAudio === 'function') window.stopExodusHiddenBgmAudio(true);
     if (typeof window.stopAllEp4VoiceAudio === 'function') {
       window.stopAllEp4VoiceAudio();
     } else {
@@ -1639,6 +1753,9 @@ function toggleBgm() {
     }
     if (typeof window.stopNoahHiddenBgmAudio === 'function') {
       window.stopNoahHiddenBgmAudio(false);
+    }
+    if (typeof window.stopExodusHiddenBgmAudio === 'function') {
+      window.stopExodusHiddenBgmAudio(false);
     }
   }
 }
@@ -1759,7 +1876,7 @@ function setInGameHudControlsVisible(visible) {
     if (joy) joy.style.display = 'none';
     if (camBar) camBar.style.display = 'none';
     if (actZone) actZone.style.display = 'none';
-    ['miracle-hud-left', 'miracle-time-anchor', 'miracle-mini-nav', 'miracle-guide-btn', 'miracle-return-openworld-btn', 'david-st1-panel', 'david-st3-quest-tracker', 'noah-hidden-ark-hud'].forEach(id => {
+    ['miracle-hud-left', 'miracle-time-anchor', 'miracle-mini-nav', 'miracle-guide-btn', 'miracle-return-openworld-btn', 'david-st1-panel', 'david-st3-quest-tracker', 'noah-hidden-ark-hud', 'exodus-hidden-hud'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -1781,7 +1898,7 @@ function setInGameHudControlsVisible(visible) {
     if (currentEpisode === 'david') {
       if (currentStage === 1 && typeof updateDavidStage1UI === 'function') updateDavidStage1UI();
       if (currentStage === 3 && typeof updateDavidStage3QuestTrackerUI === 'function') updateDavidStage3QuestTrackerUI();
-    } else if (currentEpisode === 'noah_hidden') {
+    } else if (currentEpisode === 'noah_hidden' || currentEpisode === 'exodus_hidden') {
       const epPlug = getActiveEpisodePlugin();
       if (epPlug && typeof epPlug.updateHUD === 'function') epPlug.updateHUD();
     }
@@ -1812,6 +1929,7 @@ function isAnyGlobalIntroOrCutsceneBlockingGuide() {
   if (currentEpisode === 'miracle' && window.miracleOpenWorldIntroFlyover && window.miracleOpenWorldIntroFlyover.active) return true;
   if (isSoftLowPolyOpenWorldEpisode() && typeof miracleDialogState !== 'undefined' && miracleDialogState && miracleDialogState.active) return true;
   if (currentEpisode === 'noah_hidden' && window.noahHiddenCutsceneActive) return true;
+  if (currentEpisode === 'exodus_hidden' && window.exodusHiddenCutsceneActive) return true;
   if (
     currentEpisode === 'miracle' &&
     typeof miracleSubMode !== 'undefined' && miracleSubMode === 'main1_galilee' &&
@@ -3181,7 +3299,7 @@ function renderClearedLevelPillsHTML(clearedModes) {
 // =========================================================================
 const FOOTSTEPS_CARD_ORDER = (typeof window !== 'undefined' && window.BIBLE_GAME_CATALOG && Array.isArray(window.BIBLE_GAME_CATALOG.footstepsOrder))
   ? window.BIBLE_GAME_CATALOG.footstepsOrder.slice()
-  : ['fp_1', 'fp_2', 'fp_3', 'fp_4', 'fp_5'];
+  : ['fp_1', 'fp_2', 'fp_3', 'fp_4', 'fp_6', 'fp_7', 'fp_5'];
 const FOOTSTEPS_CARD_META = (typeof window !== 'undefined' && window.BIBLE_GAME_CATALOG && window.BIBLE_GAME_CATALOG.footstepsMeta)
   ? window.BIBLE_GAME_CATALOG.footstepsMeta
   : {
@@ -3261,10 +3379,48 @@ const FOOTSTEPS_CARD_META = (typeof window !== 'undefined' && window.BIBLE_GAME_
     prefix: 'FTH-',
     desc: '이웃을 돌보고 예루살렘과 십자가의 길까지 포기하지 않고 예수님 곁을 지킨 동행자예요.'
   },
-  fp_5: {
-    id: 'fp_5',
+  fp_6: {
+    id: 'fp_6',
     stageNum: 5,
     stageLabel: '5단계',
+    requiredCount: 14,
+    isAllClear: false,
+    title: '사랑의 섬김이',
+    borderColor: '#f43f5e',
+    innerBorder: '#ffe4e6',
+    badgeBg: '#be123c',
+    backGrad: 'linear-gradient(165deg, #fff1f2 0%, #ffe4e6 52%, #fecdd3 100%)',
+    gradTop: '#fb7185',
+    gradBot: '#881337',
+    symbolKey: 'basket',
+    symbolName: '나눔의 바구니',
+    symbolIcon: '🧺',
+    prefix: 'SRV-',
+    desc: '작은 도시락을 나누고 제자들의 발을 씻기며 이웃에게 따뜻한 사랑을 실천한 섬김이예요.'
+  },
+  fp_7: {
+    id: 'fp_7',
+    stageNum: 6,
+    stageLabel: '6단계',
+    requiredCount: 18,
+    isAllClear: false,
+    title: '소망의 등불지기',
+    borderColor: '#14b8a6',
+    innerBorder: '#ccfbf1',
+    badgeBg: '#0f766e',
+    backGrad: 'linear-gradient(165deg, #f0fdfa 0%, #ccfbf1 52%, #99f6e4 100%)',
+    gradTop: '#0d9488',
+    gradBot: '#134e4a',
+    symbolKey: 'lamp',
+    symbolName: '소망의 등불',
+    symbolIcon: '🕯️',
+    prefix: 'LMP-',
+    desc: '깊은 밤에도 말씀의 빛을 따라 걸으며 다시 오실 예수님의 약속을 가슴에 품은 등불지기예요.'
+  },
+  fp_5: {
+    id: 'fp_5',
+    stageNum: 7,
+    stageLabel: '7단계',
     requiredCount: 22,
     isAllClear: true,
     title: '부활의 기쁜 증인',
@@ -3290,12 +3446,32 @@ function getFootstepsCertsStorageKey(uniquePlayerId) {
   return 'bible_ep4_footsteps_v1_' + (uniquePlayerId || 'guest');
 }
 
+function getFootstepsAllClearFloor() {
+  let maxNormal = 18;
+  FOOTSTEPS_CARD_ORDER.forEach(id => {
+    const m = FOOTSTEPS_CARD_META[id];
+    if (m && !m.isAllClear && typeof m.requiredCount === 'number') {
+      maxNormal = Math.max(maxNormal, m.requiredCount);
+    }
+  });
+  return maxNormal + 1;
+}
+
+function getFootstepsMilestoneHintText() {
+  const counts = FOOTSTEPS_CARD_ORDER
+    .map(id => FOOTSTEPS_CARD_META[id])
+    .filter(m => m && !m.isAllClear && typeof m.requiredCount === 'number')
+    .map(m => m.requiredCount);
+  const listStr = counts.length ? counts.join('·') : '3·5·7·10·14·18';
+  return `💡 에피소드 4 내에서 미션을 누적 ${listStr}개 및 전체 완료할 때마다 예수님의 발자취 카드를 받아요!`;
+}
+
 function getFootstepsRequiredCount(tierId, totalMissions) {
   const meta = FOOTSTEPS_CARD_META[tierId];
   if (!meta) return 3;
   if (meta.isAllClear) {
     const resolvedTotal = totalMissions || (typeof window.getMiracleTotalMissionCount === 'function' ? window.getMiracleTotalMissionCount() : 22);
-    return Math.max(11, resolvedTotal || 22);
+    return Math.max(getFootstepsAllClearFloor(), resolvedTotal || 22);
   }
   return meta.requiredCount;
 }
@@ -3367,7 +3543,7 @@ function loadFootstepsCerts(uniquePlayerId) {
 
 function syncFootstepsMilestonesFromCount(completedCount, totalCount, opts = {}) {
   const count = Math.max(0, parseInt(completedCount || 0, 10));
-  const total = Math.max(11, parseInt(totalCount || (typeof window.getMiracleTotalMissionCount === 'function' ? window.getMiracleTotalMissionCount() : 22), 10));
+  const total = Math.max(getFootstepsAllClearFloor(), parseInt(totalCount || (typeof window.getMiracleTotalMissionCount === 'function' ? window.getMiracleTotalMissionCount() : 22), 10));
   const todayStr = formatAdventureCertDate();
   const displayName = explorerName || explorerDisplayName || '믿음의용사';
   const newlyAwarded = [];
@@ -3688,7 +3864,7 @@ function closeEndingWorldMapChoiceModal(showLookAroundToast = false) {
 }
 
 // =========================================================================
-// [통합 구글 시트 동기화] 에피소드 진행·인증서 + 탐험수첩 + 발자취 5단계
+// [통합 구글 시트 동기화] 에피소드 진행·인증서 + 탐험수첩 + 발자취 7단계
 // =========================================================================
 let _profileSyncTimer = null;
 let _profileSyncInFlight = false;
@@ -3766,6 +3942,7 @@ function buildPlayerProfileSnapshot(uniquePlayerId) {
       maxClearedStage: Math.max(0, parseInt(p.maxClearedStage || 0, 10) || 0),
       completed: Boolean(p.completed),
       certIssued: Boolean(p.certIssued),
+      hiddenCleared: Boolean(p.hiddenCleared),
       attempts: Math.max(0, parseInt(p.attempts || 0, 10) || 0)
     };
   });
@@ -4522,6 +4699,7 @@ function openWorldMapFromGame() {
       (typeof davidStage3Cutscene !== 'undefined' && davidStage3Cutscene && davidStage3Cutscene.active)
     )) ||
     (currentEpisode === 'noah_hidden' && Boolean(window.noahHiddenCutsceneActive)) ||
+    (currentEpisode === 'exodus_hidden' && Boolean(window.exodusHiddenCutsceneActive)) ||
     (currentEpisode === 'miracle' && (
       (typeof miracleStageCutscene !== 'undefined' && miracleStageCutscene && miracleStageCutscene.active) ||
       window.__ep4OpeningVideoActive ||
@@ -4592,7 +4770,8 @@ function openWorldMapFromGame() {
       mpOnlineBadge: isElVisible('mp-online-badge'),
       mpHud: isElVisible('miracle-mp-hud'),
       mpHarvest: isElVisible('mp-harvest-btn-wrap'),
-      noahHiddenHud: isElVisible('noah-hidden-ark-hud')
+      noahHiddenHud: isElVisible('noah-hidden-ark-hud'),
+      exodusHiddenHud: isElVisible('exodus-hidden-hud')
     }
   };
   window.pausedGameSession = pausedGameSession;
@@ -4607,6 +4786,9 @@ function openWorldMapFromGame() {
   }
   if (typeof window.stopNoahHiddenBgmAudio === 'function') {
     window.stopNoahHiddenBgmAudio(false);
+  }
+  if (typeof window.stopExodusHiddenBgmAudio === 'function') {
+    window.stopExodusHiddenBgmAudio(false);
   }
   stopStageBgm();
 
@@ -4623,7 +4805,7 @@ function openWorldMapFromGame() {
     'miracle-zacchaeus-ui', 'miracle-zac-drag-layer',
     'david-st1-panel', 'david-st3-quest-tracker',
     'mp-online-badge', 'miracle-mp-hud', 'mp-harvest-btn-wrap', 'mp-local-bubble',
-    'noah-hidden-ark-hud'
+    'noah-hidden-ark-hud', 'exodus-hidden-hud'
   ].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
@@ -4750,6 +4932,8 @@ function resumeGameFromWorldMap() {
     if (retBtn) retBtn.classList.add('hidden');
     if (snap.episode === 'noah_hidden') {
       restoreVis('noah-hidden-ark-hud', v.noahHiddenHud);
+    } else if (snap.episode === 'exodus_hidden') {
+      restoreVis('exodus-hidden-hud', v.exodusHiddenHud);
     }
   }
 
@@ -4841,6 +5025,10 @@ function openScreen(screenId) {
     if (noahHiddenEndModal) { noahHiddenEndModal.classList.add('hidden'); noahHiddenEndModal.classList.remove('flex'); }
     const noahHiddenHud = document.getElementById('noah-hidden-ark-hud');
     if (noahHiddenHud) noahHiddenHud.classList.add('hidden');
+    const exodusHiddenEndModal = document.getElementById('exodus-hidden-ending-modal');
+    if (exodusHiddenEndModal) { exodusHiddenEndModal.classList.add('hidden'); exodusHiddenEndModal.classList.remove('flex'); }
+    const exodusHiddenHud = document.getElementById('exodus-hidden-hud');
+    if (exodusHiddenHud) exodusHiddenHud.classList.add('hidden');
     document.getElementById('retry-modal').classList.add('hidden');
     document.getElementById('retry-modal').classList.remove('flex');
 
@@ -5469,15 +5657,20 @@ function createHeroMesh(isMoses = false) {
 
 function updateCarriedBlocksVisual() {
   if (!carriedBlockGroup) return;
-  const keepMiracleCross = (
-    currentEpisode === 'miracle' &&
-    typeof miracleSubMode !== 'undefined' &&
-    miracleSubMode === 'main3_cross' &&
-    typeof miracleActiveMiniState !== 'undefined' &&
-    miracleActiveMiniState &&
-    miracleActiveMiniState.phase === 'carry'
+  const keepMiracleCarriedProp = (
+    Boolean(window.__ep4PlayerTwoHandCarry) ||
+    (
+      currentEpisode === 'miracle' &&
+      typeof miracleSubMode !== 'undefined' &&
+      typeof miracleActiveMiniState !== 'undefined' &&
+      miracleActiveMiniState &&
+      (
+        (miracleSubMode === 'main3_cross' && miracleActiveMiniState.phase === 'carry') ||
+        (miracleSubMode === 'main2_loaves' && miracleActiveMiniState.phase === 'bring_to_jesus')
+      )
+    )
   );
-  if (!keepMiracleCross) {
+  if (!keepMiracleCarriedProp) {
     while (carriedBlockGroup.children.length > 0) carriedBlockGroup.remove(carriedBlockGroup.children[0]);
     for (let i = 0; i < Math.min(heldBlocks, 6); i++) {
       const logItem = createLogBlockMesh(0.58, 0.32, 0.42);
@@ -6739,6 +6932,16 @@ function applyCoreCameraByMode() {
           }
           return; // 인트로 컷신 중일 때만 여기서 종료
         }
+
+        if (miracleSubMode === 'main2_loaves' && typeof window.applyMiracleStage2Camera === 'function') {
+          const vw2 = Math.max(1, window.innerWidth || 1280);
+          const vh2 = Math.max(1, window.innerHeight || 720);
+          const aspect2 = Math.max(0.45, Math.min(2.2, vw2 / vh2));
+          if (window.applyMiracleStage2Camera(camera, aspect2)) {
+            setPlayerMeshVisibilityForCamera(false);
+            return;
+          }
+        }
         
         // 인트로가 끝나거나 스테이지 3일 경우, 과거 시점 고정 코드를 타지 않고
         // 자연스럽게 함수 하단의 '새로운 기본 카메라' 로직으로 연결되도록 통과시킵니다.
@@ -7031,6 +7234,10 @@ function startVoxelGame(mode, targetStage = 1, fromMapSelect = false) {
   if (noahHiddenHudEl) noahHiddenHudEl.classList.add('hidden');
   const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
   if (noahHiddenEndEl) { noahHiddenEndEl.classList.add('hidden'); noahHiddenEndEl.classList.remove('flex'); }
+  const exodusHiddenHudEl = document.getElementById('exodus-hidden-hud');
+  if (exodusHiddenHudEl) exodusHiddenHudEl.classList.add('hidden');
+  const exodusHiddenEndEl = document.getElementById('exodus-hidden-ending-modal');
+  if (exodusHiddenEndEl) { exodusHiddenEndEl.classList.add('hidden'); exodusHiddenEndEl.classList.remove('flex'); }
 
   isMenuBgmActive = false;
   stopMenuAdventureBgmAudio(true);
@@ -7248,8 +7455,15 @@ function retryCurrentStage() {
 
   if (currentEpisode === 'miracle') {
     const sub = (typeof miracleSubMode !== 'undefined') ? miracleSubMode : 'openworld';
+    let usedMiracleCheckpoint = false;
     if (sub === 'main1_storm_night' && typeof buildMiracleMainStage1NightStorm === 'function') buildMiracleMainStage1NightStorm();
-    else if ((sub === 'main1_galilee' || sub === 'main1_boat') && typeof buildMiracleMainStage1Galilee === 'function') buildMiracleMainStage1Galilee();
+    else if ((sub === 'main1_galilee' || sub === 'main1_boat')) {
+      if (typeof window.retryMiracleStage1HoldNetCheckpoint === 'function' && window.retryMiracleStage1HoldNetCheckpoint()) {
+        usedMiracleCheckpoint = true;
+      } else if (typeof buildMiracleMainStage1Galilee === 'function') {
+        buildMiracleMainStage1Galilee();
+      }
+    }
     else if (sub === 'main2_loaves' && typeof buildMiracleMainStage2Loaves === 'function') buildMiracleMainStage2Loaves();
     else if (sub === 'main3_cross' && typeof buildMiracleMainStage3Cross === 'function') buildMiracleMainStage3Cross();
     else if (sub === 'main4_tomb' && typeof buildMiracleMainStage4Tomb === 'function') buildMiracleMainStage4Tomb();
@@ -7262,6 +7476,9 @@ function retryCurrentStage() {
       if (typeof syncMiracleStage1HudControlsVisibility === 'function') syncMiracleStage1HudControlsVisibility();
     } else if (sub !== 'main2_loaves' && typeof setInGameHudControlsVisible === 'function') {
       setInGameHudControlsVisible(true);
+    }
+    if (usedMiracleCheckpoint && typeof showToast === 'function') {
+      showToast('🕸️ 그물 붙잡기 순간부터 다시 도전합니다! 화이팅!');
     }
   } else if (epPlugin && typeof epPlugin.buildStage === 'function') {
     epPlugin.buildStage(currentStage);
@@ -8600,8 +8817,238 @@ function _buildFootstepsCardDioramaScene(tierId) {
 
     cardCam.position.set(0, 2.35, 6.9);
     cardCam.lookAt(0, 1.65, -0.5);
+  } else if (tierId === 'fp_6') {
+    // 5단계: 사랑의 섬김이 (나눔의 바구니·보리떡·물고기, 제자 발 씻김 수건·물대야, 삭개오 돈주머니, 호산나 나귀와 종려가지)
+    cardScene.background = new THREE.Color(0xf472b6);
+    const ground = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 10.2, 2.0, 24), mkMat(0x4ade80));
+    ground.position.set(0, -1.0, 0);
+    const plaza = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.65, 0.14, 16), mkMat(0xe2d5be));
+    plaza.position.set(0, 0.04, 0.35);
+    const warmHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(3.1, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.36, side: THREE.DoubleSide })
+    );
+    warmHalo.position.set(0.35, 2.45, -3.8);
+    cardScene.add(ground, plaza, warmHalo);
+
+    const house = buildMiniVillageHouse(2.45, 2.0, 2.1, 0xf5e6c8, 0xc2410c);
+    house.position.set(-1.85, 0, -1.95);
+    house.rotation.y = 0.35;
+    const tree = buildMiniTree(1.12, 0x16a34a);
+    tree.position.set(1.95, 0, -2.05);
+    cardScene.add(house, tree);
+
+    // 중앙 앞쪽 낮은 목조 나눔 탁자 (나눔 바구니·보리떡·물고기·수건이 하단 배너 위로 선명히 노출)
+    const shareTable = new THREE.Group();
+    const tTop = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.10, 0.76), mkMat(0x92400e));
+    tTop.position.y = 0.50;
+    const tCloth = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.03, 0.56), mkMat(0xfef3c7));
+    tCloth.position.y = 0.56;
+    [[-0.70, -0.28], [0.70, -0.28], [-0.70, 0.28], [0.70, 0.28]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.48, 6), mkMat(0x5c2d0c));
+      leg.position.set(lx, 0.24, lz);
+      shareTable.add(leg);
+    });
+    shareTable.add(tTop, tCloth);
+    shareTable.position.set(0.0, 0.06, 1.05);
+    cardScene.add(shareTable);
+
+    if (typeof createWickerBasketMesh === 'function') {
+      const basket = createWickerBasketMesh(0.88);
+      basket.position.set(-0.36, 0.62, 1.05);
+      cardScene.add(basket);
+    }
+    const loaf1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15, 0), mkMat(0xd97706));
+    loaf1.scale.set(1.2, 0.65, 1.0);
+    loaf1.position.set(-0.42, 1.05, 1.04);
+    const loaf2 = loaf1.clone();
+    loaf2.position.set(-0.24, 1.07, 1.12);
+    cardScene.add(loaf1, loaf2);
+
+    if (typeof createLowPolyFishMesh === 'function') {
+      const fish = createLowPolyFishMesh('#f59e0b', 0.54, 0);
+      fish.position.set(0.04, 1.06, 1.16);
+      fish.rotation.y = 0.35;
+      cardScene.add(fish);
+    }
+    if (typeof createFoldedTowelMesh === 'function') {
+      const towel = createFoldedTowelMesh(0.66);
+      towel.position.set(0.48, 0.62, 1.06);
+      towel.rotation.y = -0.20;
+      cardScene.add(towel);
+    }
+
+    // 좌측 석조 받침대 + 삭개오 돈주머니
+    const pedL = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.46, 0.42, 8), mkMat(0xd6cbb5));
+    pedL.position.set(-1.38, 0.25, 1.02);
+    cardScene.add(pedL);
+    if (typeof createZacchaeusMoneyPouchMesh === 'function') {
+      const pouch = createZacchaeusMoneyPouchMesh();
+      pouch.scale.setScalar(0.70);
+      pouch.position.set(-1.38, 0.46, 1.02);
+      cardScene.add(pouch);
+    }
+
+    // 우측 석조 받침대 + 발 씻김 청동 물대야
+    const pedR = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.46, 0.38, 8), mkMat(0xd6cbb5));
+    pedR.position.set(1.36, 0.23, 0.98);
+    cardScene.add(pedR);
+    const basin = new THREE.Group();
+    const basinOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.22, 0.19, 10), mkMat(0xb45309));
+    basinOuter.position.y = 0.10;
+    const basinWater = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.03, 10), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    basinWater.position.y = 0.19;
+    basin.add(basinOuter, basinWater);
+    basin.position.set(1.36, 0.42, 0.98);
+    cardScene.add(basin);
+
+    if (typeof createLowPolyAnimalMesh === 'function') {
+      const donkey = createLowPolyAnimalMesh('donkey', 0.84);
+      donkey.position.set(1.65, 0.08, -0.95);
+      donkey.rotation.y = -0.65;
+      cardScene.add(donkey);
+    }
+    if (typeof createPalmBranchMesh === 'function') {
+      const palm = createPalmBranchMesh(0.76);
+      palm.position.set(0.62, 0.12, 0.36);
+      palm.rotation.y = 0.55;
+      cardScene.add(palm);
+    }
+    if (typeof window.createLowPolyPersonMesh === 'function') {
+      const hero = window.createLowPolyPersonMesh('hero', 0);
+      hero.position.set(0.0, 0.08, -0.05);
+      hero.rotation.y = 0.10;
+      if (hero.userData && hero.userData.rArm) hero.userData.rArm.rotation.x = -0.95;
+      const zac = window.createLowPolyPersonMesh('zacchaeus', 0);
+      zac.position.set(-1.38, 0.08, 0.05);
+      zac.rotation.y = 0.48;
+      const child = window.createLowPolyPersonMesh('child', 1);
+      child.position.set(1.18, 0.08, 0.08);
+      child.rotation.y = -0.40;
+      cardScene.add(hero, zac, child);
+    }
+
+    cardCam.position.set(0.05, 2.48, 6.75);
+    cardCam.lookAt(0, 1.28, -0.20);
+  } else if (tierId === 'fp_7') {
+    // 6단계: 소망의 등불지기 (밤하늘 달·별, 엠마오 식탁, 켜진 고대 기름 등불, 성경 두루마리, 성전 화로, 두 제자)
+    cardScene.background = new THREE.Color(0x0f2942);
+    const nightHill = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 10.2, 2.0, 24), mkMat(0x14532d));
+    nightHill.position.set(0, -1.0, 0);
+    cardScene.add(nightHill);
+
+    const lampGlowLight = new THREE.PointLight(0xfbbf24, 1.65, 11);
+    lampGlowLight.position.set(0, 1.75, 0.65);
+    cardScene.add(lampGlowLight);
+
+    // 밤하늘 별빛 입자
+    [
+      [-2.1, 4.1, -4.4], [-1.4, 3.4, -4.1], [-0.7, 4.4, -4.7], [0.2, 3.8, -4.5],
+      [0.6, 4.5, -4.8], [2.4, 4.0, -4.3], [-2.5, 3.0, -3.9], [2.6, 2.8, -4.0]
+    ].forEach(([sx, sy, sz], idx) => {
+      const star = new THREE.Mesh(
+        new THREE.OctahedronGeometry(idx % 2 === 0 ? 0.09 : 0.065, 0),
+        new THREE.MeshBasicMaterial({ color: idx % 3 === 0 ? 0x99f6e4 : 0xfef9c3 })
+      );
+      star.position.set(sx, sy, sz);
+      cardScene.add(star);
+    });
+
+    // 전역 miracleSunSystem 상태를 건드리지 않는 순수 스탠드얼론 로우폴리 보름달
+    const moonDisc = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.68, 2),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+    );
+    moonDisc.position.set(1.25, 3.55, -4.5);
+    const moonHalo = new THREE.Mesh(
+      new THREE.CircleGeometry(1.06, 24),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    );
+    moonHalo.position.set(1.25, 3.55, -4.65);
+    cardScene.add(moonHalo, moonDisc);
+
+    const nightHouse = buildMiniVillageHouse(2.35, 2.05, 2.05, 0xcbd5e1, 0x334155);
+    nightHouse.position.set(-1.85, 0, -2.05);
+    nightHouse.rotation.y = 0.35;
+    cardScene.add(nightHouse);
+
+    if (typeof createEmmausTableMesh === 'function') {
+      const table = createEmmausTableMesh(0.92);
+      table.position.set(0, 0, 0.35);
+      cardScene.add(table);
+    }
+
+    if (typeof window.createAncientOilLampProp === 'function') {
+      const lamp = window.createAncientOilLampProp(2.8);
+      lamp.setLit(true, 0, 0);
+      lamp.group.position.set(-0.34, 0.99, 0.44);
+      lamp.group.rotation.y = 0.45;
+      cardScene.add(lamp.group);
+    } else {
+      const lampGrp = new THREE.Group();
+      const lBody = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.21, 7), mkMat(0xb45309));
+      const lSpout = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.34, 5), mkMat(0xb45309));
+      lSpout.rotation.x = Math.PI * 0.48;
+      lSpout.position.set(0, 0.04, 0.28);
+      const lFlame = new THREE.Mesh(new THREE.ConeGeometry(0.10, 0.30, 5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lFlame.position.set(0, 0.24, 0.37);
+      lampGrp.add(lBody, lSpout, lFlame);
+      lampGrp.position.set(-0.34, 0.99, 0.44);
+      lampGrp.rotation.y = 0.45;
+      cardScene.add(lampGrp);
+    }
+
+    if (typeof window.createBibleScrollProp === 'function') {
+      const scroll = window.createBibleScrollProp(0.90);
+      scroll.position.set(0.28, 1.18, 0.62);
+      scroll.rotation.set(0.18, -0.35, 0.08);
+      cardScene.add(scroll);
+    } else {
+      const scrollGrp = new THREE.Group();
+      const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.68, 8), new THREE.MeshLambertMaterial({ color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.22 }));
+      roll.rotation.z = Math.PI * 0.5;
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.132, 0.10, 8), mkMat(0xb91c1c));
+      band.rotation.z = Math.PI * 0.5;
+      scrollGrp.add(roll, band);
+      scrollGrp.position.set(0.28, 1.14, 0.62);
+      scrollGrp.rotation.set(0.18, -0.35, 0.08);
+      cardScene.add(scrollGrp);
+    }
+
+    if (typeof window.createTempleBrazierProp === 'function') {
+      const brazier = window.createTempleBrazierProp(0.76);
+      brazier.setLit(true, 0, 0);
+      brazier.group.position.set(0.75, 0, -1.75);
+      cardScene.add(brazier.group);
+    } else {
+      const brGrp = new THREE.Group();
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.62, 6), mkMat(0xd6cbb5));
+      ped.position.y = 0.31;
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.24, 0.26, 8), mkMat(0x6b5344));
+      bowl.position.y = 0.72;
+      const fl1 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.58, 5), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+      fl1.position.y = 1.06;
+      const fl2 = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.40, 5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      fl2.position.y = 1.02;
+      brGrp.add(ped, bowl, fl1, fl2);
+      brGrp.position.set(0.75, 0, -1.75);
+      cardScene.add(brGrp);
+    }
+
+    if (typeof window.createLowPolyPersonMesh === 'function') {
+      const peter = window.createLowPolyPersonMesh('peter', 0);
+      peter.position.set(-1.32, 0, 0.55);
+      peter.rotation.y = 0.55;
+      const john = window.createLowPolyPersonMesh('john', 1);
+      john.position.set(1.32, 0, 0.55);
+      john.rotation.y = -0.55;
+      cardScene.add(peter, john);
+    }
+
+    cardCam.position.set(0, 2.30, 6.85);
+    cardCam.lookAt(0, 1.48, -0.45);
   } else {
-    // 5단계: 부활의 기쁜 증인 (열린 빈 무덤, 부활하신 예수님, 천사, 갈릴리 아침식사 모닥불, 빛나는 왕관)
+    // 7단계: 부활의 기쁜 증인 (열린 빈 무덤, 부활하신 예수님, 천사, 갈릴리 아침식사 모닥불, 빛나는 왕관)
     cardScene.background = new THREE.Color(0x0284c7);
     const garden = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 10.2, 2.0, 24), mkMat(0x4ade80));
     garden.position.set(0, -1.0, 0);
@@ -8751,6 +9198,61 @@ function _drawFootstepsSymbolEmblem(ctx, cx, cy, r, meta) {
       ctx.fill();
       ctx.restore();
     });
+  } else if (key === 'basket') {
+    // 나눔의 바구니
+    ctx.strokeStyle = '#ffe4e6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -1, 6.5, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(-2.6, -1.2, 2.6, 2.0, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(2.6, -1.2, 2.6, 2.0, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -1);
+    ctx.lineTo(8.5, -1);
+    ctx.quadraticCurveTo(7.5, 7.5, 0, 7.5);
+    ctx.quadraticCurveTo(-7.5, 7.5, -8.5, -1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#be123c';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-6.5, 2.5);
+    ctx.lineTo(6.5, 2.5);
+    ctx.moveTo(0, -1);
+    ctx.lineTo(0, 7.2);
+    ctx.stroke();
+  } else if (key === 'lamp') {
+    // 소망의 등불 (1세기 기름 호롱 등불)
+    ctx.strokeStyle = '#ccfbf1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-6.5, 2.5, 2.6, Math.PI * 0.4, Math.PI * 1.7);
+    ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.ellipse(-1, 3.2, 6.4, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(3.5, 0.8);
+    ctx.lineTo(9.2, 2.4);
+    ctx.lineTo(4.2, 5.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(7.5, 1.5);
+    ctx.quadraticCurveTo(4.8, -3.5, 7.6, -7.2);
+    ctx.quadraticCurveTo(10.2, -3.5, 7.5, 1.5);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(7.5, -1.8, 1.5, 0, Math.PI * 2);
+    ctx.fill();
   } else {
     ctx.fillStyle = '#fef08a';
     ctx.beginPath();
@@ -8789,6 +9291,8 @@ function _drawFootstepsFallbackIllustration(ctx, W, H, meta) {
     fp_2: ['🌊', '⛵', '🏺✨'],
     fp_3: ['🌾', '🐑', '🏠🪨'],
     fp_4: ['🌿', '✝️', '🛏️🩹'],
+    fp_6: ['🧺', '🍞🐟', '🧣🪙'],
+    fp_7: ['🕯️', '📜', '🌙🍽️'],
     fp_5: ['👑', '🕊️', '🌅🔥🐟']
   }[meta.id] || [meta.symbolIcon || '✨', '👣', '📖'];
 
@@ -9415,7 +9919,7 @@ function setAdventureBadgesTab(tabKey) {
   const footerHint = document.getElementById('badges-modal-footer-hint');
   if (footerHint) {
     footerHint.textContent = currentAdventureBadgesTab === 'footsteps'
-      ? '💡 에피소드 4 내에서 미션을 누적 3·5·7·10개 및 전체 완료할 때마다 예수님의 발자취 카드를 받아요!'
+      ? getFootstepsMilestoneHintText()
       : '💡 에피소드당 1장의 인증서가 발급되며, 다른 레벨을 추가 클리어하면 클리어 레벨이 함께 누적 기록돼요!';
   }
 
@@ -9650,7 +10154,7 @@ function openAdventureBadgesModal(tabKey = null) {
   const footerHint = document.getElementById('badges-modal-footer-hint');
   if (footerHint) {
     footerHint.textContent = currentAdventureBadgesTab === 'footsteps'
-      ? '💡 에피소드 4 내에서 미션을 누적 3·5·7·10개 및 전체 완료할 때마다 예수님의 발자취 카드를 받아요!'
+      ? getFootstepsMilestoneHintText()
       : '💡 에피소드당 1장의 인증서가 발급되며, 다른 레벨을 추가 클리어하면 클리어 레벨이 함께 누적 기록돼요!';
   }
 
@@ -9827,10 +10331,12 @@ function setupControls() {
       }
       return;
     }
-    if (!isPlaying || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active || window.noahHiddenCutsceneActive) return;
+    if (!isPlaying || doveCutscene.active || pillarCutscene.active || seaPartingCutscene.active || sinaiCutscene.active || window.noahHiddenCutsceneActive || window.exodusHiddenCutsceneActive) return;
     if (typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive) return;
     const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
     if (noahHiddenEndEl && !noahHiddenEndEl.classList.contains('hidden')) return;
+    const exodusHiddenEndEl = document.getElementById('exodus-hidden-ending-modal');
+    if (exodusHiddenEndEl && !exodusHiddenEndEl.classList.contains('hidden')) return;
     if (e.pointerId === joyPointerId) return;
     camPointerId = e.pointerId; lastCamX = e.clientX;
   });
@@ -9838,9 +10344,11 @@ function setupControls() {
   window.addEventListener('pointermove', e => {
     if (e.pointerId === joyPointerId) {
       handleJoyMove(e.clientX, e.clientY);
-    } else if (e.pointerId === camPointerId && isPlaying && !doveCutscene.active && !pillarCutscene.active && !seaPartingCutscene.active && !sinaiCutscene.active && !window.noahHiddenCutsceneActive && !(typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive)) {
+    } else if (e.pointerId === camPointerId && isPlaying && !doveCutscene.active && !pillarCutscene.active && !seaPartingCutscene.active && !sinaiCutscene.active && !window.noahHiddenCutsceneActive && !window.exodusHiddenCutsceneActive && !(typeof miracleActiveFieldEvent !== 'undefined' && miracleActiveFieldEvent && miracleActiveFieldEvent.cutsceneActive)) {
       const noahHiddenEndEl = document.getElementById('noah-hidden-ending-modal');
       if (noahHiddenEndEl && !noahHiddenEndEl.classList.contains('hidden')) return;
+      const exodusHiddenEndEl = document.getElementById('exodus-hidden-ending-modal');
+      if (exodusHiddenEndEl && !exodusHiddenEndEl.classList.contains('hidden')) return;
       const dx = e.clientX - lastCamX; lastCamX = e.clientX;
       cameraTargetYaw -= dx * 0.0075;
     }
@@ -9852,10 +10360,15 @@ function setupControls() {
   }
   window.addEventListener('pointerup', endPointer);
   window.addEventListener('pointercancel', endPointer);
+  window.__rawHeldKeys = window.__rawHeldKeys || {};
+  window.addEventListener('blur', () => {
+    window.__rawHeldKeys = {};
+  });
   window.addEventListener('keydown', e => {
     const activeTag = (document.activeElement && document.activeElement.tagName) ? document.activeElement.tagName.toUpperCase() : '';
     if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && isAnyOverlayModalBlockingControls()) {
       keys[e.code] = false;
+      if (window.__rawHeldKeys) window.__rawHeldKeys[e.code] = false;
       return;
     }
     if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && typeof window.isMissionGuideBubbleBlockingAction === 'function' && window.isMissionGuideBubbleBlockingAction()) {
@@ -9876,16 +10389,21 @@ function setupControls() {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
         if (elapsed >= 260) window.dismissMiracleGuideBubbleToButton();
         keys[e.code] = false;
+        if (window.__rawHeldKeys) window.__rawHeldKeys[e.code] = false;
         return;
       }
       return;
     }
     keys[e.code] = true;
+    if (window.__rawHeldKeys) window.__rawHeldKeys[e.code] = true;
     if (e.code === 'Space') { e.preventDefault(); playerJump(); }
     if (e.code === 'KeyQ') rotateCameraDeg(-15);
     if (e.code === 'KeyE') rotateCameraDeg(15);
   });
-  window.addEventListener('keyup', e => { keys[e.code] = false; });
+  window.addEventListener('keyup', e => {
+    keys[e.code] = false;
+    if (window.__rawHeldKeys) window.__rawHeldKeys[e.code] = false;
+  });
 }
 
 function isEp4OnlineOpenWorldWithLadders() {
@@ -10190,13 +10708,21 @@ function canMoveTo(nx, nz, curY, isPlayer = false) {
         ? ((playerVelY > 1.5) ? 0.30 : ((!isGrounded || playerVelY > 0) ? 0.72 : 0.65))
         : 0.65);
   const wallPad = isSinaiStage ? 0.26 : 0.05;
+  const allowEscapeSlide = Boolean(isPlayer && !isSinaiStage && playerPos);
+  const boxPenDepth = (x, z, x0, x1, z0, z1) => Math.min(x - x0, x1 - x, z - z0, z1 - z);
 
   for (const p of platforms) {
     if (p.topY < -100) continue;
     if (isPlayer && p.ceilingBottomY !== undefined) {
       const cb = p.ceilingBounds || p;
       const underThreshold = (p.passUnderY !== undefined) ? p.passUnderY : p.ceilingBottomY;
+      const wasInsideCb = Boolean(
+        playerPos &&
+        playerPos.x >= cb.minX && playerPos.x <= cb.maxX &&
+        playerPos.z >= cb.minZ && playerPos.z <= cb.maxZ
+      );
       if (
+        !wasInsideCb &&
         lastGroundedY < underThreshold &&
         curY < p.topY - 0.15 &&
         curY + PLAYER_HEAD_HEIGHT > p.ceilingBottomY &&
@@ -10207,18 +10733,42 @@ function canMoveTo(nx, nz, curY, isPlayer = false) {
     }
     if (p.passUnderY !== undefined && curY < p.passUnderY) continue;
     if (nx > p.minX - wallPad && nx < p.maxX + wallPad && nz > p.minZ - wallPad && nz < p.maxZ + wallPad) {
+      let blocked = false;
       if (p.wallOnly) {
         // 옥상 난간은 걸어서는 통과할 수 없지만, 난간 상단(p.topY)보다 높게 점프하면 바깥으로 뛰어넘어 나갈 수 있음
-        if (curY < p.topY) return false;
-        continue;
+        if (curY < p.topY) blocked = true;
+        else continue;
+      } else {
+        if (curY + stepAllowance < p.topY) blocked = true;
+        else if (isSinaiStage && p.topY - lastGroundedY > 1.35) blocked = true;
+        else if (isPlayer && p.minClimbY !== undefined && lastGroundedY < p.minClimbY) blocked = true;
       }
-      if (curY + stepAllowance < p.topY) return false;
-      if (isSinaiStage && p.topY - lastGroundedY > 1.35) return false;
-      if (isPlayer && p.minClimbY !== undefined && lastGroundedY < p.minClimbY) return false;
+      if (blocked) {
+        if (allowEscapeSlide) {
+          const x0 = p.minX - wallPad, x1 = p.maxX + wallPad;
+          const z0 = p.minZ - wallPad, z1 = p.maxZ + wallPad;
+          const curPen = boxPenDepth(playerPos.x, playerPos.z, x0, x1, z0, z1);
+          if (curPen > 0) {
+            const nextPen = boxPenDepth(nx, nz, x0, x1, z0, z1);
+            if (nextPen < curPen - 1e-4) continue;
+          }
+        }
+        return false;
+      }
     }
   }
   for (const c of colliders) {
-    if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) return false;
+    if (!c || c.disabled) continue;
+    if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) {
+      if (allowEscapeSlide) {
+        const curPen = boxPenDepth(playerPos.x, playerPos.z, c.minX, c.maxX, c.minZ, c.maxZ);
+        if (curPen > 0) {
+          const nextPen = boxPenDepth(nx, nz, c.minX, c.maxX, c.minZ, c.maxZ);
+          if (nextPen < curPen - 1e-4) continue;
+        }
+      }
+      return false;
+    }
   }
   return true;
 }
@@ -10266,45 +10816,90 @@ function resolvePlayerAntiStuckPushOut() {
   const isSinaiStage = (currentEpisode === 'exodus' && currentStage === 3);
   if (isSinaiStage) return;
 
+  const padCheck = 0.04;
+  const pushEps = 0.075;
+
+  const isBlockingPlat = (p) => {
+    if (!p || p.topY < -100) return false;
+    if (p.ceilingBottomY !== undefined) {
+      const underThreshold = (p.passUnderY !== undefined) ? p.passUnderY : p.ceilingBottomY;
+      if (lastGroundedY < underThreshold && curY < p.topY - 0.15) return false;
+    }
+    if (p.passUnderY !== undefined && curY < p.passUnderY) return false;
+    if (p.wallOnly) return curY < p.topY;
+    if (curY + stepAllow >= p.topY) return false;
+    return true;
+  };
+
+  const isPointFree = (tx, tz) => {
+    if (currentMapRectBounds !== null) {
+      if (tx < currentMapRectBounds.minX || tx > currentMapRectBounds.maxX || tz < currentMapRectBounds.minZ || tz > currentMapRectBounds.maxZ) return false;
+    } else if (currentMapBounds !== null) {
+      if (Math.abs(tx) > currentMapBounds || Math.abs(tz) > currentMapBounds) return false;
+    }
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (!c || c.disabled) continue;
+      if (tx > c.minX - 0.02 && tx < c.maxX + 0.02 && tz > c.minZ - 0.02 && tz < c.maxZ + 0.02) return false;
+    }
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      if (!isBlockingPlat(p)) continue;
+      if (tx > p.minX - padCheck && tx < p.maxX + padCheck && tz > p.minZ - padCheck && tz < p.maxZ + padCheck) return false;
+    }
+    return true;
+  };
+
+  const pushOutOfBox = (minX, maxX, minZ, maxZ, eps) => {
+    const cands = [
+      { x: minX - eps, z: playerPos.z },
+      { x: maxX + eps, z: playerPos.z },
+      { x: playerPos.x, z: minZ - eps },
+      { x: playerPos.x, z: maxZ + eps }
+    ].sort((a, b) =>
+      (Math.abs(a.x - playerPos.x) + Math.abs(a.z - playerPos.z)) -
+      (Math.abs(b.x - playerPos.x) + Math.abs(b.z - playerPos.z))
+    );
+    for (let k = 0; k < cands.length; k++) {
+      if (isPointFree(cands[k].x, cands[k].z)) {
+        playerPos.x = cands[k].x;
+        playerPos.z = cands[k].z;
+        return true;
+      }
+    }
+    const radii = [0.35, 0.75, 1.30, 2.10, 3.20];
+    for (let ri = 0; ri < radii.length; ri++) {
+      const rad = radii[ri];
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2;
+        const rx = playerPos.x + Math.cos(ang) * rad;
+        const rz = playerPos.z + Math.sin(ang) * rad;
+        if (isPointFree(rx, rz)) {
+          playerPos.x = rx;
+          playerPos.z = rz;
+          return true;
+        }
+      }
+    }
+    playerPos.x = cands[0].x;
+    playerPos.z = cands[0].z;
+    return true;
+  };
+
   for (let pass = 0; pass < 3; pass++) {
     let pushed = false;
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
+      if (!c || c.disabled) continue;
       if (playerPos.x > c.minX && playerPos.x < c.maxX && playerPos.z > c.minZ && playerPos.z < c.maxZ) {
-        const dL = playerPos.x - c.minX;
-        const dR = c.maxX - playerPos.x;
-        const dB = playerPos.z - c.minZ;
-        const dF = c.maxZ - playerPos.z;
-        const m = Math.min(dL, dR, dB, dF);
-        const eps = 0.06;
-        if (m === dL) playerPos.x = c.minX - eps;
-        else if (m === dR) playerPos.x = c.maxX + eps;
-        else if (m === dB) playerPos.z = c.minZ - eps;
-        else playerPos.z = c.maxZ + eps;
-        pushed = true;
+        if (pushOutOfBox(c.minX, c.maxX, c.minZ, c.maxZ, 0.07)) pushed = true;
       }
     }
     for (let i = 0; i < platforms.length; i++) {
       const p = platforms[i];
-      if (p.topY < -100) continue;
-      if (p.passUnderY !== undefined && curY < p.passUnderY) continue;
-      if (p.wallOnly) {
-        if (curY >= p.topY) continue;
-      } else if (curY + stepAllow >= p.topY) {
-        continue;
-      }
-      if (playerPos.x > p.minX && playerPos.x < p.maxX && playerPos.z > p.minZ && playerPos.z < p.maxZ) {
-        const dL = playerPos.x - p.minX;
-        const dR = p.maxX - playerPos.x;
-        const dB = playerPos.z - p.minZ;
-        const dF = p.maxZ - playerPos.z;
-        const m = Math.min(dL, dR, dB, dF);
-        const eps = 0.08;
-        if (m === dL) playerPos.x = p.minX - eps;
-        else if (m === dR) playerPos.x = p.maxX + eps;
-        else if (m === dB) playerPos.z = p.minZ - eps;
-        else playerPos.z = p.maxZ + eps;
-        pushed = true;
+      if (!isBlockingPlat(p)) continue;
+      if (playerPos.x > p.minX - padCheck && playerPos.x < p.maxX + padCheck && playerPos.z > p.minZ - padCheck && playerPos.z < p.maxZ + padCheck) {
+        if (pushOutOfBox(p.minX, p.maxX, p.minZ, p.maxZ, pushEps)) pushed = true;
       }
     }
     if (!pushed) break;
@@ -10353,6 +10948,7 @@ function buildRandomOpeningPreviewWorld(forcedId = null) {
     speakText = function () {};
     if (typeof window.stopMiracleOpenWorldOgg === 'function') window.stopMiracleOpenWorldOgg(true);
     if (typeof window.stopNoahHiddenBgmAudio === 'function') window.stopNoahHiddenBgmAudio(true);
+    if (typeof window.stopExodusHiddenBgmAudio === 'function') window.stopExodusHiddenBgmAudio(true);
     window.playMiracleOpenWorldOgg = function () {};
 
     currentEpisode = picked.ep;
@@ -10621,10 +11217,11 @@ function initEngine(skipInitialPreview = false) {
       const prevVelY = playerVelY;
 
       let rawX = joyX, rawZ = joyY;
-      if (keys['ArrowLeft'] || keys['KeyA']) rawX = -1;
-      if (keys['ArrowRight'] || keys['KeyD']) rawX = 1;
-      if (keys['ArrowUp'] || keys['KeyW']) rawZ = -1;
-      if (keys['ArrowDown'] || keys['KeyS']) rawZ = 1;
+      const isHeld = (code) => Boolean(keys[code] || (window.__rawHeldKeys && window.__rawHeldKeys[code]));
+      if (isHeld('ArrowLeft') || isHeld('KeyA')) rawX = -1;
+      if (isHeld('ArrowRight') || isHeld('KeyD')) rawX = 1;
+      if (isHeld('ArrowUp') || isHeld('KeyW')) rawZ = -1;
+      if (isHeld('ArrowDown') || isHeld('KeyS')) rawZ = 1;
       // 잠금 전 원본 방향 입력(조이스틱·키보드)을 보관 → 스테이지 3 넘어짐 후 방향기로 일어나기에 활용
       window.lastRawMoveInput = { x: rawX, z: rawZ, mag: Math.min(1, Math.hypot(rawX, rawZ)) };
 
@@ -10666,10 +11263,14 @@ function initEngine(skipInitialPreview = false) {
         playerPos.y += playerVelY * dt;
         const overheadCeilY = getOverheadCeilingY(playerPos.x, playerPos.z, prevY);
         if (overheadCeilY < Infinity) {
-          const maxFeetY = overheadCeilY - PLAYER_HEAD_HEIGHT;
+          const maxFeetY = overheadCeilY - PLAYER_HEAD_HEIGHT - 0.03;
           if (playerPos.y > maxFeetY) {
-            playerPos.y = Math.max(prevY, maxFeetY);
-            if (playerVelY > 0) playerVelY = 0;
+            if (playerVelY > 0) {
+              playerPos.y = Math.max(prevY, maxFeetY);
+              playerVelY = 0;
+            } else if (prevY <= maxFeetY + 0.06) {
+              playerPos.y = maxFeetY;
+            }
           }
         }
         const floorY = getSupportHeight(playerPos.x, playerPos.z, (playerVelY <= 0) ? Math.max(playerPos.y, prevY) : playerPos.y);
@@ -10783,6 +11384,10 @@ function initEngine(skipInitialPreview = false) {
         updateNoahStageFrame(dt, now);
       } else if (currentEpisode === 'exodus' && typeof updateExodusStageFrame === 'function') {
         updateExodusStageFrame(dt, now);
+      }
+
+      if (epPlugin && typeof epPlugin.onAfterCharacterAnim === 'function') {
+        epPlugin.onAfterCharacterAnim(dt, now, currentStage);
       }
 
       playerGroup.position.copy(playerPos);

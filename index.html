@@ -1550,24 +1550,29 @@
     #stage-modal, #miracle-dialog-overlay.is-quiz-overlay { z-index: 145 !important; }
     #david-cinematic-overlay { z-index: 148 !important; }
     #noah-hidden-ending-modal { z-index: 149 !important; }
+    #exodus-hidden-ending-modal { z-index: 149 !important; }
     #ending-modal { z-index: 150 !important; }
-    #noah-hidden-ark-hud {
+    #noah-hidden-ark-hud,
+    #exodus-hidden-hud {
       z-index: 23 !important;
       max-width: min(295px, 66vw);
       background: rgba(15, 23, 42, 0.86);
       box-shadow: 0 8px 20px rgba(15, 23, 42, 0.38);
     }
     @media (max-height: 520px) and (orientation: landscape) {
-      #noah-hidden-ark-hud {
+      #noah-hidden-ark-hud,
+      #exodus-hidden-hud {
         top: 48px !important;
         max-width: 245px;
         padding: 6px 10px !important;
       }
-      #noah-hidden-ending-modal .noah-hidden-card {
+      #noah-hidden-ending-modal .noah-hidden-card,
+      #exodus-hidden-ending-modal .exodus-hidden-card {
         padding: 10px 14px !important;
         max-width: 92vw !important;
       }
-      #noah-hidden-ending-modal .noah-hidden-verses {
+      #noah-hidden-ending-modal .noah-hidden-verses,
+      #exodus-hidden-ending-modal .exodus-hidden-verses {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
@@ -5049,6 +5054,62 @@
     </div>
   </div>
 
+  <!-- [EP2 숨겨진 스테이지] 모세, 부르심을 받다 진행률 HUD -->
+  <div id="exodus-hidden-hud" class="hidden fixed top-14 left-3 pointer-events-none rounded-2xl bg-slate-950/85 border border-amber-300/65 backdrop-blur-sm px-3 py-2 shadow-lg text-white space-y-1">
+    <div class="flex items-center justify-between gap-2">
+      <span id="exodus-hidden-part-label" class="font-jua text-[11px] sm:text-xs text-amber-300 truncate">PART 1 · 강물 위의 아기</span>
+      <span id="exodus-hidden-pct" class="font-jua text-[11px] sm:text-xs text-emerald-300 shrink-0">0%</span>
+    </div>
+    <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-amber-200/30">
+      <div id="exodus-hidden-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-emerald-400 transition-all duration-300" style="width: 0%;"></div>
+    </div>
+    <p id="exodus-hidden-task-summary" class="text-[10px] sm:text-[11px] text-slate-100 font-bold leading-snug">갈대밭에서 아기 모세를 찾아보세요.</p>
+    <div id="exodus-hidden-status-badge" class="hidden inline-block px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-jua text-[10px]"></div>
+  </div>
+
+  <!-- [EP2 숨겨진 스테이지] 불타는 떨기나무 성구 & 어린이 메시지 엔딩 카드 -->
+  <div id="exodus-hidden-ending-modal" class="hidden fixed inset-0 flex-col items-center justify-end p-2.5 sm:p-5 bg-gradient-to-t from-slate-950/88 via-slate-950/35 to-transparent pointer-events-auto">
+    <div class="exodus-hidden-card mc-card modal-scroll w-full max-w-2xl rounded-3xl p-3.5 sm:p-5 bg-amber-50/95 border-4 border-amber-600/85 shadow-2xl space-y-2.5 text-left">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="px-2.5 py-0.5 rounded-full bg-orange-600 text-white font-jua text-[11px] sm:text-xs shadow-sm">✨ 에피소드 2 숨겨진 스테이지 완주!</span>
+        <span class="font-jua text-xs sm:text-sm text-amber-900">🔥 모세, 부르심을 받다</span>
+      </div>
+
+      <div class="exodus-hidden-verses grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[10px] sm:text-[11px]">
+        <div class="rounded-xl bg-white/90 border border-amber-300 p-2">
+          <div class="font-jua text-amber-900">📜 출애굽기 2:10</div>
+          <p class="text-slate-700 leading-snug">"그의 이름을 모세라 하여 이르되 이는 내가 그를 물에서 건져내었음이라" (출 2:10)</p>
+        </div>
+        <div class="rounded-xl bg-white/90 border border-amber-300 p-2">
+          <div class="font-jua text-amber-900">📜 출애굽기 3:5</div>
+          <p class="text-slate-700 leading-snug">"네가 선 곳은 거룩한 땅이니 네 발에서 신을 벗으라" (출 3:5)</p>
+        </div>
+        <div class="rounded-xl bg-white/90 border border-amber-300 p-2">
+          <div class="font-jua text-amber-900">📜 출애굽기 3:12</div>
+          <p class="text-slate-700 leading-snug">"하나님이 이르시되 내가 반드시 너와 함께 있으리라" (출 3:12)</p>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-gradient-to-r from-amber-100 to-yellow-50 border-2 border-amber-400 px-3 py-2 text-center shadow-inner">
+        <p id="exodus-hidden-ending-msg" class="font-jua text-xs sm:text-sm text-amber-950 leading-relaxed min-h-[2.6em] cursor-pointer">
+          💛 "하나님은 모세가 태어나기 전부터 그를 지키셨고, 오랜 시간을 준비시켜 마침내 사명을 맡기셨어요."
+        </p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 pt-0.5">
+        <button id="exodus-hidden-explore-btn" type="button" onclick="window.closeExodusHiddenEndingToExplore();" class="mc-btn py-2 px-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-jua text-[11px] sm:text-xs">
+          ⛰️ 호렙산 둘러보기
+        </button>
+        <button type="button" onclick="window.restartExodusHiddenStage();" class="mc-btn py-2 px-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-jua text-[11px] sm:text-xs">
+          🔄 다시하기
+        </button>
+        <button type="button" onclick="window.exitExodusHiddenToWorldMap();" class="mc-btn py-2 px-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-jua text-[11px] sm:text-xs">
+          🌍 월드맵으로
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- =================================================================== -->
   <!-- 화면 1: 오프닝 화면 (실시간 3D 월드 + 대형 타이틀 로고 + 반응형 가로 2단 분할) -->
   <!-- =================================================================== -->
@@ -5143,7 +5204,7 @@
                   onclick="if(typeof openGameChangelogModal==='function') openGameChangelogModal();"
                   title="업데이트 기록 보기"
                   class="absolute left-0 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded-md bg-amber-900/10 hover:bg-amber-900/20 text-amber-900/80 hover:text-amber-950 font-jua text-[10px] sm:text-[11px] leading-none transition-colors cursor-pointer">
-            v3.46.0
+            v3.55.1
           </button>
           <p class="opening-footer font-jua text-amber-900/75 tracking-wide">
             광릉내 재림교회 어린이부
@@ -5639,7 +5700,7 @@
       <div class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 bg-gradient-to-r from-amber-100 to-amber-50 border-b border-amber-300/80 shrink-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h2 class="font-jua text-lg sm:text-xl text-amber-950 leading-tight">📜 업데이트 기록</h2>
-          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.46.0</span>
+          <span id="changelog-modal-ver-badge" class="px-2.5 py-0.5 rounded-full bg-amber-400/90 text-amber-950 font-jua text-xs border border-amber-600/40">v3.55.1</span>
         </div>
         <button type="button" onclick="if(typeof closeGameChangelogModal==='function') closeGameChangelogModal();"
                 class="mc-btn-slim px-3 py-1 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-jua text-xs sm:text-sm">
@@ -5649,14 +5710,226 @@
 
       <!-- 본문 스크롤 영역 -->
       <div class="overflow-y-auto px-4 sm:px-6 py-4 space-y-4 text-left text-xs sm:text-[13px] leading-relaxed">
-        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.46.0) -->
+        <!-- 🚀 최신 업데이트 (v3.9.0 ~ v3.55.1) -->
         <section class="space-y-2.5">
-          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.46.0)</h3>
+          <h3 class="font-jua text-sm sm:text-base text-rose-700 border-b border-amber-200 pb-1">🚀 최신 업데이트 (v3.9.0 ~ v3.55.1)</h3>
 
           <div class="rounded-2xl bg-amber-100/75 border-2 border-amber-400 p-3 space-y-1.5">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-jua text-amber-950 text-sm">[v3.46.0]</span>
+              <span class="font-jua text-amber-950 text-sm">[v3.55.1]</span>
               <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">최신</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「어린이들을 축복하시는 예수님 (`ev_children`)」 미션 안내 문구 정비 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>📝 안내 문구 다듬기</b>: 상단 미션 안내에서 불필요한 각도 표현을 빼고 자연스럽게 읽히도록 수정했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.55.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「어린이들을 축복하시는 예수님 (`ev_children`)」 제자 순찰 · 멀어짐 패널티 · 머리 쓰다듬기 축복 컷신 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🌀 동심원 순찰 제자단 &amp; 레벨별 밀집도 차별화</b>: 주변이 탁 트인 나무를 우선 선정하고, 유치반(2겹 12명) · 유년반(2겹 14명) · 소년반(3겹 16명)의 제자들이 예수님 사방을 교차 회전하도록 개편했습니다.</li>
+              <li><b>✋ 예수님 반대 방향 밀려남 패널티</b>: 제자 반경 안에 들어가면 제자가 손을 들어 막으며 예수님 정반대 바깥쪽으로 부드럽게 밀어내 거리가 멀어집니다(동행 어린이도 함께 이동).</li>
+              <li><b>✨ 머리 쓰다듬기 축복 컷신 &amp; 말씀 연결</b>: 제자들을 피해 다가가면 예수님이 두 아이의 머리를 다정하게 쓰다듬으며 축복하는 4.5초 컷신이 펼쳐지고, 컷신이 끝난 뒤 마가복음 10:13~16 말씀 대화창과 음성이 이어집니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.54.2]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「선한 사마리아인 (`ev_samaritan`)」 여관 근처 환자 사라짐 수정 · 부축 팔 시인성 개선 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🏠 여관 바깥 경계 보정</b>: 실내 판정에 북·동·서·남 4면 경계를 모두 적용하고 실내 도착 시에만 병상 눕히기가 작동하도록 수정해 여관 외벽 근처에서 환자가 안으로 사라지던 현상을 해결했습니다.</li>
+              <li><b>🤝 부축 팔 가시성 개선</b>: 플레이어가 오른팔(`rArmY`)로 환자 등 뒤를 감싸고 왼팔로 어깨 위 환자 손을 받치는 동작이 3인칭 시점에서도 또렷하게 보이도록 개선했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.54.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「선한 사마리아인 (`ev_samaritan`)」 길바닥 먼지·자갈 재질 분리 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🪨 바닥 재질 고정</b>: 환자를 일으켜 세워 부축해 이동할 때 쓰러졌던 곳의 길바닥 재질(`dustPatchGrp`)이 환자를 따라 움직이지 않도록 분리해 제자리에 고정했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.54.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「선한 사마리아인 (`ev_samaritan`)」 길가 누운 환자 동일화 · 3단계 치료 모션 · 어깨동무 부축 &amp; 속도 조절 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🤕 길에 누운 환자 &amp; 병상 캐릭터 동일화</b>: 길가 환자를 여관 병상과 완전히 동일한 남성 캐릭터(`villager_m`, 37) 및 머리 붕대 규격으로 통일하고, 길바닥에 직접 쓰러져 누워 있도록 연출했습니다.</li>
+              <li><b>🫧 3단계 실제 3D 치료 액션</b>: 플레이어가 환자 옆에 무릎을 꿇고 포도주병+천 닦기 → 감람유 단지 문지르기 → 흰 붕대 감기 소품·손동작으로 정성껏 치료하도록 개선했습니다.</li>
+              <li><b>🤝 어깨동무 부축 &amp; 속도 조절</b>: 일으켜 세운 뒤 나란히 어깨동무로 부축해 이동하며, 조이스틱을 밀었다 놓았다 해 속도를 조절(과속 시 잠시 숨 고르기 안내)하고 여관 병상에 눕히는 연출을 추가했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.53.4]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「섬김의 다락방 (`ev_washfeet`)」 물줄기 발 위 정확 조준 · 제자 샌들 벗기 &amp; 발가락 표현 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>💧 물줄기 발 위 실시간 조준</b>: 축소된 대야에 맞춰 팔 각도를 당기고, 물주전자 물줄기(`aimStreamToTarget`)와 물방울이 제자의 실제 발 위치 위로 정확히 떨어지도록 수정했습니다.</li>
+              <li><b>🦶 제자 샌들 탈착 &amp; 5개 발가락 표현</b>: 발을 씻을 때 제자 양발의 샌들을 벗겨 의자 옆에 나란히 두고 5개 발가락이 드러난 맨발을 씻기며, 완료 후 일어설 때 샌들을 다시 신도록 구현했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.53.3]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「섬김의 다락방 (`ev_washfeet`)」 대야 축소 · 양손 고정 수건 · 안내창 입력 차단 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🏺 청동 대야 축소 &amp; 양손이 수건을 직접 잡는 모션</b>: 대야 크기를 아담하게 줄여 두 사람이 더 가까이 마주 앉도록 조정하고, 긴 수건 양끝을 플레이어의 실제 양손에 실시간 연결해 손과 수건 사이 틈 없이 발을 감싸 닦도록 개선했습니다.</li>
+              <li><b>💬 안내창 닫기 전 입력 차단</b>: 안내창이 열린 상태에서 버튼·화면 드래그로 물 붓기나 수건 닦기가 미리 진행되던 문제를 수정해 안내창을 닫은 뒤 진행할 수 있도록 보완했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.53.2]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「섬김의 다락방 (`ev_washfeet`)」 의자·대야 간격 확보 · 기립/착석 관통 방지 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🪑 의자·대야 사이 기립 공간 확보</b>: 의자를 서쪽으로 옮겨 대야와 <code>0.41m</code> 간격을 두고, 일어설 때 대야와 의자 사이 공간으로 먼저 한 발 나와 의자를 관통하지 않고 서도록 수정했습니다.</li>
+              <li><b>🦶 의자 앞쪽 걸터앉기 &amp; 자연 착석</b>: 앉을 때는 의자 앞 가장자리에 걸터앉아 양발이 청동 대야 물 위에 정확히 놓이도록 배치하고, 입장한 제자가 사이 공간에 선 뒤 자연스럽게 걸터앉게 개선했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.53.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「섬김의 다락방 (`ev_washfeet`)」 앉은 제자 옷 겹침 수정 · 하나로 이어진 긴 수건 · 문구 정비 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🪑 앉은 제자 옷 의자 겹침 해결</b>: 의자에 앉았을 때 서 있는 롱 스커트·긴 숄을 숨기고 의자 위 착석 치마와 허리까지만 감기는 상체 숄로 전환해 의자 아래 옷 겹침을 제거했습니다.</li>
+              <li><b>🧻 하나로 이어진 긴 수건 리본 &amp; 문구 정비</b>: 발을 닦는 수건을 끊어진 5조각 대신 부드럽게 휘어지는 단일 연속 아마포 띠로 교체하고, 게임 내 시대 표기 문구를 자연스럽게 정비했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.53.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「섬김의 다락방: 제자들의 발을 씻겨 드리기 (`ev_washfeet`)」 모션·소품·카메라·제자 교대 전면 리뉴얼 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🧺 두 손으로 수건 들기 (얼굴 가림 해결)</b>: 수건을 가슴·배 앞으로 내려 시야·얼굴을 가리지 않게 하고, 계단 이동 중 양손으로 받쳐 드는 포즈를 적용했습니다.</li>
+              <li><b>🏺 허리 수건 &amp; 물주전자 · 투샷 카메라</b>: 허리에 흰 아마포 수건을 두르고 토기 물주전자를 기울여 물을 붓는 액션과 두 사람 모두 잘 보이는 다락방 투샷 카메라를 구현했습니다.</li>
+              <li><b>🧻 얇고 긴 수건 양손 닦기 &amp; 제자 보행 교대</b>: 얇고 긴 5분절 아마포 수건으로 발을 감싸 좌우로 닦는 모션을 추가하고, 베드로·야고보·요한이 완료 후 다락방 문으로 직접 걸어 나가고 들어오도록 개선했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.52.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「호산나 입성 (`ev_palm`)」 나귀 위 예수님 다리 살 숨김 &amp; 풀기장 착석 로브 보강 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>👘 다리 살 비노출 &amp; 풀기장 흰 로브 마감</b>: 나귀에 앉아 계신 예수님 다리의 살색 메쉬(허벅지·무릎·종아리)를 숨기고, 고관절·무릎 관절 천 주름 덮개와 샌들 위까지 길게 내려오는 겉옷 드레이프 및 밑단 음영을 추가했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.52.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「호산나 입성 (`ev_palm`)」 예수님 나귀 착석 자세 &amp; 박자 연동 전진 리뉴얼 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🫏 나귀 위 착석 자세 &amp; 제자 겉옷 안장/고삐</b>: 예수님이 나귀 등 위에 서 있던 문제를 수정해 양다리를 나귀 양옆으로 자연스럽게 걸터앉은 착석 자세와 겉옷 안장·밧줄 고삐·군중 축복 손짓·4다리 보행을 구현했습니다.</li>
+              <li><b>🌿 박자 연동 전진 &amp; 연속 콤보/카펫 연출 (안 B)</b>: 자동 타이머 이동 후 출발점으로 돌아가던 버그를 제거하고, 황금 원 박자를 맞출 때마다 바로 앞에 종려가지가 깔리며 예수님이 그 위로 전진해 모든 박자를 맞춰야 성문에 입성하도록 개선했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.51.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「반석 위의 집」 서쪽 바다 정면 회전 · 입구/계단 바위 평탄화 · 바위/잔해 물리 충돌 적용 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🌊 서쪽 갈릴리 바다 정면 회전 &amp; 평탄 진입 데크</b>: 입구가 서쪽 바다를 바라보고 외벽 돌계단이 남쪽으로 열리도록 회전했으며, 입구와 계단 아래 바위는 걸림 없는 평탄 석재 데크로 다듬었습니다.</li>
+              <li><b>🧱 암석 바위 &amp; 모래 집 잔해 통과 방지</b>: 거대 암석 8개 돌출 바위·코어·모래 집 잔해·임시 모래 집에 물리 충돌체를 적용해 몸이 통과하지 않으며, 다시하기 시 잔해 충돌체가 자동 해제됩니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.50.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「반석 위의 집」 거대 암석 기초 · 4단계 자동 이동/근접 카메라 · 쌍방 폭풍 컷신 · 모래 잔해 보존 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>⛰️ 땅속 깊이 박힌 커다란 암석 &amp; 기초 다지기 평탄화</b>: 언덕 정상부를 평탄 테라스로 정비하고 거대 암석 본체와 바위 어깨를 배치했으며, 1단계 망치질에 맞춰 거친 바위 윗면이 평평해집니다.</li>
+              <li><b>🎥 단계별 자동 이동 &amp; 근접 액션 카메라 · 빛 효과 후 안내</b>: 단계가 바뀔 때 캐릭터가 집 둘레 시공 자리로 걸어가며 3/4 측면 카메라가 모션을 비추고, 단계 완성 빛 연출이 끝난 뒤 다음 안내가 표시됩니다.</li>
+              <li><b>🏚️ 폭풍 컷신 두 집 풀샷 &amp; 모래 잔해 영구 보존</b>: 남서 해변 상공에서 바다·모래 집·반석 집을 한 화면에 담았으며, 완료 후에도 모래 집 붕괴 잔해가 유지되고 다시하기 시 전체 리셋됩니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.49.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「비유 미니게임 3: 반석 위의 집」 갈릴리 해변 4단계 도구 건축 · 바다 강풍 컷신 개편 (DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🏖️ 서쪽 중앙 갈릴리 해변 이전 &amp; 4단계 도구 건축</b>: 초록 구간 타이밍 바를 제거하고 해변·언덕 자재 4개 수집 후 <b>모래 위의 집 4단계 → 반석 언덕 위의 집 4단계</b>를 🔨망치질 → 🪚톱질 → 🔨못질 → 🖌️미장 모션과 함께 직접 건축하도록 개편했습니다.</li>
+              <li><b>✨ 단계 완성 빛 효과·상승 화음 &amp; 건축 모델 대비</b>: 단계마다 빛 기둥·확산 고리·상승 차임이 울리며, 반석 집은 완공 모델과 100% 동일한 2층 테라스 주택으로, 모래 집은 튼튼하지만 다른 1층 평지붕·줄무늬 차양·좌측 계단 양식으로 대비했습니다.</li>
+              <li><b>🌊 바다 강풍 컷신</b>: 완공 후 바다에서 몰아치는 강풍과 폭우에 모래 위의 집은 쓸려 무너지고 반석 언덕 위의 집은 굳건히 버팁니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.48.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 게임 방식 다각화 리밸런싱 (수집·운반 편중 해소 및 신규 미니게임 6종 · P0+P1 · DEV 전용)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🪨 반석 위의 집 · 🌿 호산나 퍼레이드 · 🧺 다락방 발 씻기 · 🏺 선한 사마리아인 · 🙏 열 명의 나병환자 · 👧 어린아이 축복 개편 (<code>ep4_miracle_base.js</code>, <code>ep4_miracle_world.js</code>)</b>: 단순 수집·걷기 위주였던 6개 미션을 모래/반석 선택·타이밍 건축·폭풍우 버티기, 나귀 행렬 리듬 탭, 다락방 물 붓기·수건 문지르기, 3단계 응급처치·여관 부축, 10명 중 감사한 1명 찾기+감사 컷신, 제자 순찰 회피+축복 컷신으로 전환했습니다(기존 성우 음성 100% 유지).</li>
+              <li><b>🏺 가나 물항아리 다중 소지 화살표 &amp; 반별 차등 개선 (<code>ep4_miracle_world.js</code>)</b>: 물품을 1개만 주워도 화살표가 전달 지점으로 바뀌던 현상을 수정해 남은 물품을 이어서 모으도록 개선하고, 가나 물항아리를 반별 차등(<code>3·4·6개</code>) 및 갈릴리 권역 중심으로 정비했습니다.</li>
+              <li><b>⛵ 메인 1 체크포인트·연타 완화 &amp; ✝️ 메인 3 PC 키보드 기상 보완 (<code>ep4_miracle_stages.js</code>, <code>core.js</code>)</b>: 메인 1 그물 붙잡기 실패 시 인트로가 아닌 그물 붙잡기 단계부터 재도전하도록 개선하고 연타 피로도를 완화했으며, 메인 3 쓰러짐 후 PC 키보드 입력이 초기화되던 문제를 보완했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.47.2]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 🟣말씀 NPC 3인 기존 형태 복원 · 수첩 힌트 문구 정리 (DEV · upload 동시 반영)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🟣 말씀 NPC 3인 기존 유지 (<code>ep4_miracle_world.js</code>)</b>: 오픈월드 시각적 복잡도를 줄이기 위해 배회형 말씀 NPC 3인(<code>갈릴리 서기관</code>·<code>쉼을 얻은 여행자</code>·<code>다락방 제자</code>)의 발밑 고리(<code>wordAura</code>)와 22m 확장 이름표를 제거하고 기존 형태(<code>11m</code>)로 복원했습니다.</li>
+              <li><b>📖 수첩 힌트 문구 일치화 (<code>game_catalog.js</code>, <code>ep4_miracle_base.js</code>)</b>: 미발견 말씀 힌트에서 고리 관련 표현을 제거하고 지역·NPC 안내 문구만 남겼습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.47.1]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 탐험수첩 「📜 말씀」 10종 가시성 · 승천 말씀 보정 · 수첩 힌트 개선 (DEV · upload 동시 반영)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>🏺 「선한 사마리아인」 미완료 빛 색상 분리 (<code>ep4_miracle_world.js</code>)</b>: 미완료 발밑 빛 색상이 완료 색상과 동일했던 문제를 로즈 레드(<code>#f43f5e</code>)로 분리해 미완료 상태를 한눈에 구분할 수 있습니다.</li>
+              <li><b>☁️ 승천 말씀(<code>wd_matt2820</code>) 자동 보정 &amp; 🟣말씀 NPC 고리·힌트 추가</b>: 승천 이후에도 <code>wd_matt2820</code>이 누락되지 않도록 자동 보정하고, 배회형 <code>🟣말씀</code> NPC 3인에게 보라색 빛의 고리(이름표 22m 확장)와 탐험수첩 미발견 말씀 지역·힌트를 추가했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.47.0]</span>
+            </div>
+            <p class="font-bold text-slate-800">EP4 「예수님의 발자취」 7단계 확장 · 신규 인게임 3D 카드 2종 추가 (DEV · upload 동시 반영)</p>
+            <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
+              <li><b>👣 발자취 7단계 확장 (<code>game_catalog.js</code>, <code>core.js</code>)</b>: 누적 10개와 전체 완료(22개) 사이의 동기부여 공백을 채우기 위해 <b>5단계 「🧺 사랑의 섬김이」(누적 14개 · 나눔의 바구니 · 로즈 코랄)</b>와 <b>6단계 「🕯️ 소망의 등불지기」(누적 18개 · 소망의 등불 · 청록 틸)</b>를 신설하고, 기존 「👑 부활의 기쁜 증인」(<code>fp_5</code>)을 7단계로 승격해 기존 저장 기록을 무손실 보존합니다.</li>
+              <li><b>🎨 인게임 3D 디오라마 카드 &amp; 안내 문구 동기화 (<code>core.js</code>, <code>admin.html</code>)</b>: 신규 5·6단계 카드 앞면을 인게임 3D 모델(나눔 바구니·물고기·수건·돈주머니·나귀 / 밤하늘 달빛·엠마오 식탁·기름 등불·성경 두루마리·성전 화로·두 제자)과 전용 2D 메달리온으로 제작하고, 모험의 증표 하단 문구(<code>3·5·7·10·14·18개 및 전체 완료</code>) 및 관리자 1~7단계 표시를 동기화했습니다.</li>
+            </ul>
+          </div>
+
+          <div class="rounded-2xl bg-white/90 border border-amber-300 p-3 shadow-sm space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-jua text-amber-950 text-sm">[v3.46.0]</span>
             </div>
             <p class="font-bold text-slate-800">월드맵 신규 오케스트라 BGM(후보곡 1) 적용 · 기적/노아 히든 스테이지 기기별 OGG/MP3 자동 분기 (DEV 전용)</p>
             <ul class="list-disc pl-4 space-y-0.5 text-slate-800">
@@ -6489,10 +6762,10 @@
     </div>
   </div>
 
-<!-- 게임 스크립트 로드 (v3.46.0 캐시 강제 갱신 및 14개 전 모듈 일관성 자동 검증 적용) -->
+<!-- 게임 스크립트 로드 (v3.55.1 캐시 강제 갱신 및 14개 전 모듈 일관성 자동 검증 적용) -->
   <script>
-    window.GAME_VERSION = '3.46.0';
-    window.GAME_BUILD_DATE = '2026-12-16';
+    window.GAME_VERSION = '3.55.1';
+    window.GAME_BUILD_DATE = '2026-12-19';
     function openGameChangelogModal() {
       const m = document.getElementById('changelog-modal');
       if (m) m.classList.remove('hidden');
@@ -6515,27 +6788,28 @@
       if (badge) badge.textContent = verLabel;
     })();
   </script>
-  <script src="game_catalog.js?v=3.46.0"></script>
-  <script src="core.js?v=3.46.0"></script>
-  <script src="ep1_noah.js?v=3.46.0"></script>
-  <script src="ep2_exodus.js?v=3.46.0"></script>
-  <script src="ep3_david_base.js?v=3.46.0"></script>
-  <script src="ep3_david_st1_2.js?v=3.46.0"></script>
-  <script src="ep3_david_st3_end.js?v=3.46.0"></script>
-  <script src="ep4_miracle_base.js?v=3.46.0"></script>
-  <script src="ep4_miracle_assets.js?v=3.46.0"></script>
-  <script src="ep4_miracle_world.js?v=3.46.0"></script>
-  <script src="ep4_miracle_stages.js?v=3.46.0"></script>
-  <script src="ep4_multiplayer.js?v=3.46.0"></script>
-  <script src="ep4_mp_village.js?v=3.46.0"></script>
-  <script src="ep1_noah_hidden.js?v=3.46.0"></script>
+  <script src="game_catalog.js?v=3.55.1"></script>
+  <script src="core.js?v=3.55.1"></script>
+  <script src="ep1_noah.js?v=3.55.1"></script>
+  <script src="ep2_exodus.js?v=3.55.1"></script>
+  <script src="ep3_david_base.js?v=3.55.1"></script>
+  <script src="ep3_david_st1_2.js?v=3.55.1"></script>
+  <script src="ep3_david_st3_end.js?v=3.55.1"></script>
+  <script src="ep4_miracle_base.js?v=3.55.1"></script>
+  <script src="ep4_miracle_assets.js?v=3.55.1"></script>
+  <script src="ep4_miracle_world.js?v=3.55.1"></script>
+  <script src="ep4_miracle_stages.js?v=3.55.1"></script>
+  <script src="ep4_multiplayer.js?v=3.55.1"></script>
+  <script src="ep4_mp_village.js?v=3.55.1"></script>
+  <script src="ep1_noah_hidden.js?v=3.55.1"></script>
+  <script src="ep2_exodus_hidden.js?v=3.55.1"></script>
   <script>
     // GitHub Pages CDN·브라우저 부분 캐시로 신·구버전 스크립트가 뒤섞여 로드되는 현상을 자동 감지해 1회 강제 새로고침
     (function verifyScriptBuildConsistency() {
-      const EXPECTED = window.GAME_VERSION || '3.46.0';
+      const EXPECTED = window.GAME_VERSION || '3.55.1';
       const vers = window.__GAME_BUILD_VERSIONS__ || {};
       const keys = [
-        'catalog', 'core', 'ep1_noah', 'ep1_noah_hidden', 'ep2_exodus', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',
+        'catalog', 'core', 'ep1_noah', 'ep1_noah_hidden', 'ep2_exodus', 'ep2_exodus_hidden', 'ep3_base', 'ep3_st1_2', 'ep3_st3_end',
         'ep4_base', 'ep4_assets', 'ep4_world', 'ep4_stages', 'ep4_mp', 'ep4_mp_village'
       ];
       const mismatch = keys.some(k => vers[k] !== EXPECTED);
